@@ -2,6 +2,7 @@ import type { OrderStatus } from "@prisma/client";
 import { getOpenIdsByRole } from "@/lib/permissions";
 import { statusApproverRole } from "@/lib/permissions-client";
 import { collectOrderInitiatorOpenIds } from "@/lib/procurement-notification-recipients";
+import { collectPendingPurchaseApproverOpenIds } from "@/lib/purchase-approval";
 
 export type ReminderOrderScope = {
   id: string;
@@ -17,19 +18,13 @@ export async function collectReminderRecipientOpenIds(
 ): Promise<string[]> {
   if (
     order.status === "PENDING_APPLICANT_DOCS" ||
-    order.status === "PENDING_APPLICANT_CONFIRM"
+    order.status === "PENDING_APPLICANT_CONFIRM" ||
+    order.status === "PURCHASE_APPROVED"
   ) {
     return collectOrderInitiatorOpenIds(order);
   }
-  const openIds = new Set<string>();
   if (order.status === "MANAGEMENT_REVIEW") {
-    if (!order.teamApproved) {
-      for (const id of await getOpenIdsByRole("TEAM_ADMIN", order)) openIds.add(id);
-    }
-    if (!order.techGroupApproved) {
-      for (const id of await getOpenIdsByRole("TECH_GROUP_ADMIN", order)) openIds.add(id);
-    }
-    return [...openIds];
+    return collectPendingPurchaseApproverOpenIds(order.id);
   }
   const role = statusApproverRole[order.status];
   if (!role) return [];

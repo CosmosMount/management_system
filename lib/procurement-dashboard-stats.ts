@@ -138,6 +138,7 @@ export function buildDashboardChartsData(
     (o) =>
       o.status !== "COMPLETED" &&
       o.status !== "REJECTED" &&
+      o.status !== "REIMBURSEMENT_CLOSED" &&
       o.status !== "DRAFT",
   );
 

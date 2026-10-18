@@ -58,6 +58,7 @@ export async function uploadFinanceScreenshot(formData: FormData) {
 
   const screenshotPath = await saveUpload(
     orderId,
+    order.orderNo,
     screenshot,
     "screenshot",
     uploadTypeSets.screenshot,

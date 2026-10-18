@@ -340,7 +340,7 @@ NOTIFICATION_DELIVERY_DISABLED=true DATABASE_URL="<isolated-test-url>" npm run p
 ## 采购模块测试
 
 1. `tests/procurement-shell.spec.ts` 在 Desktop 验证 `/procurement` 重定向到看板、四项侧栏导航、折叠与展开焦点、订单详情归属“订单列表”；四个导航面板和确定性草稿订单的详情、编辑页还会断言顶部为“采购管理”上下文命令栏、标题正确、不存在返回链接，并检查无横向溢出和浏览器异常；详情页另验证状态与可用操作位于命令栏。该用例验证导航中不存在“工坊加工费”，`tests/functional-panels.spec.ts` 另验证旧 `/procurement/workshop-fee` 返回 404。`tests/inactive-person-procurement-safety.spec.ts` 验证停用账号的侧栏隐藏“新建申请”、直达写入路由被重定向或返回 404、历史草稿可读且无继续编辑、提交、上传、确认或催办入口。
-   `tests/functional-panels.spec.ts` 还会创建 `isWorkshopFee=true` 的已完成历史订单，验证普通用户仍能从列表展开明细并进入详情，看到工坊徽标、加工费种类和加工商；页面只读访问前后订单及明细记录必须完全不变。`tests/procurement-upload-atomicity.spec.ts` 覆盖同一加工费条目多图提交、持久化和详情展示，以及第二张图片内容校验失败时整批补偿清理；`tests/procurement-item-images.node.ts` 锁定旧单图回退、表单多文件解析、图片必填、去重及数量上限。`tests/procurement-item-images-migration.spec.ts` 仅在官方 runner 的本机随机 `_test`/shadow 数据库中从前置迁移链写入旧单图记录，验证多图回填、重复部署与两种 schema drift。
+   `tests/functional-panels.spec.ts` 还会创建 `isWorkshopFee=true` 的已完成历史订单，验证普通用户仍能从列表展开明细并进入详情，看到工坊徽标、加工费种类和加工商；页面只读访问前后订单及明细记录必须完全不变。`tests/procurement-upload-atomicity.spec.ts` 覆盖同一加工费条目多图提交、持久化和详情展示，以及第二张图片内容校验失败时整批补偿清理；另核对按订单号生成的参考图文件名、并发编号唯一性、删除后不复用编号和非法订单号拒绝。`tests/business-flows.spec.ts` 核对发票、实物照片、生成清单及报销截图的文件名。`tests/procurement-item-images.node.ts` 锁定旧单图回退、表单多文件解析、图片必填、去重及数量上限。`tests/procurement-item-images-migration.spec.ts` 仅在官方 runner 的本机随机 `_test`/shadow 数据库中从前置迁移链写入旧单图记录，验证多图回填、重复部署与两种 schema drift。
 2. `tests/procurement-pending-orders.spec.ts` 验证 `/procurement/pending` 的当前处理人过滤、待办和最近订单；`tests/procurement-budget-pool-dashboard.spec.ts` 验证新 Excel 无技术方向列、同兵种组聚合历史预算行、看板一组一栏及项目说明。
 
 ### 新建申请与草稿
@@ -352,25 +352,27 @@ NOTIFICATION_DELIVERY_DISABLED=true DATABASE_URL="<isolated-test-url>" npm run p
 5. 点击“保存草稿”。
 6. 进入 `/procurement/list`，打开草稿编辑页。
 7. 修改草稿后分别测试“保存草稿”和“提交申请”。
-8. 期望不会出现 `orderId expected string, received undefined`，草稿保存或进入管理审核状态成功。
+8. 期望不会出现 `orderId expected string, received undefined`，草稿保存或进入技术组组长审核状态成功。
 
 ### 审批与驳回
 
-1. 使用对应车组组长、技术组组长或超级管理员账号打开订单详情。
-2. 管理审核阶段分别执行通过和驳回。
-3. 通过后期望两个管理审核位都保留，状态只推进一次。
+1. 使用不同技术组的在职组长账号打开同一订单详情，确认本轮固定名单中的每人都有独立待审核记录；车组组长和不在名单中的账号不能代为通过。
+2. 分别通过、重复点击和并发通过，最后一人通过前保持 `MANAGEMENT_REVIEW`，之后只推进一次到 `TEACHER_REVIEW` 并入队老师私信及邮件。
+3. 撤回或退回草稿后重提，核对审批轮次递增、旧记录保留、新名单生效；撤权和停用账号不能继续审批。
 4. 驳回后期望订单变为 `REJECTED`，申请人收到通知或 outbox 记录。
-5. 老师审核阶段使用 `TEACHER` 或超级管理员执行通过和驳回。
+5. 老师审核阶段使用订单所属技术组的 `TEACHER` 执行通过和驳回；通过后核对 `PURCHASE_APPROVED`、完成时间和申请人结果通知。
 
 ### 上传凭证与报销
 
 发票删除定向回归使用 `npm run test:e2e -- tests/procurement-invoice-removal.spec.ts tests/procurement-notify-approver.spec.ts`，仅通过官方 runner 的隔离 PostgreSQL、受控服务及飞书禁发保护执行。覆盖标记/撤销/取消、保存持久化与审计、1～20 张校验、历史单字段替换、越权与停用、审批后禁止、版本并发冲突、事务回滚、清理重试及旧链接失效；UI 检查桌面 `1440x1000`、窄窗口 `393x851` 和长文件名。完成门禁仍为 `npm run check` 与完整 `npm run test:e2e`，定向通过不能代替完整验收。
 
-1. 审批通过后，申请人上传发票、每行实物照片，并生成验收清单。
+1. 采购未通过时不能发起报销；老师通过后，申请人在同一订单点击「发起报销」，再上传发票、每行实物照片并生成验收清单。
 2. 缺失电子签名、发票或实物照片时应显示中文错误。
 3. 报销员上传报销截图。
 4. 申请人确认报销。
 5. 期望状态流转到 `COMPLETED`，附件在详情页可查看。
+6. 超级管理员可以填写原因关闭待发起或进行中的报销，普通用户不能关闭；已关闭后不可继续上传或确认，采购通过历史及附件保留。
+7. `tests/procurement-split-workflow.spec.ts` 覆盖订单列表状态筛选、发起报销、管理员关闭、桌面与 393/360 窄窗口，以及满一个北京时间自然月后的每日 outbox 幂等提醒；真实飞书投递保持禁用。定向执行 `npm run test:e2e -- tests/business-flows.spec.ts tests/procurement-split-workflow.spec.ts`，仍需完成 `npm run check` 与完整 `npm run test:e2e`。新增迁移只在官方 runner 的随机 `_test` 数据库或显式指定的隔离 PostgreSQL 中验证，不能指向日常开发库。
 
 ### 附件权限
 

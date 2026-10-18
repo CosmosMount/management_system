@@ -26,6 +26,7 @@ export function procurementWithdrawToDraftFields() {
 export function procurementResubmitFields() {
   return {
     status: OrderStatus.MANAGEMENT_REVIEW,
+    purchaseApprovalRound: { increment: 1 },
     teamApproved: false,
     techGroupApproved: false,
     teamApproverAccountId: null,

@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { UserRoleType } from "@prisma/client";
 import { handleFeishuCardAction } from "../lib/feishu-card-action-handler";
 import { approveProcurementByOpenId } from "../lib/procurement-approve-by-open-id";
+import { collectReminderRecipientOpenIds } from "../lib/procurement-reminder-recipients";
+import { assertCanRejectCurrentPurchaseTx, createPurchaseApprovalSnapshotTx } from "../lib/purchase-approval";
 import {
   enqueueOrderNotificationTx,
   orderNotificationEventKey,
@@ -67,10 +69,10 @@ test("采购管理审核和老师审核能通过 UI 推进状态", async ({
     })
     .toMatchObject({
       status: "TEACHER_REVIEW",
-      teamApproved: true,
+      teamApproved: false,
       techGroupApproved: true,
-      teamApproverAccountId: expect.any(String),
-      teamApproverOpenId: fixtures.adminOpenId,
+      teamApproverAccountId: null,
+      teamApproverOpenId: null,
       techGroupApproverAccountId: expect.any(String),
       techGroupApproverOpenId: fixtures.adminOpenId,
     });
@@ -87,6 +89,12 @@ test("采购管理审核和老师审核能通过 UI 推进状态", async ({
       });
       return order.status;
     })
+    .toBe("PURCHASE_APPROVED");
+  await context.clearCookies();
+  await loginAsNormalUser(context, baseURL, normalAuth);
+  await page.goto(`/procurement/${fixtures.reviewOrderId}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "发起报销" }).click();
+  await expect.poll(async () => (await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: fixtures.reviewOrderId } })).status)
     .toBe("PENDING_APPLICANT_DOCS");
   await expectHealthyPage(page);
 });
@@ -115,8 +123,8 @@ test("采购管理审核部分通过不刷新审批轮次时间", async () => {
     data: {
       accountId: identity.account.id,
       openId: teamOnlyOpenId,
-      role: UserRoleType.TEAM_ADMIN,
-      team: "英雄",
+      role: UserRoleType.TECH_GROUP_ADMIN,
+      techGroup: "机械",
     },
   });
 
@@ -126,6 +134,22 @@ test("采购管理审核部分通过不刷新审批轮次时间", async () => {
     totalPrice: 166,
     status: "MANAGEMENT_REVIEW",
   });
+  await expect(prisma.purchaseApproval.count({ where: { orderId: order.id, round: 1 } })).resolves.toBe(2);
+  const applicant = await prisma.user.findUniqueOrThrow({ where: { openId: normalAuth.openId } });
+  const lateRole = await prisma.userRole.create({
+    data: { accountId: applicant.accountId, openId: normalAuth.openId, role: UserRoleType.TECH_GROUP_ADMIN, techGroup: "机械" },
+  });
+  try {
+    const pendingRecipients = await collectReminderRecipientOpenIds(order);
+    expect(pendingRecipients).toContain(teamOnlyOpenId);
+    expect(pendingRecipients).toContain(fixtures.adminOpenId);
+    expect(pendingRecipients).not.toContain(normalAuth.openId);
+    await expect(prisma.$transaction((tx) =>
+      assertCanRejectCurrentPurchaseTx(tx, order.id, normalAuth.openId),
+    )).rejects.toThrow("无驳回权限");
+  } finally {
+    await prisma.userRole.delete({ where: { id: lateRole.id } });
+  }
   const originalStatusEnteredAt = new Date("2026-06-29T08:00:00.000Z");
   await prisma.purchaseOrder.update({
     where: { id: order.id },
@@ -158,11 +182,18 @@ test("采购管理审核部分通过不刷新审批轮次时间", async () => {
   });
   expect(partiallyApproved).toMatchObject({
     status: "MANAGEMENT_REVIEW",
-    teamApproved: true,
+    teamApproved: false,
     techGroupApproved: false,
-    teamApproverAccountId: identity.account.id,
-    teamApproverOpenId: teamOnlyOpenId,
+    teamApproverAccountId: null,
+    teamApproverOpenId: null,
   });
+  await expect(prisma.purchaseApproval.findFirstOrThrow({
+    where: { orderId: order.id, approverId: identity.account.id },
+    select: { approvedAt: true },
+  })).resolves.toMatchObject({ approvedAt: expect.any(Date) });
+  const remainingRecipients = await collectReminderRecipientOpenIds(partiallyApproved);
+  expect(remainingRecipients).not.toContain(teamOnlyOpenId);
+  expect(remainingRecipients).toContain(fixtures.adminOpenId);
   expect(partiallyApproved.statusEnteredAt.toISOString()).toBe(
     original.statusEnteredAt.toISOString(),
   );
@@ -187,7 +218,12 @@ test("采购管理审核部分通过不刷新审批轮次时间", async () => {
     prisma.notificationOutbox.count({ where: { eventKey: managementReviewKey } }),
   ).resolves.toBe(1);
 
-  await approveProcurementByOpenId(fixtures.adminOpenId, order.id);
+  const finalApprovals = await Promise.allSettled([
+    approveProcurementByOpenId(fixtures.adminOpenId, order.id),
+    approveProcurementByOpenId(fixtures.adminOpenId, order.id),
+  ]);
+  expect(finalApprovals.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  expect(finalApprovals.filter((result) => result.status === "rejected")).toHaveLength(1);
   const advanced = await prisma.purchaseOrder.findUniqueOrThrow({
     where: { id: order.id },
   });
@@ -199,6 +235,7 @@ test("采购管理审核部分通过不刷新审批轮次时间", async () => {
   await expect(
     prisma.notificationOutbox.count({ where: { eventKey: teacherReviewKey } }),
   ).resolves.toBe(1);
+  await prisma.userRole.deleteMany({ where: { accountId: identity.account.id, role: UserRoleType.TECH_GROUP_ADMIN } });
 });
 
 test("采购草稿可从详情页直接提交到管理审核", async ({
@@ -558,13 +595,13 @@ test("独立审批机器人卡片回调用 union_id 映射系统审批人", asyn
     .poll(async () => {
       const latest = await prisma.purchaseOrder.findUniqueOrThrow({
         where: { id: order.id },
-        select: { status: true, teamApproverOpenId: true },
+        select: { status: true, techGroupApproverOpenId: true },
       });
       return latest;
     })
     .toEqual({
       status: "TEACHER_REVIEW",
-      teamApproverOpenId: fixtures.adminOpenId,
+      techGroupApproverOpenId: fixtures.adminOpenId,
     });
 });
 
@@ -701,6 +738,23 @@ test("采购报销链路可上传凭证、财务截图并由申请人确认完�
       hasPhoto: true,
     });
 
+  const uploadedOrder = await prisma.purchaseOrder.findUniqueOrThrow({
+    where: { id: fixtures.reimbursementOrderId },
+    select: { orderNo: true, invoicePath: true, listDocPath: true },
+  });
+  const uploadedPhoto = await prisma.purchaseItem.findUniqueOrThrow({
+    where: { id: item.id }, select: { photoPath: true },
+  });
+  expect(uploadedOrder.invoicePath).toMatch(
+    new RegExp(`/invoice-${uploadedOrder.orderNo}-001\\.pdf$`),
+  );
+  expect(uploadedOrder.listDocPath).toMatch(
+    new RegExp(`/list-${uploadedOrder.orderNo}-001\\.docx$`),
+  );
+  expect(uploadedPhoto.photoPath).toMatch(
+    new RegExp(`/item-photo-${uploadedOrder.orderNo}-001\\.png$`),
+  );
+
   const adminContext = await browser.newContext();
   await loginAsAdminUser(adminContext, baseURL);
   const adminPage = await adminContext.newPage();
@@ -740,6 +794,13 @@ test("采购报销链路可上传凭证、财务截图并由申请人确认完�
       status: "PENDING_APPLICANT_CONFIRM",
       hasScreenshot: true,
     });
+  const screenshotOrder = await prisma.purchaseOrder.findUniqueOrThrow({
+    where: { id: fixtures.reimbursementOrderId },
+    select: { orderNo: true, screenshotPath: true },
+  });
+  expect(screenshotOrder.screenshotPath).toMatch(
+    new RegExp(`/screenshot-${screenshotOrder.orderNo}-001\\.png$`),
+  );
 
   await loginAsNormalUser(context, baseURL, normalAuth);
   await page.goto(`/procurement/${fixtures.reimbursementOrderId}`, {
@@ -977,7 +1038,8 @@ async function createProcurementOrderForNormalUser({
     where: { openId: normalAuth.openId },
     select: { id: true },
   });
-  return prisma.purchaseOrder.create({
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.purchaseOrder.create({
     data: {
       orderNo,
       initiatorId: initiator.id,
@@ -986,6 +1048,7 @@ async function createProcurementOrderForNormalUser({
       techGroup: "电控",
       totalPrice,
       status,
+      purchaseApprovalRound: status === "MANAGEMENT_REVIEW" ? 1 : 0,
       teamApproved: status === "TEACHER_REVIEW",
       techGroupApproved: status === "TEACHER_REVIEW",
       items: {
@@ -1000,6 +1063,11 @@ async function createProcurementOrderForNormalUser({
         ],
       },
     },
+  });
+    if (status === "MANAGEMENT_REVIEW") {
+      await createPurchaseApprovalSnapshotTx(tx, order.id, 1, order.techGroup);
+    }
+    return order;
   });
 }
 

@@ -12,6 +12,7 @@ import { routes } from "@/lib/routes";
 const ACTIVE_STATUSES: OrderStatus[] = [
   "MANAGEMENT_REVIEW",
   "TEACHER_REVIEW",
+  "PURCHASE_APPROVED",
   "PENDING_APPLICANT_DOCS",
   "PENDING_FINANCE_REVIEW",
   "PENDING_APPLICANT_CONFIRM",
@@ -35,6 +36,7 @@ type PendingOrderInput = {
   teamApproved: boolean;
   techGroupApproved: boolean;
   initiatorOpenId: string;
+  managementCanApprove?: boolean;
 };
 
 export function canHandleProcurementOrder(
@@ -45,13 +47,11 @@ export function canHandleProcurementOrder(
   if (!userOpenId) return false;
 
   const scope = { team: order.team, techGroup: order.techGroup };
-  const managementState = {
-    teamApproved: order.teamApproved,
-    techGroupApproved: order.techGroupApproved,
-  };
-
   return (
-    canApproveOrder(order.status, userRoles, scope, managementState) ||
+    (order.status === "MANAGEMENT_REVIEW"
+      ? (order.managementCanApprove ?? canApproveOrder(order.status, userRoles, scope))
+      : canApproveOrder(order.status, userRoles, scope)) ||
+    (order.status === "PURCHASE_APPROVED" && userOpenId === order.initiatorOpenId) ||
     canUploadApplicantDocs(order.status, userOpenId, order.initiatorOpenId) ||
     canUploadFinanceScreenshot(order.status, userRoles, scope) ||
     canConfirmReimbursement(order.status, userOpenId, order.initiatorOpenId)
@@ -63,7 +63,7 @@ export function procurementPendingOrderHref(
   status: OrderStatus,
 ): string {
   const base = routes.procurement.detail(orderId);
-  if (status === "MANAGEMENT_REVIEW" || status === "TEACHER_REVIEW") {
+  if (status === "MANAGEMENT_REVIEW" || status === "TEACHER_REVIEW" || status === "PURCHASE_APPROVED") {
     return `${base}?focus=approval#approval`;
   }
   if (
@@ -86,6 +86,9 @@ export async function getProcurementPendingOrders({
   roles: UserRoleRecord[];
 }): Promise<ProcurementPendingOrder[]> {
   if (!userOpenId) return [];
+  const viewerAccountId = (await prisma.user.findUnique({
+    where: { openId: userOpenId }, select: { accountId: true },
+  }))?.accountId;
 
   const orders = await prisma.purchaseOrder.findMany({
     where: {
@@ -93,6 +96,7 @@ export async function getProcurementPendingOrders({
     },
     include: {
       initiator: { select: { openId: true } },
+      purchaseApprovals: { select: { round: true, approverId: true, approvedAt: true } },
     },
     orderBy: { statusEnteredAt: "asc" },
   });
@@ -107,6 +111,11 @@ export async function getProcurementPendingOrders({
           teamApproved: order.teamApproved,
           techGroupApproved: order.techGroupApproved,
           initiatorOpenId: order.initiator.openId,
+          managementCanApprove: order.status === "MANAGEMENT_REVIEW" &&
+            roles.some((role) => role.role === "TECH_GROUP_ADMIN") &&
+            order.purchaseApprovals.some((approval) =>
+              approval.round === order.purchaseApprovalRound &&
+              approval.approverId === viewerAccountId && !approval.approvedAt),
         },
         userOpenId,
         roles,

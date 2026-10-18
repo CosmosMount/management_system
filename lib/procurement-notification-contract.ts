@@ -2,11 +2,13 @@ export type ProcurementOrderStatus =
   | "DRAFT"
   | "MANAGEMENT_REVIEW"
   | "TEACHER_REVIEW"
+  | "PURCHASE_APPROVED"
   | "PENDING_APPLICANT_DOCS"
   | "PENDING_FINANCE_REVIEW"
   | "PENDING_APPLICANT_CONFIRM"
   | "COMPLETED"
-  | "REJECTED";
+  | "REJECTED"
+  | "REIMBURSEMENT_CLOSED";
 
 export type OrderItemSummary = {
   name: string;
@@ -37,6 +39,8 @@ export type OrderCardPayload = {
   invoicePaths?: string | null;
   invoicePath?: string | null;
   listDocPath?: string | null;
+  operatorName?: string;
+  actionSummary?: string;
 };
 
 export type BudgetThresholdPayload = {

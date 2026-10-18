@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { canEditDraftOrder } from "@/lib/permissions";
 import { withActionLogging } from "@/lib/logger";
 import { procurementResubmitFields } from "@/lib/procurement-order-draft";
+import { createPurchaseApprovalSnapshotTx } from "@/lib/purchase-approval";
 import {
   enqueueProcurementSubmitNotificationTx,
   runProcurementBudgetAlertSideEffects,
@@ -107,6 +108,7 @@ async function updateOrderLogged(formData: FormData, userOpenId: string) {
   const context = parsed.submit ? await getNotificationContext() : undefined;
   const prepared = await prepareItemReferenceImages({
     orderId: parsed.orderId,
+    orderNo: currentOrder.orderNo,
     itemKinds: storedItems.map((item) => item.itemKind),
     itemImages,
     existingPaths: parsed.items.map((item) => item.referenceImagePaths),
@@ -150,6 +152,7 @@ async function updateOrderLogged(formData: FormData, userOpenId: string) {
         include: { items: true },
       });
       if (parsed.submit) {
+        await createPurchaseApprovalSnapshotTx(tx, updated.id, updated.purchaseApprovalRound, updated.techGroup);
         await enqueueProcurementSubmitNotificationTx(tx, updated, context!);
       }
       return updated;
@@ -233,6 +236,7 @@ async function submitDraftOrderLogged(orderId: string, userOpenId: string) {
       where: { id: orderId },
       include: { items: true },
     });
+    await createPurchaseApprovalSnapshotTx(tx, submitted.id, submitted.purchaseApprovalRound, submitted.techGroup);
     await enqueueProcurementSubmitNotificationTx(tx, submitted, context);
     return submitted;
   });

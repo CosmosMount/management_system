@@ -93,6 +93,8 @@ function orderButtonText(focus: CardOptions["detailFocus"]): string {
 
 function isInitiatorOnlyOrderNotification(status: OrderStatus): boolean {
   return (
+    status === "PURCHASE_APPROVED" ||
+    status === "REIMBURSEMENT_CLOSED" ||
     status === "PENDING_APPLICANT_DOCS" ||
     status === "PENDING_APPLICANT_CONFIRM"
   );
@@ -128,7 +130,9 @@ async function buildOrderDirectMessageCard(
 ) {
   const enrichedOrder = await enrichOrderCardPayloadFromDb(order);
   const focus = defaultDetailFocus(enrichedOrder.status);
-  const buttonText = orderButtonText(focus);
+  const buttonText = enrichedOrder.status === "PURCHASE_APPROVED"
+    ? "发起报销"
+    : orderButtonText(focus);
   const isApprovalCard = supportsProcurementCardApproval(enrichedOrder.status);
   const isConfirmCard = supportsProcurementCardConfirm(enrichedOrder.status);
 

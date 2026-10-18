@@ -11,16 +11,11 @@ export type OrderScope = {
   techGroup: string;
 };
 
-export type ManagementApprovalState = {
-  teamApproved: boolean;
-  techGroupApproved: boolean;
-};
-
 export function getStatusTransition(status: OrderStatus) {
   const statusTransitions: Partial<
     Record<OrderStatus, { role: UserRoleType; next: OrderStatus }>
   > = {
-    TEACHER_REVIEW: { role: "TEACHER", next: "PENDING_APPLICANT_DOCS" },
+    TEACHER_REVIEW: { role: "TEACHER", next: "PURCHASE_APPROVED" },
   };
   return statusTransitions[status] ?? null;
 }
@@ -43,57 +38,15 @@ function roleMatchesOrder(
   return record.team === "" && record.techGroup === "";
 }
 
-export function canApproveTeamManagement(
-  userRoles: UserRoleRecord[],
-  order: OrderScope,
-  state: ManagementApprovalState,
-): boolean {
-  if (state.teamApproved) return false;
-  return userRoles.some(
-    (r) => r.role === "TEAM_ADMIN" && r.team === order.team,
-  );
-}
-
-export function canApproveTechGroupManagement(
-  userRoles: UserRoleRecord[],
-  order: OrderScope,
-  state: ManagementApprovalState,
-): boolean {
-  if (state.techGroupApproved) return false;
-  return userRoles.some(
-    (r) => r.role === "TECH_GROUP_ADMIN" && r.techGroup === order.techGroup,
-  );
-}
-
-/** 管理审核通过前须已上传电子签名（签名将填入验收清单） */
-export function needsSignatureForProcurementApproval(
-  status: OrderStatus,
-  userRoles: UserRoleRecord[],
-  order: OrderScope,
-  managementState: ManagementApprovalState,
-): boolean {
-  if (status !== "MANAGEMENT_REVIEW") return false;
-  return (
-    canApproveTeamManagement(userRoles, order, managementState) ||
-    canApproveTechGroupManagement(userRoles, order, managementState)
-  );
-}
-
 export function canApproveOrder(
   status: OrderStatus,
   userRoles: UserRoleRecord[],
   order: OrderScope,
-  managementState?: ManagementApprovalState,
 ): boolean {
-  if (status === "REJECTED" || status === "COMPLETED" || status === "DRAFT") {
+  if (status === "REJECTED" || status === "COMPLETED" || status === "DRAFT" || status === "REIMBURSEMENT_CLOSED") {
     return false;
   }
-  if (status === "MANAGEMENT_REVIEW" && managementState) {
-    return (
-      canApproveTeamManagement(userRoles, order, managementState) ||
-      canApproveTechGroupManagement(userRoles, order, managementState)
-    );
-  }
+  if (status === "MANAGEMENT_REVIEW") return userRoles.some((r) => r.role === "TECH_GROUP_ADMIN");
 
   const transition = getStatusTransition(status);
   if (!transition) return false;
@@ -249,6 +202,7 @@ export function canViewReimbursementAttachments(
     "PENDING_FINANCE_REVIEW",
     "PENDING_APPLICANT_CONFIRM",
     "COMPLETED",
+    "REIMBURSEMENT_CLOSED",
   ];
   if (!financeStages.includes(status)) {
     return isOrderInitiator(userOpenId, initiatorOpenId);
@@ -274,11 +228,7 @@ export function canRejectProcurement(
     return status === "MANAGEMENT_REVIEW" || status === "TEACHER_REVIEW";
   }
   if (status === "MANAGEMENT_REVIEW") {
-    return userRoles.some(
-      (r) =>
-        (r.role === "TEAM_ADMIN" && r.team === order.team) ||
-        (r.role === "TECH_GROUP_ADMIN" && r.techGroup === order.techGroup),
-    );
+    return userRoles.some((r) => r.role === "TECH_GROUP_ADMIN");
   }
   if (status === "TEACHER_REVIEW") {
     return userRoles.some(
@@ -316,13 +266,15 @@ export function canRequestApplicantResubmit(
 
 export const statusLabels: Record<OrderStatus, string> = {
   DRAFT: "草稿",
-  MANAGEMENT_REVIEW: "管理审核",
+  MANAGEMENT_REVIEW: "技术组组长审核",
   TEACHER_REVIEW: "老师审核",
+  PURCHASE_APPROVED: "采购已通过·待发起报销",
   PENDING_APPLICANT_DOCS: "待申请人上传凭证",
   PENDING_FINANCE_REVIEW: "待报销员处理",
   PENDING_APPLICANT_CONFIRM: "待申请人确认",
   COMPLETED: "已完成",
   REJECTED: "已驳回",
+  REIMBURSEMENT_CLOSED: "报销已关闭",
 };
 
 export const roleLabels: Record<UserRoleType, string> = {

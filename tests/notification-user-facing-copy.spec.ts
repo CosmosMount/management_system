@@ -219,7 +219,7 @@ test.describe("用户可见通知文案", () => {
 
   test("采购通知标题会明确说明当前处理环节", () => {
     expect(procurementNotificationTitle("MANAGEMENT_REVIEW")).toBe(
-      "采购申请待管理审核",
+      "采购申请待技术组组长审核",
     );
     expect(procurementNotificationTitle("TEACHER_REVIEW")).toBe(
       "采购申请待老师审核",
@@ -227,6 +227,8 @@ test.describe("用户可见通知文案", () => {
     expect(procurementNotificationTitle("PENDING_APPLICANT_DOCS")).toBe(
       "请上传采购报销凭证",
     );
+    expect(procurementNotificationTitle("PURCHASE_APPROVED")).toBe("采购申请已通过，请发起报销");
+    expect(procurementNotificationTitle("REIMBURSEMENT_CLOSED")).toBe("订单报销已关闭");
     expect(procurementNotificationTitle("PENDING_FINANCE_REVIEW")).toBe(
       "采购报销资料待报销员处理",
     );

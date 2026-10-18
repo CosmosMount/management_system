@@ -199,13 +199,15 @@ test.describe("notification outbox channel adapters", () => {
       where: { orderId: { startsWith: "outbox-adapter-order-" } },
     });
     await prisma.purchaseOrder.deleteMany({
-      where: { id: { startsWith: "outbox-adapter-order-reminder-" } },
+      where: { id: { startsWith: "outbox-adapter-order-" } },
     });
     await prisma.userRole.deleteMany({
       where: {
         openId: { in: ["ou_outbox_success", "ou_outbox_retry"] },
-        role: "TEAM_ADMIN",
-        team: "通用",
+        OR: [
+          { role: "TEAM_ADMIN", team: "通用" },
+          { role: "TECH_GROUP_ADMIN", techGroup: "通用" },
+        ],
       },
     });
     await prisma.userRole.deleteMany({
@@ -909,6 +911,32 @@ test.describe("notification outbox channel adapters", () => {
 
   test("采购审批没有真实私信审批人时不会被 Webhook 伪装成成功", async () => {
     const eventKey = `${EVENT_PREFIX}approval-without-direct-recipient`;
+    const initiatorOpenId = `ou_no_approver_${randomUUID()}`;
+    const initiator = await resolveFeishuIdentityForUser({
+      openId: initiatorOpenId,
+      name: "测试采购人",
+    });
+    const user = await prisma.user.upsert({
+      where: { openId: initiatorOpenId },
+      update: { name: "测试采购人" },
+      create: {
+        accountId: initiator.account.id,
+        openId: initiatorOpenId,
+        name: "测试采购人",
+      },
+    });
+    await prisma.purchaseOrder.create({
+      data: {
+        id: "outbox-adapter-order-no-approver",
+        orderNo: "PW-NO-APPROVER",
+        initiatorId: user.id,
+        initiatorName: user.name,
+        team: "不存在的审批车组",
+        techGroup: "不存在的审批技术组",
+        status: "MANAGEMENT_REVIEW",
+        purchaseApprovalRound: 1,
+      },
+    });
     await enqueueNotification({
       eventKey,
       channel: "procurement",
@@ -946,6 +974,8 @@ test.describe("notification outbox channel adapters", () => {
   test("定时催办并发扫描只入队一次，失败收件人重试不重发已成功者", async () => {
     const orderId = `outbox-adapter-order-reminder-${randomUUID()}`;
     const team = "通用";
+    const techGroup = "通用";
+    const approverIds: string[] = [];
     const initiator = await resolveFeishuIdentityForUser({
       openId: "ou_outbox_approver",
       unionId: "on_outbox_approver",
@@ -981,8 +1011,9 @@ test.describe("notification outbox channel adapters", () => {
         },
       });
       await prisma.userRole.create({
-        data: { accountId: identity.accountId, openId, role: "TEAM_ADMIN", team },
+        data: { accountId: identity.accountId, openId, role: "TECH_GROUP_ADMIN", techGroup },
       });
+      approverIds.push(identity.accountId);
     }
     const enteredAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
     await prisma.purchaseOrder.create({
@@ -992,13 +1023,22 @@ test.describe("notification outbox channel adapters", () => {
         initiatorId: user.id,
         initiatorName: user.name,
         team,
-        techGroup: "测试技术组",
+        techGroup,
         totalPrice: 42,
         status: "MANAGEMENT_REVIEW",
+        purchaseApprovalRound: 1,
         statusEnteredAt: enteredAt,
-        techGroupApproved: true,
         items: { create: [{ name: "测试物料", spec: "测试规格", quantity: 1, unitPrice: 42 }] },
       },
+    });
+    await prisma.purchaseApproval.createMany({
+      data: approverIds.map((approverId) => ({
+        orderId,
+        round: 1,
+        approverId,
+        approverName: `测试催办收件人 ${approverId}`,
+        techGroups: techGroup,
+      })),
     });
     process.env.NOTIFICATION_DELIVERY_DISABLED = "true";
     const scanCounts = await Promise.all([
@@ -1030,7 +1070,7 @@ test.describe("notification outbox channel adapters", () => {
     expect(await drainNotificationOutbox(20, { ignoreDeliveryDisabled: true })).toBe(1);
     expect(sendAttempts).toEqual(["on_outbox_retry"]);
     await prisma.userRole.updateMany({
-      where: { openId: "ou_outbox_retry", role: "TEAM_ADMIN", team, revokedAt: null },
+      where: { openId: "ou_outbox_retry", role: "TECH_GROUP_ADMIN", techGroup, revokedAt: null },
       data: { revokedAt: new Date() },
     });
     sendAttempts = [];
@@ -1075,9 +1115,8 @@ test.describe("notification outbox channel adapters", () => {
       data: {
         accountId: approverIdentity.account.id,
         openId: "ou_outbox_approver",
-        role: "TEAM_ADMIN",
-        team: "英雄",
-        techGroup: "",
+        role: "TECH_GROUP_ADMIN",
+        techGroup: "电控",
       },
     });
     const suspendedRoles = await prisma.userRole.findMany({
@@ -1117,6 +1156,33 @@ test.describe("notification outbox channel adapters", () => {
         ...reimbursementApprovers.map((role) => role.openId),
       ].join(",");
       process.env.FEISHU_DIRECT_MESSAGE_ALLOWED_UNION_IDS = "";
+
+    const approverUser = await prisma.user.findUniqueOrThrow({
+      where: { openId: "ou_outbox_approver" },
+    });
+    await prisma.purchaseOrder.create({
+      data: {
+        id: orderId,
+        orderNo: "PW-APPROVAL-ROUTING",
+        initiatorId: approverUser.id,
+        initiatorName: "测试采购发起人",
+        team: "英雄",
+        techGroup: "电控",
+        totalPrice: 128,
+        status: "MANAGEMENT_REVIEW",
+        purchaseApprovalRound: 1,
+        items: { create: [{ name: "长名称测试物料", spec: "测试规格", quantity: 2, unitPrice: 64 }] },
+      },
+    });
+    await prisma.purchaseApproval.create({
+      data: {
+        orderId,
+        round: 1,
+        approverId: approverIdentity.account.id,
+        approverName: "测试审批人",
+        techGroups: "电控",
+      },
+    });
 
     await enqueueNotification({
       eventKey,

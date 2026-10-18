@@ -40,6 +40,7 @@ export async function enqueueOrderNotificationTx(
     payload: {
       kind: "order",
       order,
+      expectedStatusEnteredAt: order.statusEnteredAt?.toISOString() ?? null,
       appOrigin: context?.appOrigin ?? null,
     } satisfies OrderOutboxPayload,
   });

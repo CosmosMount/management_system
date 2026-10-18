@@ -145,7 +145,7 @@ Auth.js 使用飞书 OAuth。认证配置与完整登录副作用拆分如下：
 | 统一账号 | `lib/account-authorization.ts` | 统一账号和两个角色域的授权上下文 |
 | 账号变更 | `lib/account-management.ts` | 超管复核、事务锁、审计与通知 |
 
-报销活跃角色为 `TEAM_ADMIN`、`TECH_GROUP_ADMIN`、`TEACHER`、`FINANCE`。授权、审批收件人和角色签名回退均通过 `UserRole.accountId` 读取账号当前身份；`UserRole.openId` 仅为只读历史兼容字段。采购管理审核同时保存审批人的稳定 `accountId` 和当时的 `openId` 快照，验收清单签名优先按 `accountId` 解析，避免飞书身份轮换后错误回退到当前组长。旧 `UserRole.SUPER_ADMIN` 仅保留撤销历史；统一超级管理员在报销权限 helper 中合成兼容的超管语义。
+报销活跃角色为 `TEAM_ADMIN`、`TECH_GROUP_ADMIN`、`TEACHER`、`FINANCE`。授权、审批收件人和角色签名回退均通过 `UserRole.accountId` 读取账号当前身份；`UserRole.openId` 仅为只读历史兼容字段。采购逐人审批保存稳定 `accountId` 和审批时 `openId`；订单通过时把所属技术组已通过的组长写入兼容签名字段，验收清单优先按 `accountId` 解析，避免身份轮换后错误回退。车组组长签名继续从当前有效角色读取，不再是采购审批门槛。旧 `UserRole.SUPER_ADMIN` 仅保留撤销历史；统一超级管理员在报销权限 helper 中合成兼容的超管语义。
 
 项目系统角色枚举只包含全局 `SUPER_ADMINISTRATOR` 和全局 `PROJECT_ADMINISTRATOR`，二者在项目业务中统一视为全局管理员。`GROUP_LEADER` 与旧 `SYSTEM_ADMINISTRATOR/TEAM_ADMINISTRATOR/RESOURCE_MANAGER/AUDITOR` 的已撤销事实只保存在 append-only `DomainAuditEvent`，账号历史页仍可查询；运行时表、Prisma 类型、授权与账号管理输入均不再接受旧角色。该退役不影响采购报销独立的 `TEAM_ADMIN/TECH_GROUP_ADMIN`。审批提交和全局角色撤销共用全局事务 advisory lock；存在 Task 数据时，账号后台不得撤销最后一名具有 default tenant 非空飞书 `openId` 的全局管理员，审批提交会在事务内重复校验，否则业务状态与通知全部回滚。数据库永久延迟约束覆盖 Task 首次创建、账号删除、全局角色与飞书身份，防止绕过应用层或部署窗口中的并发写入破坏同一不变量。
 
@@ -161,13 +161,18 @@ Task 成员角色枚举只包含 `OWNER` 和 `PARTICIPANT`。同一 Person 在�
 |------|------|
 | `User` | 采购报销资料，通过 `accountId` 关联统一账号 |
 | `UserRole` | 报销角色分配、范围及授予/撤销历史 |
-| `PurchaseOrder` | 采购主单 |
+| `PurchaseOrder` | 采购主单；分别记录采购通过、报销发起/关闭时间和关闭人/原因 |
+| `PurchaseApproval` | 每轮采购提交时的全局在职技术组组长快照及逐人通过记录，旧轮次保留 |
 | `PurchaseItem` | 明细（含购买链接，以及加工费参考图片路径集合与旧单图兼容字段） |
 | `ProcurementBudgetPool` | 采购预算池存储行：项目（description）+兵种组+兼容技术方向+周期唯一；业务读取按兵种组+周期汇总，技术方向仅兼容历史数据 |
+
+提交采购时，订单、明细、本轮全部在职技术组组长快照和通知 outbox 同一事务写入；没有可用组长或其默认租户飞书身份缺失时整单回滚。撤回或退回草稿后重提会增加审批轮次，旧逐人记录保留。组长撤权后不能继续审批原轮次；可退回草稿后重提以更新名单。老师通过只进入 `PURCHASE_APPROVED`，申请人主动发起报销才进入既有 `PENDING_APPLICANT_DOCS` 上传链路。报销关闭是独立终态，不改变采购审批结果。`purchaseApprovedAt` 是一个自然月催办起算点；`lastReminderAt` 记录每日提醒入队时间。
 
 **采购明细 Excel 导入**（`lib/import-procurement-items.ts`）：采购申请页支持从 Excel 导入条目，列包括物品名称、规格、种类、采购链接、加工商、数量、行总价。加工费条目导入后仍需手动上传图片；每条加工费明细最多保留 9 张参考图，单次新增图片总量不超过 50MB。
 
 新建采购申请会先使用预分配的订单 ID 安全写入全部图片；文件准备完成后，订单、明细、最终状态与提交 outbox 才在单一事务中创建。`PurchaseItem.referenceImagePaths` 以 JSON 数组保存有序多图路径，迁移会把非空旧 `referenceImagePath` 回填为单元素数组；读取仍使用旧字段回退，新写入同步首图到旧字段以兼容既有消费者。草稿更新同样先完整暂存新图片，再以页面读取到的 `updatedAt` 做乐观版本校验，并在单一事务替换订单与明细；沿用旧图片时服务端要求每条提交路径来自当前订单现有明细，且对应 `FileAsset` 的 `orderId/kind` 匹配。文件准备阶段不会暴露中间业务状态，同一条目第二张文件失败或数据库事务失败时会清理本次暂存文件，成功后再补偿清理被移除或替换的图片。MIME 内容识别位于 `upload-mime.ts`，原子文件替换、资产登记及失败恢复位于 `upload-asset-writer.ts`，`file-upload.ts` 只保留领域上传包装和稳定公共入口。通用上传补偿会执行两次即时幂等清理；持续失败时在 `FileAsset.cleanupRequestedAt/cleanupNextRunAt` 留下持久化任务，由 cron 每 10 分钟继续重试，避免事务失败、附件替换、管理员删除或生成文档注册失败后静默遗留文件。同一任务还会处理超过一小时的 `.tmp-*`/`.bak-*`：临时文件删除，备份在主文件缺失时恢复、主文件存在时清理。签名等固定路径资产覆盖注册失败时不会复用删除资产任务，而是把失败的新文件隔离为 `.tmp-cleanup-*`，通过绑定原 `FileAsset.writeGeneration` 的 `.restore-bak-*` 标记即时或由 cron 恢复旧文件，并保留原权限元数据；后续成功覆盖会推进写入代次，使旧恢复标记只能清理、不能回滚新文件。
+
+采购订单文件使用 `类型-订单号-三位递增号.扩展名`，类型为 `item-ref`、`item-photo`、`invoice`、`list`、`screenshot`；`ProcurementFileSequence` 以订单 ID 和类型为键原子保留编号，失败写入可能留下编号空缺，但删除或并发上传不会复用旧路径。新建订单在暂存参考图片前取得候选订单号；订单号唯一冲突时清理本次暂存图片，再以新订单号重试。主文件仍存于订单 ID 目录，`FileAsset` 和服务端权限判定保持不变；旧时间戳文件名无需迁移。该计数表允许订单提交前写入，所以不设置订单外键；创建失败和管理员删单会清理计数行。
 
 **预算池**（`lib/procurement-budget.ts`、`lib/procurement-budget-alerts.ts`）：
 

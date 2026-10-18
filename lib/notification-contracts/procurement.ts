@@ -13,11 +13,13 @@ export const procurementOrderPayloadSchema = z.object({
     "DRAFT",
     "MANAGEMENT_REVIEW",
     "TEACHER_REVIEW",
+    "PURCHASE_APPROVED",
     "PENDING_APPLICANT_DOCS",
     "PENDING_FINANCE_REVIEW",
     "PENDING_APPLICANT_CONFIRM",
     "COMPLETED",
     "REJECTED",
+    "REIMBURSEMENT_CLOSED",
   ]),
   team: z.string(),
   techGroup: z.string(),
@@ -34,6 +36,8 @@ export const procurementOrderPayloadSchema = z.object({
   invoicePaths: z.string().nullable().optional(),
   invoicePath: z.string().nullable().optional(),
   listDocPath: z.string().nullable().optional(),
+  operatorName: z.string().optional(),
+  actionSummary: z.string().optional(),
 });
 
 const budgetSchema = z.object({
@@ -54,6 +58,7 @@ export const orderOutboxPayloadSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("order"),
     order: procurementOrderPayloadSchema,
+    expectedStatusEnteredAt: z.string().datetime().nullable().optional(),
     appOrigin: appOriginSchema,
   }),
   z.object({
@@ -104,6 +109,7 @@ export type OrderOutboxPayload =
   | {
       kind: "order";
       order: OrderCardPayload;
+      expectedStatusEnteredAt?: string | null;
       appOrigin?: string | null;
     }
   | {

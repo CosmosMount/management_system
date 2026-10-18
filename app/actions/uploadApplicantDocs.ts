@@ -201,8 +201,9 @@ export async function uploadApplicantDocs(formData: FormData) {
         }
         const saved = await saveUpload(
           orderId,
+          order.orderNo,
           photo,
-          `item-photo-${confirmed.id.slice(0, 12)}`,
+          "item-photo",
           uploadTypeSets.itemPhoto,
         );
         photoByClientId.set(confirmed.id, saved);
@@ -223,8 +224,9 @@ export async function uploadApplicantDocs(formData: FormData) {
     for (let i = 0; i < invoices.length; i++) {
       const saved = await saveUpload(
         orderId,
+        order.orderNo,
         invoices[i],
-        `invoice-${existingInvoices.length + i + 1}`,
+        "invoice",
         uploadTypeSets.invoice,
       );
       invoicePaths.push(saved);
@@ -266,7 +268,7 @@ export async function uploadApplicantDocs(formData: FormData) {
       acceptDate: docDate,
       receiveDate: docDate,
     });
-    listDocPath = await saveGeneratedListDoc(orderId, listBuffer);
+    listDocPath = await saveGeneratedListDoc(orderId, order.orderNo, listBuffer);
     newlyUploadedPaths.push(listDocPath);
 
     const totalPrice = confirmedItems.reduce((sum, c) => sum + c.lineTotal, 0);

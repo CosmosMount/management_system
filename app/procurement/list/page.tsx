@@ -9,8 +9,15 @@ import { getCurrentUserLiveVersion } from "@/lib/live-version-current";
 import { procurementListWhere } from "@/lib/procurement-visibility";
 import { userHasSignature } from "@/lib/user-signature";
 import { isActiveFeishuOpenId } from "@/lib/active-account";
+import { OrderStatus } from "@prisma/client";
+import { statusLabels } from "@/lib/permissions-client";
+import { Button } from "@/components/ui/button";
 
-export default async function OrdersPage() {
+type Props = { searchParams: Promise<{ status?: string }> };
+
+export default async function OrdersPage({ searchParams }: Props) {
+  const requestedStatus = (await searchParams).status;
+  const status = Object.values(OrderStatus).find((value) => value === requestedStatus);
   const liveVersion = await getCurrentUserLiveVersion("procurement");
   const session = await auth();
   const viewerOpenId = session?.user?.openId;
@@ -24,13 +31,20 @@ export default async function OrdersPage() {
   const hasSignature = actionOpenId
     ? await userHasSignature(actionOpenId)
     : false;
+  const viewerAccountId = actionOpenId
+    ? (await prisma.user.findUnique({ where: { openId: actionOpenId }, select: { accountId: true } }))?.accountId
+    : null;
 
   const orders = await prisma.purchaseOrder.findMany({
-    where: procurementListWhere(viewerOpenId, {
-      includeRejected: true,
-    }),
+    where: {
+      AND: [
+        procurementListWhere(viewerOpenId, { includeRejected: true }),
+        ...(status ? [{ status }] : []),
+      ],
+    },
     include: {
       items: true,
+      purchaseApprovals: { select: { approverId: true, round: true, approvedAt: true } },
       initiator: { select: { openId: true } },
     },
     orderBy: { createdAt: "desc" },
@@ -47,6 +61,11 @@ export default async function OrdersPage() {
     status: order.status,
     teamApproved: order.teamApproved,
     techGroupApproved: order.techGroupApproved,
+    canApproveManagement: order.status === "MANAGEMENT_REVIEW" &&
+      userRoles.some((role) => role.role === "TECH_GROUP_ADMIN") &&
+      order.purchaseApprovals.some((approval) =>
+        approval.round === order.purchaseApprovalRound &&
+        approval.approverId === viewerAccountId && !approval.approvedAt),
     invoicePaths: order.invoicePaths,
     invoicePath: order.invoicePath,
     listDocPath: order.listDocPath,
@@ -64,6 +83,16 @@ export default async function OrdersPage() {
       />
       <ProcurementListHeader />
       <ProcurementPageLayout>
+        <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+          <div className="space-y-1">
+            <label htmlFor="order-status-filter" className="block text-sm font-medium">订单状态</label>
+            <select id="order-status-filter" name="status" defaultValue={status ?? ""} className="h-9 min-w-48 rounded-md border bg-background px-3 text-sm">
+              <option value="">全部状态</option>
+              {Object.values(OrderStatus).map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}
+            </select>
+          </div>
+          <Button type="submit" size="sm">筛选</Button>
+        </form>
         <OrdersTable
           orders={rows}
           userRoles={userRoles}

@@ -39,27 +39,13 @@ function roleFallbackLabel(scope: RoleScope): string {
 
 function collectRoleScopes(order: OrderForHandlerLookup): RoleScope[] {
   if (order.status === "MANAGEMENT_REVIEW") {
-    const scopes: RoleScope[] = [];
-    if (!order.teamApproved) {
-      scopes.push({
-        role: "TEAM_ADMIN",
-        team: order.team,
-        techGroup: "",
-      });
-    }
-    if (!order.techGroupApproved) {
-      scopes.push({
-        role: "TECH_GROUP_ADMIN",
-        team: "",
-        techGroup: order.techGroup,
-      });
-    }
-    return scopes;
+    return [];
   }
 
   if (
     order.status === "PENDING_APPLICANT_DOCS" ||
-    order.status === "PENDING_APPLICANT_CONFIRM"
+    order.status === "PENDING_APPLICANT_CONFIRM" ||
+    order.status === "PURCHASE_APPROVED"
   ) {
     return [];
   }
@@ -98,7 +84,8 @@ export async function resolveProcurementHandlerNames(
   for (const order of orders) {
     if (
       order.status === "PENDING_APPLICANT_DOCS" ||
-      order.status === "PENDING_APPLICANT_CONFIRM"
+      order.status === "PENDING_APPLICANT_CONFIRM" ||
+      order.status === "PURCHASE_APPROVED"
     ) {
       continue;
     }
@@ -136,13 +123,28 @@ export async function resolveProcurementHandlerNames(
   for (const order of orders) {
     if (
       order.status === "PENDING_APPLICANT_DOCS" ||
-      order.status === "PENDING_APPLICANT_CONFIRM"
+      order.status === "PENDING_APPLICANT_CONFIRM" ||
+      order.status === "PURCHASE_APPROVED"
     ) {
       result.set(order.id, order.initiatorName);
       continue;
     }
     const scopes = scopesByOrder.get(order.id) ?? [];
     result.set(order.id, formatHandlerNames(scopes, namesByScope));
+  }
+  const managementOrders = await prisma.purchaseOrder.findMany({
+    where: { id: { in: orders.filter((order) => order.status === "MANAGEMENT_REVIEW").map((order) => order.id) } },
+    select: {
+      id: true,
+      purchaseApprovalRound: true,
+      purchaseApprovals: { select: { round: true, approvedAt: true, approverName: true } },
+    },
+  });
+  for (const order of managementOrders) {
+    const pending = order.purchaseApprovals
+      .filter((approval) => approval.round === order.purchaseApprovalRound && !approval.approvedAt)
+      .map((approval) => approval.approverName);
+    result.set(order.id, pending.length ? [...new Set(pending)].join("、") : "—");
   }
 
   return result;

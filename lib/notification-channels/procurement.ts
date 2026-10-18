@@ -103,6 +103,14 @@ async function currentScheduledReminderOrder(
   return order;
 }
 
+async function isCurrentOrderNotification(data: Extract<OrderOutboxPayload, { kind: "order" }>) {
+  const current = await prisma.purchaseOrder.findUnique({
+    where: { id: data.order.id }, select: { status: true, statusEnteredAt: true },
+  });
+  return !!current && current.status === data.order.status &&
+    (!data.expectedStatusEnteredAt || current.statusEnteredAt.toISOString() === data.expectedStatusEnteredAt);
+}
+
 async function sendToRecipient(
   row: NotificationOutbox,
   recipientOpenId: string,
@@ -129,6 +137,9 @@ async function sendToRecipient(
     return deliveryTarget(result);
   }
   if (data.kind === "order") {
+    if (!(await isCurrentOrderNotification(data))) {
+      throw new CanceledNotificationError("订单已离开本次通知环节");
+    }
     const result = await sendOrderNotificationToOpenId(
       data.order,
       recipientOpenId,
@@ -198,11 +209,16 @@ export const procurementNotificationChannel: NotificationChannelAdapter = {
       };
     }
     if (data.kind === "order") {
+      if (!(await isCurrentOrderNotification(data))) {
+        return { supported: true, openIds: [], cancelReason: "订单已离开本次通知环节" };
+      }
       const directOpenIds = await collectOrderNotificationRecipientOpenIds(
         data.order,
       );
       const openIds = [...directOpenIds];
       if (
+        data.order.status !== "PURCHASE_APPROVED" &&
+        data.order.status !== "REIMBURSEMENT_CLOSED" &&
         data.order.status !== "PENDING_APPLICANT_DOCS" &&
         data.order.status !== "PENDING_APPLICANT_CONFIRM"
       ) {
@@ -242,6 +258,7 @@ export const procurementNotificationChannel: NotificationChannelAdapter = {
       throw new NonRetryableNotificationError("定时催办仅支持逐收件人投递");
     }
     if (data.kind === "order") {
+      if (!(await isCurrentOrderNotification(data))) throw new CanceledNotificationError("订单已离开本次通知环节");
       await sendOrderNotification(data.order, context, botKind);
       return;
     }

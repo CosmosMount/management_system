@@ -7,6 +7,7 @@ import { PurchaseOrderDeleteByAdminButton } from "@/components/admin-delete-acti
 import { OrderAttachmentsCard } from "@/components/order-attachments";
 import { OrderPageFocus } from "@/components/order-page-focus";
 import { OrderReimbursementActions } from "@/components/order-reimbursement-actions";
+import { ReimbursementLifecycleActions } from "@/components/reimbursement-lifecycle-actions";
 import { ProcurementNotifyApproverButton } from "@/components/procurement-notify-approver-button";
 import { OrderRejectionNotice } from "@/components/procurement/order-rejection-notice";
 import { OrdersBackHeader } from "@/components/procurement/procurement-back-link";
@@ -74,11 +75,15 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   const hasSignature = actionOpenId
     ? await userHasSignature(actionOpenId)
     : false;
+  const viewerAccountId = actionOpenId
+    ? (await prisma.user.findUnique({ where: { openId: actionOpenId }, select: { accountId: true } }))?.accountId
+    : null;
 
   const order = await prisma.purchaseOrder.findUnique({
     where: { id },
     include: {
       items: true,
+      purchaseApprovals: true,
       initiator: { select: { openId: true } },
     },
   });
@@ -99,10 +104,12 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   }
 
   const orderScope = { team: order.team, techGroup: order.techGroup };
-  const managementState = {
-    teamApproved: order.teamApproved,
-    techGroupApproved: order.techGroupApproved,
-  };
+  const currentApprovals = order.purchaseApprovals.filter(
+    (approval) => approval.round === order.purchaseApprovalRound,
+  );
+  const canApproveManagement = order.status === "MANAGEMENT_REVIEW" &&
+    userRoles.some((role) => role.role === "TECH_GROUP_ADMIN") &&
+    currentApprovals.some((approval) => approval.approverId === viewerAccountId && !approval.approvedAt);
   const attachments = groupOrderAttachments(order);
   const canViewAttachments = canViewReimbursementAttachments(
     order.status,
@@ -172,7 +179,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                   status={order.status}
                   order={orderScope}
                   userRoles={userRoles}
-                  managementState={managementState}
+                  canApproveManagement={canApproveManagement}
                   hasSignature={hasSignature}
                 />
                 <OrderDraftActions
@@ -215,6 +222,13 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                   rejectedByName={order.rejectedByName}
                   rejectedAt={order.rejectedAt}
                 />
+                <ReimbursementLifecycleActions
+                  orderId={order.id}
+                  status={order.status}
+                  userOpenId={actionOpenId}
+                  initiatorOpenId={order.initiator.openId}
+                  isSuperAdmin={admin}
+                />
               </>
             )}
             <PurchaseOrderDeleteByAdminButton
@@ -246,24 +260,22 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
         {order.status === "MANAGEMENT_REVIEW" && (
           <Card className="gap-0 py-0">
             <CardContent className="flex flex-wrap gap-4 py-3 text-sm">
-              <span className="inline-flex items-center gap-1.5">
-                {order.teamApproved ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
-                ) : (
-                  <CircleDashed className="h-4 w-4 text-muted-foreground" />
-                )}
-                车组组长：{order.teamApproved ? "已通过" : "待审核"}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                {order.techGroupApproved ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
-                ) : (
-                  <CircleDashed className="h-4 w-4 text-muted-foreground" />
-                )}
-                技术组组长：{order.techGroupApproved ? "已通过" : "待审核"}
-              </span>
+              {currentApprovals.map((approval) => (
+                <span key={approval.id} className="inline-flex items-center gap-1.5 [overflow-wrap:anywhere]">
+                  {approval.approvedAt ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
+                  ) : (
+                    <CircleDashed className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  )}
+                  {approval.approverName}（{approval.techGroups}）：{approval.approvedAt ? "已通过" : "待审核"}
+                </span>
+              ))}
+              {currentApprovals.length === 0 && <span>本轮暂无有效组长，请联系管理员退回后重新提交。</span>}
             </CardContent>
           </Card>
+        )}
+        {order.status === "REIMBURSEMENT_CLOSED" && order.reimbursementClosedReason && (
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">报销关闭原因：{order.reimbursementClosedReason}</p>
         )}
 
         <Card>
