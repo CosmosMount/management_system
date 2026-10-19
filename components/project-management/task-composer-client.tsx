@@ -1115,6 +1115,7 @@ export function TaskComposerClient({
 
         <TaskComposerPlanEditor
           state={state}
+          revisionTimePending={mode.kind === "CREATE_REVISION"}
           taskId={mode.kind === "CREATE" ? undefined : mode.taskId}
           initialProject={initialProjects.find((project) => project.id === state.projectId)}
           globalMarkers={initialGlobalMarkers}

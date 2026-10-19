@@ -101,11 +101,22 @@ export async function createRevision(
         status: true,
         revisionNodeId: true,
         creationRequestHash: true,
-        revisionNode: { select: { status: true } },
+        revisionNode: { select: { status: true, revisionAt: true } },
       },
     });
     if (existing) {
-      if (existing.creationRequestHash !== requestHash) {
+      // Older requests included revisionAt in their hash. Use the stored time
+      // for replay compatibility without accepting a client time override.
+      const legacyRequestHash = existing.revisionNode
+        ? hashLifecycleRequest("revision.create", {
+            ...parsed,
+            revisionAt: existing.revisionNode.revisionAt,
+          })
+        : null;
+      if (
+        existing.creationRequestHash !== requestHash &&
+        (legacyRequestHash === null || existing.creationRequestHash !== legacyRequestHash)
+      ) {
         throw stateConflictError("相同请求键已用于不同内容，请刷新后重试");
       }
       return {
@@ -134,9 +145,11 @@ export async function createRevision(
     }
     const currentPlan = await loadCurrentPlanEntriesTx(tx, task);
     assertLegacyCurrentPlanUsableAsRepairBase(currentPlan);
+    // Capture once after idempotent replay so retries preserve the original event time.
+    const revisionAt = new Date();
     await assertRevisionAtValidTx(tx, {
       taskId: task.id,
-      revisionAt: parsed.revisionAt,
+      revisionAt,
       plannedStartAt: currentPlan.plannedStartAt,
       terminalAt: parsed.termination.plannedAt,
       completedMilestoneTimes: currentPlan.nodes.flatMap((entry) =>
@@ -191,13 +204,13 @@ export async function createRevision(
         id: revisionNodeId,
         nodeId: revisionTaskNodeId,
         reason: parsed.reason,
-        revisionAt: parsed.revisionAt,
+        revisionAt,
         reviewRound: 1,
         basePlanVersionId: task.currentPlanVersionId,
         baseTaskLockVersion: task.lockVersion,
         status: "PENDING_APPROVAL",
         affectedSummary: jsonValue(
-          summarizeRevisionCandidate(currentPlan.nodes, carriedEntries, parsed),
+          summarizeRevisionCandidate(currentPlan.nodes, carriedEntries, parsed, revisionAt),
         ),
       },
     });
@@ -240,7 +253,7 @@ export async function createRevision(
         basePlanVersionId: task.currentPlanVersionId,
         targetPlanVersionId,
         baseTaskLockVersion: task.lockVersion,
-        revisionAt: parsed.revisionAt,
+        revisionAt,
         name: parsed.reason,
         description: parsed.description,
         reviewRound: 1,
@@ -315,7 +328,7 @@ export async function reviseRejectedRevision(
     const currentPlan = await loadCurrentPlanEntriesTx(tx, task);
     await assertRevisionAtValidTx(tx, {
       taskId: task.id,
-      revisionAt: parsed.revisionAt,
+      revisionAt: revision.revisionAt,
       plannedStartAt: currentPlan.plannedStartAt,
       terminalAt: parsed.termination.plannedAt,
       completedMilestoneTimes: currentPlan.nodes.flatMap((entry) =>
@@ -370,7 +383,6 @@ export async function reviseRejectedRevision(
       where: { id: parsed.revisionNodeId },
       data: {
         reason: parsed.reason,
-        revisionAt: parsed.revisionAt,
         status: "PENDING_APPROVAL",
         reviewRound: { increment: 1 },
         reviewedAt: null,
@@ -412,13 +424,14 @@ export async function reviseRejectedRevision(
       before: jsonValue({
         status: revision.status,
         reviewRound: revision.reviewRound,
+        revisionAt: revision.revisionAt,
         targetPlanVersionId,
         targetPlanUpdatedAt: revision.targetPlanVersion.updatedAt,
         plan: beforePlanAudit,
       }),
       after: jsonValue({
         status: "PENDING_APPROVAL",
-        revisionAt: parsed.revisionAt,
+        revisionAt: revision.revisionAt,
         name: parsed.reason,
         description: parsed.description,
         reviewRound: revision.reviewRound + 1,

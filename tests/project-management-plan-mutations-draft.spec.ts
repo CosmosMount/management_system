@@ -1,6 +1,7 @@
 // @playwright-project node-db
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { mock } from "node:test";
 import { prisma } from "../lib/prisma";
 import { activateTask, approveRevision, createRevision, createTaskDraft, reviewMilestone, submitMilestoneForReview } from "../lib/project-management/application/lifecycle-service";
 import { updateTaskDraft } from "../lib/project-management/application/task-mutation-service";
@@ -36,6 +37,7 @@ import {
 } from "./helpers/project-management-plan-mutation-fixtures";
 
 test.describe("project management plan mutations project-management-plan-mutations-draft", () => {
+  test.afterEach(() => mock.timers.reset());
   test("public absolute date-time boundary accepts only offset strings", async () => {
       const schema = absoluteDateTimeSchema("请选择带时区的时间");
       expect(schema.safeParse(new Date("2026-08-01T10:00:00.000Z")).success).toBe(
@@ -978,6 +980,7 @@ test.describe("project management plan mutations project-management-plan-mutatio
     });
 
   test("Revision validates marker bounds and approval cannot bypass authoritative chronology", async () => {
+      mock.timers.enable({ apis: ["Date"], now: new Date(iso(2026, 8, 1)) });
       const admin = await createAccountPerson("S2 Revision Admin");
       const owner = await createAccountPerson("S2 Revision Owner");
       const reviewer = await createAccountPerson("S2 Revision Reviewer");
@@ -1027,6 +1030,7 @@ test.describe("project management plan mutations project-management-plan-mutatio
         await prisma.taskPlanVersion.count({ where: { taskId: fixture.taskId } }),
       ).toBe(planCountBefore);
 
+      mock.timers.setTime(new Date(iso(2026, 8, 2)).getTime());
       const revision = await createRevision(actor(owner), {
         taskId: fixture.taskId,
         basePlanVersionId: current.id,
@@ -1133,6 +1137,7 @@ test.describe("project management plan mutations project-management-plan-mutatio
       const planCountAfterApply = await prisma.taskPlanVersion.count({
         where: { taskId: fixture.taskId },
       });
+      mock.timers.setTime(new Date(iso(2026, 8, 1)).getTime());
       await expectServiceError(
         createRevision(actor(owner), {
           taskId: fixture.taskId,
@@ -1151,6 +1156,7 @@ test.describe("project management plan mutations project-management-plan-mutatio
         await prisma.taskPlanVersion.count({ where: { taskId: fixture.taskId } }),
       ).toBe(planCountAfterApply);
 
+      mock.timers.setTime(new Date(iso(2026, 8, 2)).getTime());
       const sameTimeRevision = await createRevision(actor(owner), {
         taskId: fixture.taskId,
         basePlanVersionId: appliedPlan.id,

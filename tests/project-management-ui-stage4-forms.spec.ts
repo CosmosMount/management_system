@@ -98,6 +98,10 @@ test("desktop revision creation and resubmission retain read-only baselines and 
   test.setTimeout(120_000);
   const errors = collectPageErrors(page);
   const fixture = await createUiFixture();
+  await prisma.terminationNode.updateMany({
+    where: { node: { taskId: fixture.taskId } },
+    data: { plannedAt: new Date(Date.now() + 7 * 86_400_000) },
+  });
   const baseline = await prisma.task.findUniqueOrThrow({ where: { id: fixture.taskId }, select: { currentPlanVersionId: true } });
   await loginAsTestUser(context, baseURL, { openId: fixture.owner.openId, name: fixture.owner.person.displayName });
   await page.goto(`/progress/tasks/${fixture.taskId}/revisions/new`);
@@ -109,7 +113,7 @@ test("desktop revision creation and resubmission retain read-only baselines and 
   const reason = `Stage4 候选计划 ${randomUUID()}`;
   await page.getByLabel("Revision 名称").fill(reason);
   await page.getByLabel("Revision 详细内容").fill("明确后续里程碑验收材料，不覆盖已承接节点");
-  await page.getByLabel("Revision 时间").fill("2026-08-03T12:00");
+  await expect(page.getByLabel("Revision 时间")).toHaveAttribute("readonly", "");
   await desktopEvidence(page, errors, testInfo, "revision-form");
   await page.getByRole("button", { name: "创建并送审", exact: true }).click();
   await expect.poll(() => prisma.revisionNode.count({ where: { node: { taskId: fixture.taskId }, status: "PENDING_APPROVAL" } })).toBe(1);
@@ -122,7 +126,7 @@ test("desktop revision creation and resubmission retain read-only baselines and 
   await expect(page.getByRole("textbox", { name: "Task 名称*", exact: true })).toBeDisabled();
   await page.getByLabel("Revision 详细内容").fill("已补充验收材料与负责人复核步骤");
   await page.getByRole("button", { name: "修改并重新送审", exact: true }).click();
-  await expect.poll(() => prisma.revisionNode.findUnique({ where: { id: revision.id }, select: { status: true, reviewRound: true } })).toEqual({ status: "PENDING_APPROVAL", reviewRound: 2 });
+  await expect.poll(() => prisma.revisionNode.findUnique({ where: { id: revision.id }, select: { status: true, reviewRound: true, revisionAt: true } })).toEqual({ status: "PENDING_APPROVAL", reviewRound: 2, revisionAt: revision.revisionAt });
   expect(await prisma.task.findUniqueOrThrow({ where: { id: fixture.taskId }, select: { currentPlanVersionId: true } })).toEqual(baseline);
   expect(errors).toEqual([]);
 });

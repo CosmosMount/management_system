@@ -536,7 +536,6 @@ export function sanitizeRecoveredComposerState({
       ...authoritativeRevision,
       reason: recoveredRevision.reason,
       description: recoveredRevision.description,
-      revisionAt: recoveredRevision.revisionAt,
     },
   });
 }

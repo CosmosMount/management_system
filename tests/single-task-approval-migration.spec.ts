@@ -90,7 +90,7 @@ test("single Task approval migration withdraws pending Milestone and Revision wi
     termination: {
       name: "迁移候选 Terminal",
       plannedOutcomeCriteria: "候选计划结束",
-      plannedAt: "2026-08-12T01:00:00.000Z",
+      plannedAt: new Date(Date.now() + 86_400_000).toISOString(),
       businessDescription: "候选结束",
     },
     idempotencyKey: `single-approval-migration-revision-${randomUUID()}`,

@@ -357,9 +357,10 @@ export function summarizeRevisionCandidate(
   currentEntries: PlanEntry[],
   carriedEntries: PlanEntry[],
   input: CreateRevisionInput,
+  revisionAt: Date,
 ) {
   return {
-    revisionAt: input.revisionAt,
+    revisionAt,
     carriedNodeCount: carriedEntries.length,
     replacedNodeCount: currentEntries.length - carriedEntries.length,
     replacementMilestoneCount: input.replacementMilestones.length,
@@ -482,7 +483,8 @@ export async function assertRevisionAtValidTx(
     fail("Revision 时间不能早于计划开始时间");
   }
   if (input.revisionAt > input.terminalAt) {
-    fail("Revision 时间不能晚于 Terminal");
+    const message = "结束节点不能早于 Revision 发起时间，请调整结束时间";
+    throw planChronologyInvalidError(message, { "termination.plannedAt": [message] });
   }
   const lastCompletedMilestoneAt = input.completedMilestoneTimes.reduce<Date | null>(
     (latest, value) => (!latest || value > latest ? value : latest),

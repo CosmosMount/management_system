@@ -196,7 +196,7 @@ export function validateComposer(
       issues.push({
         key: "revisionAt",
         entityId: state.revision.markerId,
-        message: "请选择有效的计划修订时间。",
+        message: "计划修订时间无效，请刷新页面后重试。",
       });
     } else if (startValid && terminationValid) {
       const revisionAt = localMs(state.revision.revisionAt);
@@ -213,9 +213,9 @@ export function validateComposer(
         });
       } else if (revisionAt > terminationAt) {
         issues.push({
-          key: "revisionAt",
-          entityId: state.revision.markerId,
-          message: "计划修订时间不能晚于结束节点。",
+          key: "termination-plannedAt",
+          entityId: state.termination.id,
+          message: "结束节点不能早于 Revision 发起时间，请调整结束时间。",
         });
       }
     }
@@ -336,7 +336,6 @@ export function composerSubmissionFingerprint(state: TaskComposerSeed) {
       ? {
           reason: state.revision.reason,
           description: state.revision.description,
-          revisionAt: state.revision.revisionAt,
         }
       : null,
   });

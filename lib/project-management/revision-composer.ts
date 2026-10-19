@@ -25,20 +25,6 @@ export function buildCreateRevisionComposerSeed(
     entry.milestone && entry.status === "COMPLETED" ? [entry.nodeId] : [],
   );
   const carriedAnchors = effectiveRevisionAnchors(workspace.currentPlan);
-  const lowerBoundary = Math.max(
-    new Date(workspace.currentPlan.plannedStartAt).getTime(),
-    ...workspace.currentPlan.nodes.flatMap((entry) =>
-      entry.milestone && entry.status === "COMPLETED"
-        ? [new Date(entry.milestone.expectedCompletedAt).getTime()]
-        : [],
-    ),
-    ...carriedAnchors.map((anchor) => localMs(anchor.revisionAt)),
-  );
-  const terminalAt = new Date(terminationEntry.termination.plannedAt).getTime();
-  const revisionAt = Math.min(
-    terminalAt,
-    Math.max(lowerBoundary, Date.now()),
-  );
   const markerId = `draft-revision-${randomUUID()}`;
   return baseSeed({
     workspace,
@@ -46,7 +32,7 @@ export function buildCreateRevisionComposerSeed(
     markerId,
     reason: "",
     description: "",
-    revisionAt: new Date(revisionAt).toISOString(),
+    revisionAt: new Date().toISOString(),
     reviewRound: 1,
     lockedMilestoneIds,
     carriedAnchors,
@@ -189,8 +175,4 @@ function effectiveRevisionAnchors(plan: PlanVersionSummary) {
         ]
       : [],
   );
-}
-
-function localMs(value: string) {
-  return new Date(`${value}:00+08:00`).getTime();
 }

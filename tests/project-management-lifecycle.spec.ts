@@ -1,6 +1,7 @@
 // @playwright-project node-db
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { mock } from "node:test";
 import { Prisma, type TerminationOutcome } from "@prisma/client";
 import { Client } from "pg";
 import { prisma } from "../lib/prisma";
@@ -62,6 +63,15 @@ import { waitForDirectBlockers } from "./helpers/database-barrier";
 import { updateTaskMembersThroughCurrentInterface } from "./helpers/project-management-plan-mutation-fixtures";
 
 test.describe("project management P2/P3 task lifecycle services", () => {
+  // Revision fixtures use an August 2026 calendar; unrelated review rounds
+  // retain a moving clock so their chronological ordering stays meaningful.
+  test.beforeEach(({}, testInfo) => {
+    if (testInfo.title.includes("Revision")) {
+      mock.timers.enable({ apis: ["Date"], now: new Date("2026-08-02T10:00:00.000Z") });
+    }
+  });
+  test.afterEach(() => mock.timers.reset());
+
   test("Lifecycle validation returns Chinese messages for UUID and disabled file evidence errors", async () => {
     const missingUuid = taskWorkspaceQueryInputSchema.safeParse({});
     expect(missingUuid.success).toBe(false);
@@ -2315,6 +2325,7 @@ test.describe("project management P2/P3 task lifecycle services", () => {
       targetBeforeLateFailure,
     );
 
+    mock.timers.setTime(Date.now() + 60_000);
     const updated = await reviseRejectedRevision(actor(fixture.owner), validUpdate);
     expect(updated.status).toBe("PENDING_APPROVAL");
     const resubmittedPayload = await expectProjectManagementOutbox(
@@ -3861,6 +3872,7 @@ test.describe("project management P2/P3 task lifecycle services", () => {
   });
 
   test("没有可用全局审批人或有效飞书身份时提交审批整事务回滚", async () => {
+    mock.timers.enable({ apis: ["Date"], now: new Date("2026-08-02T10:00:00.000Z") });
     const fixture = await createActivatedFixture();
     const activeNode = await firstCurrentMilestone(fixture.taskId);
     const terminationEntry = (await currentPlanNodes(fixture.taskId)).at(-1);

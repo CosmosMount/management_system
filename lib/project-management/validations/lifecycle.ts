@@ -165,7 +165,6 @@ export const createRevisionInputSchema = z.object({
     .number({ message: "基线锁版本不正确" })
     .int("基线锁版本不正确")
     .min(0, "基线锁版本不正确"),
-  revisionAt: absoluteDateTimeSchema("请选择带时区的有效 Revision 时间"),
   reason: requiredText("请输入 Revision 名称", 2_000),
   description: requiredText("请输入 Revision 详细内容", 2_000),
   replacementMilestones: z
@@ -179,7 +178,6 @@ export const createRevisionInputSchema = z.object({
 
 export const reviseRejectedRevisionInputSchema = z
   .object({
-    revisionAt: absoluteDateTimeSchema("请选择带时区的有效 Revision 时间"),
     reason: requiredText("请输入 Revision 名称", 2_000),
     description: requiredText("请输入 Revision 详细内容", 2_000),
     replacementMilestones: z

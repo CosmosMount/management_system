@@ -124,7 +124,6 @@ export async function submitTaskComposer({
     initialState.revision?.lockedMilestoneIds ?? [],
   );
   const revisionPayload = {
-    revisionAt: shanghaiDateTimeLocalToIso(state.revision.revisionAt),
     reason: state.revision.reason,
     description: state.revision.description,
     replacementMilestones: milestonePayload(

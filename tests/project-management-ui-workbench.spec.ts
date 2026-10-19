@@ -1,6 +1,7 @@
 // @playwright-project ui
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { withFixedServerClock } from "./helpers/fixed-server-clock";
 import { prisma } from "../lib/prisma";
 import { formatDateTime } from "../lib/project-management/labels";
 import { createTimeScale } from "../lib/project-management/time-canvas/time-math";
@@ -255,19 +256,18 @@ test.describe("project management UI project-management-ui-workbench", () => {
         endAt: new Date("2026-10-29T10:00:00.000Z"),
       },
     });
-    const firstRevision = await createRevision(actor(fixture.owner), {
+    const firstRevision = await withFixedServerClock(new Date(Date.UTC(2026, 6, 31, 12, 0, 0)).toISOString(), () => createRevision(actor(fixture.owner), {
       taskId: fixture.taskId,
       basePlanVersionId: firstTaskState.currentPlanVersionId,
       baseTaskLockVersion: firstTaskState.lockVersion,
       reason: firstReason,
       description: "第一次调整后的候选计划",
-      revisionAt: new Date(Date.UTC(2026, 6, 31, 12, 0, 0)).toISOString(),
       replacementMilestones: [
         milestoneInput("第一次调整后的 Milestone", "完成第一次调整", 3),
       ],
       termination: terminationInput(6),
       idempotencyKey: `revision-history-ui-first-${randomUUID()}`,
-    });
+    }));
     await approveRevision(actor(fixture.admin), {
       revisionNodeId: firstRevision.revisionNodeId,
       comment: "批准第一次调整",
@@ -276,19 +276,18 @@ test.describe("project management UI project-management-ui-workbench", () => {
       where: { id: fixture.taskId },
       select: { currentPlanVersionId: true, lockVersion: true },
     });
-    const secondRevision = await createRevision(actor(fixture.owner), {
+    const secondRevision = await withFixedServerClock(new Date(Date.UTC(2026, 7, 1, 12, 0, 0)).toISOString(), () => createRevision(actor(fixture.owner), {
       taskId: fixture.taskId,
       basePlanVersionId: secondTaskState.currentPlanVersionId,
       baseTaskLockVersion: secondTaskState.lockVersion,
       reason: secondReason,
       description: "第二次调整后的候选计划",
-      revisionAt: new Date(Date.UTC(2026, 7, 1, 12, 0, 0)).toISOString(),
       replacementMilestones: [
         milestoneInput("第二次调整后的 Milestone", "完成第二次调整", 4),
       ],
       termination: terminationInput(8),
       idempotencyKey: `revision-history-ui-second-${randomUUID()}`,
-    });
+    }));
     await approveRevision(actor(fixture.admin), {
       revisionNodeId: secondRevision.revisionNodeId,
       comment: "批准第二次调整",
@@ -725,19 +724,18 @@ test.describe("project management UI project-management-ui-workbench", () => {
       where: { id: fixture.taskId },
       select: { currentPlanVersionId: true, lockVersion: true },
     });
-    const historicalRevision = await createRevision(actor(fixture.owner), {
+    const historicalRevision = await withFixedServerClock("2026-07-31T12:00:00.000Z", () => createRevision(actor(fixture.owner), {
       taskId: fixture.taskId,
       basePlanVersionId: initialTask.currentPlanVersionId,
       baseTaskLockVersion: initialTask.lockVersion,
       reason: historicalRevisionReason,
       description: "用于验证候选 Plan 与历史 Plan 的稳定顺序",
-      revisionAt: "2026-07-31T12:00:00.000Z",
       replacementMilestones: [
         milestoneInput("第一次修改后的 Milestone", "完成第一次修改", 3),
       ],
       termination: terminationInput(8),
       idempotencyKey: `revision-before-candidate-${randomUUID()}`,
-    });
+    }));
     await approveRevision(actor(fixture.admin), {
       revisionNodeId: historicalRevision.revisionNodeId,
       comment: "先形成一条可选历史计划",
@@ -746,19 +744,18 @@ test.describe("project management UI project-management-ui-workbench", () => {
       where: { id: fixture.taskId },
       select: { currentPlanVersionId: true, lockVersion: true },
     });
-    const revision = await createRevision(actor(fixture.owner), {
+    const revision = await withFixedServerClock("2026-08-01T12:00:00.000Z", () => createRevision(actor(fixture.owner), {
       taskId: fixture.taskId,
       basePlanVersionId: taskBefore.currentPlanVersionId,
       baseTaskLockVersion: taskBefore.lockVersion,
       reason: revisionReason,
       description: "审批人需要直接比较 Revision 修改前后的计划",
-      revisionAt: "2026-08-01T12:00:00.000Z",
       replacementMilestones: [
         milestoneInput(candidateMilestone, "完成修改后的目标", 4),
       ],
       termination: terminationInput(9),
       idempotencyKey: `revision-candidate-timeline-${randomUUID()}`,
-    });
+    }));
     const targetPlan = await prisma.taskPlanVersion.findUniqueOrThrow({
       where: { id: revision.targetPlanVersionId ?? "" },
       select: { id: true, versionNo: true },
@@ -877,19 +874,18 @@ test.describe("project management UI project-management-ui-workbench", () => {
       where: { id: fixture.taskId },
       select: { currentPlanVersionId: true, lockVersion: true },
     });
-    const revision = await createRevision(actor(fixture.owner), {
+    const revision = await withFixedServerClock("2026-07-31T12:00:00.000Z", () => createRevision(actor(fixture.owner), {
       taskId: fixture.taskId,
       basePlanVersionId: taskBefore.currentPlanVersionId,
       baseTaskLockVersion: taskBefore.lockVersion,
       reason: `失效基线 ${randomUUID()}`,
       description: "验证异常候选计划不会被误批",
-      revisionAt: "2026-07-31T12:00:00.000Z",
       replacementMilestones: [
         milestoneInput("失效候选 Milestone", "不得被批准", 4),
       ],
       termination: terminationInput(9),
       idempotencyKey: `revision-invalid-comparison-${randomUUID()}`,
-    });
+    }));
     await prisma.revisionNode.update({
       where: { id: revision.revisionNodeId },
       data: { baseTaskLockVersion: taskBefore.lockVersion + 1 },
@@ -2716,19 +2712,18 @@ test.describe("project management UI project-management-ui-workbench", () => {
       select: { currentPlanVersionId: true, lockVersion: true },
     });
     const reason = `S6 不相关门禁 ${randomUUID()}`;
-    const revision = await createRevision(actor(fixture.owner), {
+    const revision = await withFixedServerClock("2026-07-31T12:00:00.000Z", () => createRevision(actor(fixture.owner), {
       taskId: fixture.taskId,
       basePlanVersionId: task.currentPlanVersionId,
       baseTaskLockVersion: task.lockVersion,
       reason,
       description: reason,
-      revisionAt: "2026-07-31T12:00:00.000Z",
       replacementMilestones: [
         milestoneInput("S6 不相关门禁候选", "候选完成条件", 2),
       ],
       termination: terminationInput(5),
       idempotencyKey: `s6-unrelated-gate-revision-${randomUUID()}`,
-    });
+    }));
     await rejectRevision(actor(fixture.admin), {
       revisionNodeId: revision.revisionNodeId,
       comment: "保留为可取消的已驳回 Revision",
@@ -3133,6 +3128,30 @@ test.describe("project management UI project-management-ui-workbench", () => {
   }) => {
     test.setTimeout(90_000);
     const fixture = await createUiFixture();
+    const browserErrors: string[] = [];
+    page.on("pageerror", (error) => browserErrors.push(error.message));
+    const now = Date.now();
+    const plan = await prisma.taskPlanVersion.findFirstOrThrow({
+      where: { taskId: fixture.taskId, status: "CURRENT" },
+      include: { nodes: { orderBy: { sequence: "asc" }, include: { node: true } } },
+    });
+    await prisma.taskPlanVersion.update({
+      where: { id: plan.id },
+      data: { plannedStartAt: new Date(now - 3 * 86_400_000) },
+    });
+    for (const [index, entry] of plan.nodes.entries()) {
+      if (entry.node.type === "MILESTONE") {
+        await prisma.milestoneNode.update({
+          where: { nodeId: entry.nodeId },
+          data: { expectedCompletedAt: new Date(now - (2 - index) * 86_400_000) },
+        });
+      } else if (entry.node.type === "TERMINATION") {
+        await prisma.terminationNode.update({
+          where: { nodeId: entry.nodeId },
+          data: { plannedAt: new Date(now + 7 * 86_400_000) },
+        });
+      }
+    }
     const firstReason = `S6 v2 Revision ${randomUUID()}`;
     const firstDescription = "第一次 Revision 的详细变更内容";
     const secondReason = `${firstReason} 二次送审`;
@@ -3167,6 +3186,16 @@ test.describe("project management UI project-management-ui-workbench", () => {
       .getByRole("button", { name: /当前 Revision/ });
     await expect(currentRevisionButton).toHaveAttribute("aria-pressed", "true");
     const revisionInspector = page.getByLabel("计划节点检查器");
+    const revisionTime = page.getByLabel("Revision 时间");
+    const previewTime = await revisionTime.inputValue();
+    await expect(revisionTime).toHaveAttribute("readonly", "");
+    await expect(revisionInspector).toContainText("当前为预览时间");
+    for (const width of [393, 360, 1440]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 1000 : 851 });
+      await expect(revisionTime).toBeVisible();
+      await expect(revisionTime).toHaveAttribute("readonly", "");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+    }
     await expect(
       revisionInspector.getByText("不可删除", { exact: true }),
     ).toBeVisible();
@@ -3175,7 +3204,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     );
     {
       await openTaskComposerDisclosure(page, "时间画布与批量调整（高级）");
-      await expect(multiSelection).toContainText("已选 1 个可编辑节点");
+      await expect(multiSelection).toContainText("已选 0 个可编辑节点");
       const canvas = page.getByTestId("time-canvas-root");
       const revisionMarker = canvas.getByRole("button", {
         name: /^计划节点 当前 Revision/,
@@ -3186,11 +3215,22 @@ test.describe("project management UI project-management-ui-workbench", () => {
       const readOnlyStartMarker = canvas.getByRole("button", {
         name: /^计划节点 Start/,
       });
+      await expect(revisionMarker).toHaveAttribute("data-anchor-editable", "false");
+      await revisionMarker.press("ArrowRight");
+      await expect(revisionTime).toHaveValue(previewTime);
+      await revisionMarker.scrollIntoViewIfNeeded();
+      const markerBox = await revisionMarker.boundingBox();
+      if (!markerBox) throw new Error("Revision marker 不可见");
+      await page.mouse.move(markerBox.x + markerBox.width / 2, markerBox.y + markerBox.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(markerBox.x + markerBox.width / 2 + 100, markerBox.y + markerBox.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await expect(revisionTime).toHaveValue(previewTime);
       await editableMilestoneMarker.click({ modifiers: ["Shift"] });
-      await expect(multiSelection).toContainText("已选 2 个可编辑节点");
+      await expect(multiSelection).toContainText("已选 1 个可编辑节点");
       await expect(revisionMarker).toHaveAttribute(
         "data-anchor-multi-selected",
-        "true",
+        "false",
       );
       await expect(editableMilestoneMarker).toHaveAttribute(
         "data-anchor-multi-selected",
@@ -3212,25 +3252,10 @@ test.describe("project management UI project-management-ui-workbench", () => {
       const openBatchDelay = revisionInspector.getByRole("button", {
         name: "批量推迟当前及后续节点",
       });
-      await expect(openBatchDelay).toBeEnabled();
-      await openBatchDelay.click();
-      const revisionBatchDelayDialog = page.getByRole("dialog", {
-        name: "批量推迟当前及后续节点",
-      });
-      await expect(revisionBatchDelayDialog).toContainText(
-        "较早节点和只读承接节点保持不变",
-      );
-      await revisionBatchDelayDialog
-        .getByRole("button", { name: "确认批量推迟" })
-        .click();
-      await expect(
-        revisionBatchDelayDialog.getByText(
-          "目标时间必须是当前节点之后的整天。",
-        ),
-      ).toBeVisible();
-      await revisionBatchDelayDialog
-        .getByRole("button", { name: "取消" })
-        .click();
+      await expect(openBatchDelay).toHaveCount(0);
+      await page.getByText("勾选节点与批量移动", { exact: true }).click();
+      await expect(page.getByRole("checkbox", { name: "选择节点 当前 Revision", exact: true })).toBeDisabled();
+      await page.getByText("勾选节点与批量移动", { exact: true }).click();
     }
     const revisionReason = revisionInspector.getByLabel("Revision 名称");
     const revisionDescription = revisionInspector.getByLabel("Revision 详细内容");
@@ -3254,7 +3279,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       .getByTestId("task-plan-node-navigator")
       .getByRole("button", { name: new RegExp(firstReason) })
       .click();
-    await page.getByLabel("Revision 时间").fill("2026-08-03T12:00");
+    await expect(revisionTime).toHaveValue(previewTime);
     await expect(page.getByText(/^本地已保存/)).toBeVisible();
     await expect
       .poll(() =>
@@ -3281,8 +3306,17 @@ test.describe("project management UI project-management-ui-workbench", () => {
       .toMatchObject({
         reason: firstReason,
         description: firstDescription,
-        revisionAt: "2026-08-03T12:00",
+        revisionAt: previewTime,
       });
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((key) => key.startsWith("revision-create-draft:"));
+      if (!key) throw new Error("缺少 Revision 本地草稿");
+      const draft = JSON.parse(localStorage.getItem(key)!) as {
+        task: { revision: { revisionAt: string } };
+      };
+      draft.task.revision.revisionAt = "2099-01-01T12:00";
+      localStorage.setItem(key, JSON.stringify(draft));
+    });
     await page.reload();
     await expect(page.getByRole("button", { name: "恢复草稿" })).toBeVisible();
     await page.getByRole("button", { name: "恢复草稿" }).click();
@@ -3290,6 +3324,9 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await expect(page.getByLabel("Revision 详细内容")).toHaveValue(
       firstDescription,
     );
+    await expect(revisionTime).not.toHaveValue("2099-01-01T12:00");
+    await expect(revisionTime).toHaveAttribute("readonly", "");
+    const submittedAt = Date.now();
     await page.getByRole("button", { name: "创建并送审" }).first().click();
     const firstRevisionCard = page
       .getByRole("heading", { name: "当前计划修订候选" })
@@ -3299,6 +3336,11 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await expect(page.getByTestId("task-approval-gate")).toContainText(
       "计划修订",
     );
+    const initialRevision = await prisma.revisionNode.findFirstOrThrow({
+      where: { node: { taskId: fixture.taskId } },
+    });
+    expect(initialRevision.revisionAt.getTime()).toBeGreaterThanOrEqual(submittedAt);
+    expect(initialRevision.revisionAt.getTime()).toBeLessThanOrEqual(Date.now());
 
     await loginAsTestUser(context, baseURL, {
       openId: fixture.admin.openId,
@@ -3319,6 +3361,13 @@ test.describe("project management UI project-management-ui-workbench", () => {
       "data-composer-mode",
       "RESUBMIT_REVISION",
     );
+    await expect(revisionTime).toHaveAttribute("readonly", "");
+    await expect(revisionInspector).toContainText("时间固定为首次发起时间");
+    for (const width of [393, 360, 1440]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 1000 : 851 });
+      await expect(revisionTime).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+    }
     await page.getByLabel("Revision 名称").fill(secondReason);
     await page.getByLabel("Revision 详细内容").fill(secondDescription);
     await page.getByRole("button", { name: "修改并重新送审" }).first().click();
@@ -3335,6 +3384,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
           select: {
             status: true,
             reviewRound: true,
+            revisionAt: true,
             node: { select: { businessDescription: true } },
           },
         }),
@@ -3342,6 +3392,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       .toEqual({
         status: "PENDING_APPROVAL",
         reviewRound: 2,
+        revisionAt: initialRevision.revisionAt,
         node: { businessDescription: secondDescription },
       });
     await loginAsTestUser(context, baseURL, {
@@ -3359,6 +3410,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     const selectedRevision = page.locator("#task-selected-node-detail");
     await expect(selectedRevision).toContainText(secondReason);
     await expect(selectedRevision).toContainText(secondDescription);
+    expect(browserErrors).toEqual([]);
     await expectHealthyPage(page);
   });
 });
