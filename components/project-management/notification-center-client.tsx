@@ -87,7 +87,7 @@ export function NotificationCenterClient({
           className={cn(
             "rounded-lg px-3 py-2 text-sm",
             state.kind === "success"
-              ? "bg-emerald-50 text-emerald-700"
+              ? "bg-success-soft text-success"
               : "bg-destructive/10 text-destructive",
           )}
           role={state.kind === "error" ? "alert" : "status"}

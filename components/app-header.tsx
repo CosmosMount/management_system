@@ -25,7 +25,7 @@ export async function AppHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/60 bg-background/95 backdrop-blur-md" data-testid="app-header">
+    <header className="sticky top-0 z-30 border-b border-border bg-card" data-testid="app-header">
       <div className="mx-auto flex h-14 min-w-0 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-1 lg:gap-5">
           <div className="shrink-0 lg:hidden">

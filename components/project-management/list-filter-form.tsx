@@ -66,7 +66,7 @@ export function ListFilterForm({
     <form id={filterFieldsId} action={action} method="get" aria-label={label} aria-busy={isPending} className={cn(className, !expanded && "hidden lg:grid")} onSubmit={submit}>
       <Input name="q" value={values.q} onChange={(event) => updateField("q", event.target.value)} placeholder={searchLabel} aria-label={searchLabel} />
       {filters.map((filter) => (
-        <select key={filter.name} name={filter.name} value={values[filter.name]} onChange={(event) => updateField(filter.name, event.target.value)} aria-label={filter.label} className="h-8 min-w-0 rounded-lg border border-input bg-background px-2 text-sm">
+        <select key={filter.name} name={filter.name} value={values[filter.name]} onChange={(event) => updateField(filter.name, event.target.value)} aria-label={filter.label} className="h-9 min-w-0 rounded-lg border border-input bg-card px-3 text-sm">
           {filter.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       ))}

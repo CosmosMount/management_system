@@ -96,7 +96,7 @@ export default async function ProgressNotificationsPage({
       <div className="mx-auto flex w-full min-w-0 max-w-[96rem] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
           <NotificationViewNavigation params={params} />
           {firstParam(params.cursorError) === "1" && (
-            <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p role="alert" className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning">
               通知列表已变化，已为你返回第一页。
             </p>
           )}
@@ -105,7 +105,7 @@ export default async function ProgressNotificationsPage({
               name="category"
               defaultValue={category}
               aria-label="通知类型"
-              className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
+              className="h-9 rounded-lg border border-input bg-card px-3 text-sm"
             >
               <option value="">全部类型</option>
               {categories.map((value) => (

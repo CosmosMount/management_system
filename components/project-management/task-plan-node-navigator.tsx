@@ -236,9 +236,9 @@ function NodeIcon({
   selected: boolean;
 }) {
   const className = cn(
-    "flex size-10 shrink-0 items-center justify-center rounded-full border-2 bg-background",
+    "flex size-10 shrink-0 items-center justify-center rounded-full border-2 bg-card",
     selected && "border-primary text-primary ring-4 ring-primary/10",
-    node.completed && !selected && "border-emerald-500 text-emerald-600",
+    node.completed && !selected && "border-success text-success",
     node.invalid && "border-destructive text-destructive",
     !selected && !node.completed && !node.invalid && "border-border text-muted-foreground",
   );

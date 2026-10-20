@@ -86,7 +86,7 @@ export default async function OrdersPage({ searchParams }: Props) {
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <div className="space-y-1">
             <label htmlFor="order-status-filter" className="block text-sm font-medium">订单状态</label>
-            <select id="order-status-filter" name="status" defaultValue={status ?? ""} className="h-9 min-w-48 rounded-md border bg-background px-3 text-sm">
+            <select id="order-status-filter" name="status" defaultValue={status ?? ""} className="h-9 min-w-48 rounded-lg border border-input bg-card px-3 text-sm">
               <option value="">全部状态</option>
               {Object.values(OrderStatus).map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}
             </select>

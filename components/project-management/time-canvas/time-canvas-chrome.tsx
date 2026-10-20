@@ -110,13 +110,13 @@ export function TimeAxis({
   );
   return (
     <div
-      className="sticky top-0 z-30 grid border-b border-border bg-background/95 backdrop-blur"
+      className="sticky top-0 z-30 grid border-b border-border bg-card/95 backdrop-blur"
       style={{
         height: AXIS_HEIGHT,
         gridTemplateColumns: `${rowHeaderWidth}px ${scale.contentWidthPx}px`,
       }}
     >
-      <div className="sticky left-0 z-40 flex min-w-0 items-center border-r border-border bg-background px-3 text-xs font-medium text-muted-foreground">
+      <div className="sticky left-0 z-40 flex min-w-0 items-center border-r border-border bg-card px-3 text-xs font-medium text-muted-foreground">
         <span className="truncate">{leadingLabel}</span>
       </div>
       <div className="relative overflow-hidden" aria-label={`${timezone} ${zoomLabels[zoom]}级时间轴`} role="img">
@@ -163,7 +163,7 @@ export const TimeCanvasBottomScrollbar = forwardRef<
   if (hidden) return null;
   return (
     <div
-      className="absolute inset-x-0 bottom-0 z-40 grid h-4 border-t border-border bg-background"
+      className="absolute inset-x-0 bottom-0 z-40 grid h-4 border-t border-border bg-card"
       style={{ gridTemplateColumns: `${rowHeaderWidth}px minmax(0,1fr)` }}
       data-testid="time-canvas-bottom-scrollbar"
     >
@@ -232,7 +232,7 @@ export function RowHeader({
           </span>
         )}
         {editable ? (
-          <Badge variant="outline" className="shrink-0 text-[10px]">可编辑</Badge>
+          <Badge variant="outline" className="shrink-0 text-xs">可编辑</Badge>
         ) : (
           <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="只读" />
         )}

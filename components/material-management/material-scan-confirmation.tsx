@@ -72,7 +72,7 @@ export function MaterialScanConfirmation({
     return (
       <div role="status" className="space-y-4 text-center">
         <CheckCircle2
-          className="mx-auto size-12 text-emerald-600"
+          className="mx-auto size-12 text-success"
           aria-hidden="true"
         />
         <div>

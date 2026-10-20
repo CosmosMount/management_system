@@ -287,7 +287,7 @@ export function TaskWorkbench({
               />
             </dl>
             {workspace.currentPlan.chronologyCompatibilityIssues.length > 0 && (
-              <p className="min-w-0 text-sm text-amber-700 lg:col-span-2">
+              <p className="min-w-0 text-sm text-warning lg:col-span-2">
                 当前计划包含旧版时间顺序；可继续只读或结束任务，新建草稿/计划修订前必须调整为严格递增。
               </p>
             )}
@@ -403,7 +403,7 @@ export function TaskWorkbench({
 
       {approvalBlocked && (
         <section
-          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          className="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning"
           role="status"
           data-testid="task-approval-gate"
         >
@@ -427,7 +427,7 @@ export function TaskWorkbench({
           className={cn(
             "break-words rounded-lg px-3 py-2 text-sm",
             notice.kind === "error" && "bg-destructive/10 text-destructive",
-            notice.kind === "success" && "bg-emerald-50 text-emerald-800",
+            notice.kind === "success" && "bg-success-soft text-success",
             notice.kind === "info" && "bg-muted text-muted-foreground",
           )}
           role={notice.kind === "error" ? "alert" : "status"}
@@ -698,7 +698,7 @@ function ActiveTaskEditor({
           className={cn(
             "break-words rounded-lg px-3 py-2 text-sm lg:col-span-2",
             notice.kind === "error" && "bg-destructive/10 text-destructive",
-            notice.kind === "success" && "bg-emerald-50 text-emerald-800",
+            notice.kind === "success" && "bg-success-soft text-success",
             notice.kind === "info" && "bg-muted text-muted-foreground",
           )}
           role={notice.kind === "error" ? "alert" : "status"}

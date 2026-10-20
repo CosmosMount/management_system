@@ -254,7 +254,7 @@ export function TaskDetailTimeline({
       </div>
       {pendingRevisionPlanIssue && (
         <p
-          className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+          className="mt-4 rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-sm text-warning"
           role="alert"
           data-testid="pending-revision-plan-warning"
         >

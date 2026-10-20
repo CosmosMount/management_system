@@ -27,7 +27,7 @@ export function AdminNav() {
             key={item.href}
             href={item.href}
             className={cn(
-              "flex h-10 min-w-0 items-center justify-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium transition-colors hover:border-primary/30 hover:bg-muted",
+              "flex h-10 min-w-0 items-center justify-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium transition-colors hover:border-primary/30 hover:bg-muted",
               active && "border-primary/40 bg-primary/10 text-primary",
             )}
           >

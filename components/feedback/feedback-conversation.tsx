@@ -123,7 +123,7 @@ export function FeedbackConversation({
                     />
                     <div
                       className={cn(
-                        "min-w-0 max-w-[min(42rem,calc(100%-2.75rem))] rounded-lg border bg-background p-3 text-left",
+                        "min-w-0 max-w-[min(42rem,calc(100%-2.75rem))] rounded-lg border bg-card p-3 text-left",
                         mine && "bg-primary/5",
                       )}
                     >

@@ -39,7 +39,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams?: Pr
         <summary className="w-fit cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-ring">{query ? "本次搜索" : "本页"}显示 {projects.items.length} 项 · 筛选说明</summary>
         <p className="mt-2">当前范围：{mine ? "我参与的项目" : "全部可见项目"} · {status ? labels[status] : "全部状态（含草稿与已结束）"}{query ? ` · 关键词：${query}` : ""}</p>
       </details>
-      {projects.hasMoreByQuery && <p role="status" className="text-sm text-amber-700">搜索结果较多，仅显示最相关的 50 条，请继续输入关键词。</p>}
+      {projects.hasMoreByQuery && <p role="status" className="text-sm text-warning">搜索结果较多，仅显示最相关的 50 条，请继续输入关键词。</p>}
       <ProjectList projects={projects.items} />
       {!query && projects.nextCursor && <div className="flex justify-end"><Link href={projectPageHref(params, projects.nextCursor)} className={cn(buttonVariants({ variant: "outline" }))}>下一页项目</Link></div>}
     </div>

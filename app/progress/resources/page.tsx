@@ -204,12 +204,12 @@ export default async function ProgressResourcesPage({
           initialTasks={pickerTasks}
         />
         {issues.length > 0 && (
-          <ul className="rounded-md border border-amber-300 bg-amber-50 px-6 py-2 text-sm text-amber-900" role="status">
+          <ul className="rounded-md border border-warning-border bg-warning-soft px-6 py-2 text-sm text-warning" role="status">
             {issues.map((issue) => <li key={issue}>{issue}</li>)}
           </ul>
         )}
         {firstParam(params.focusError) === "1" && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
+          <p className="rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-sm text-warning" role="status">
             无法定位该时间对象，请确认链接仍然有效且你有权查看。
           </p>
         )}

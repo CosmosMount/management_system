@@ -36,7 +36,7 @@ async function resolveProjects(ids: string[]) {
   return result.data;
 }
 
-const selectClass = "h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm";
+const selectClass = "h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-sm";
 
 export function MeetingFilterForm({ initialValues }: { initialValues: Record<string, string> }) {
   const [values, setValues] = useState(initialValues);

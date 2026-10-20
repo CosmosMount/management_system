@@ -88,7 +88,7 @@ export default async function ProgressTasksPage({
             <p className="text-sm text-muted-foreground">在这里查看和管理项目的任务进度，快速了解每个任务的状态。</p>
           </div>
           {firstParam(params.cursorError) === "1" && (
-            <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p role="alert" className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning">
               任务列表已变化，已为你返回第一页。
             </p>
           )}
@@ -112,7 +112,7 @@ export default async function ProgressTasksPage({
             </p>
           </details>
           {tasks.hasMoreByQuery && (
-            <p className="text-sm text-amber-700" role="status">
+            <p className="text-sm text-warning" role="status">
               搜索结果较多，仅显示最相关的 50 条，请继续输入关键词缩小范围。
             </p>
           )}
@@ -134,13 +134,13 @@ export default async function ProgressTasksPage({
 
 function TaskStats({ tasks, nowMs }: { tasks: Awaited<ReturnType<typeof listTasks>>["items"]; nowMs: number }) {
   const stats = [
-    { label: "当前结果", value: tasks.length, tone: "text-slate-700", ring: "border-slate-300" },
-    { label: "进行中", value: tasks.filter((task) => task.status === "ACTIVE").length, tone: "text-blue-700", ring: "border-blue-500" },
-    { label: "已完成", value: tasks.filter((task) => task.status === "COMPLETED").length, tone: "text-emerald-700", ring: "border-emerald-500" },
-    { label: "已逾期", value: tasks.filter((task) => evaluateDeadline(task.currentNodeDeadline, nowMs) === "OVERDUE").length, tone: "text-red-700", ring: "border-red-500" },
-    { label: "未开始", value: tasks.filter((task) => task.status === "DRAFT").length, tone: "text-slate-600", ring: "border-slate-300" },
+    { label: "当前结果", value: tasks.length, tone: "text-foreground", ring: "border-border" },
+    { label: "进行中", value: tasks.filter((task) => task.status === "ACTIVE").length, tone: "text-info", ring: "border-primary" },
+    { label: "已完成", value: tasks.filter((task) => task.status === "COMPLETED").length, tone: "text-success", ring: "border-success" },
+    { label: "已逾期", value: tasks.filter((task) => evaluateDeadline(task.currentNodeDeadline, nowMs) === "OVERDUE").length, tone: "text-danger", ring: "border-danger" },
+    { label: "未开始", value: tasks.filter((task) => task.status === "DRAFT").length, tone: "text-muted-foreground", ring: "border-border" },
   ];
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{stats.map((stat) => <div key={stat.label} className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-sm"><span className={`flex size-12 shrink-0 items-center justify-center rounded-full border-[6px] bg-background text-sm font-semibold ${stat.ring} ${stat.tone}`}>{stat.value}</span><div><p className="text-sm text-muted-foreground">{stat.label}</p><p className={`text-xl font-semibold ${stat.tone}`}>{stat.value}</p></div></div>)}</div>;
+  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{stats.map((stat) => <div key={stat.label} className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-sm"><span className={`flex size-12 shrink-0 items-center justify-center rounded-full border-[6px] bg-card text-sm font-semibold ${stat.ring} ${stat.tone}`}>{stat.value}</span><div><p className="text-sm text-muted-foreground">{stat.label}</p><p className={`text-xl font-semibold ${stat.tone}`}>{stat.value}</p></div></div>)}</div>;
 }
 
 function firstParam(value: string | string[] | undefined) {

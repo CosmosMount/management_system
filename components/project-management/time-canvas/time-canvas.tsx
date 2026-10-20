@@ -554,7 +554,7 @@ export function TimeCanvas({
             >
               {highlightedRange && (
                 <div
-                  className="pointer-events-none absolute inset-y-0 z-0 bg-amber-100/45"
+                  className="pointer-events-none absolute inset-y-0 z-0 bg-warning-soft/45"
                   style={{
                     left: rowHeaderWidth + timeToX(highlightedRange.startMs, scale),
                     width: Math.max(0, timeToX(highlightedRange.endMs, scale) - timeToX(highlightedRange.startMs, scale)),

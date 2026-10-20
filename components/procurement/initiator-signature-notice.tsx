@@ -10,7 +10,7 @@ import {
 
 export function InitiatorSignatureNotice() {
   return (
-    <Card className="border-amber-200 bg-amber-50/80 dark:border-amber-900 dark:bg-amber-950/30">
+    <Card className="border-warning-border bg-warning-soft/80">
       <CardHeader>
         <CardTitle>请先上传电子签名</CardTitle>
         <CardDescription className="text-left">

@@ -561,7 +561,7 @@ export function OpenRevisionPanel({
     );
   };
   return (
-    <section className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+    <section className="space-y-3 rounded-xl border border-warning-border bg-warning-soft p-4 text-warning">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-semibold">当前计划修订候选</h2>
         <Badge>{revisionStatusLabel(revision.status)}</Badge>
@@ -575,7 +575,7 @@ export function OpenRevisionPanel({
       <p className="text-xs">计划修订时间：{formatDateTime(revision.revisionAt)}</p>
       {approvalUnavailableReason && (
         <p
-          className="rounded-md border border-amber-400 bg-white/70 px-3 py-2 text-sm"
+          className="rounded-md border border-warning-border bg-white/70 px-3 py-2 text-sm"
           role="alert"
           data-testid="revision-approval-plan-warning"
         >
@@ -748,7 +748,7 @@ function TerminationDetail({
         </section>
       )}
       {returnedReview && (
-        <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+        <div className="space-y-2 rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning">
           <h3 className="font-medium">
             上一轮结束申请
             {returnedReview.result === "REJECTED" ? "已驳回" : "需要修订"}

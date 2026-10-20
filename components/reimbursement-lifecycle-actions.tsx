@@ -77,7 +77,7 @@ export function ReimbursementLifecycleActions({ orderId, status, userOpenId, ini
                 onChange={(event) => setReason(event.target.value)}
                 maxLength={500}
                 rows={3}
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full rounded-md border bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-invalid={reason.length > 0 && !reason.trim()}
               />
             </div>

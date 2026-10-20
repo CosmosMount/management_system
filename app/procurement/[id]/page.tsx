@@ -263,7 +263,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               {currentApprovals.map((approval) => (
                 <span key={approval.id} className="inline-flex items-center gap-1.5 [overflow-wrap:anywhere]">
                   {approval.approvedAt ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
                   ) : (
                     <CircleDashed className="h-4 w-4 shrink-0 text-muted-foreground" />
                   )}

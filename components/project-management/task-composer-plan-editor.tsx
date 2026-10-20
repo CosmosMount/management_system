@@ -373,7 +373,7 @@ export function TaskComposerPlanEditor({
                   {state.milestones.length}/200
                 </Badge>
                 {temporaryCount > 0 && (
-                  <Badge variant="outline" className="border-amber-500 text-amber-700" data-testid="task-composer-temporary-count">
+                  <Badge variant="outline" className="border-warning text-warning" data-testid="task-composer-temporary-count">
                     {temporaryCount} 个临时
                   </Badge>
                 )}
@@ -896,7 +896,7 @@ function Inspector({
           </h2>
         </div>
         {draft.kind === "MILESTONE" && draft.isNew && (
-          <Badge variant="outline" className="border-amber-500 text-amber-700">临时</Badge>
+          <Badge variant="outline" className="border-warning text-warning">临时</Badge>
         )}
         {draft.kind === "MILESTONE" && !draft.isNew && issues.length > 0 && (
           <Badge variant="destructive">需修正</Badge>

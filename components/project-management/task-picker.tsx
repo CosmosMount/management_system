@@ -216,10 +216,10 @@ function TaskOptionContent({ option }: { option: TaskPickerOption }) {
     <div className="min-w-0 space-y-1">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="max-w-full truncate font-medium">{option.title}</span>
-        <Badge variant="outline" className="shrink-0 text-[10px]">
+        <Badge variant="outline" className="shrink-0 text-xs">
           {taskStatusLabels[option.status]}
         </Badge>
-        <Badge variant="secondary" className="shrink-0 text-[10px]">
+        <Badge variant="secondary" className="shrink-0 text-xs">
           {taskPriorityLabels[option.priority]}
         </Badge>
         <NodeDeadline target={option.currentNodeDeadline} />

@@ -717,7 +717,7 @@ export function TaskComposerClient({
       data-testid="task-composer"
       data-composer-mode={mode.kind}
     >
-      <div className="sticky top-14 z-20 border-b border-border bg-background/95 px-4 py-3 backdrop-blur md:top-14 sm:px-6 lg:px-8">
+      <div className="sticky top-14 z-20 border-b border-border bg-card/95 px-4 py-3 backdrop-blur md:top-14 sm:px-6 lg:px-8">
         <div className="mx-auto flex w-full max-w-[110rem] flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button
@@ -834,7 +834,7 @@ export function TaskComposerClient({
       </Dialog>
 
       {recovery?.kind === "VALID" && (
-        <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:px-6 lg:px-8">
+        <div className="border-b border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[110rem] flex-wrap items-center justify-between gap-3">
             <p>
               检测到 {formatSavedAt(recovery.draft.savedAt)} 保存的未完成草稿。当前页面不会覆盖它。
@@ -889,7 +889,7 @@ export function TaskComposerClient({
       )}
 
       {recovery?.kind === "INCOMPATIBLE" && (
-        <div className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:px-6 lg:px-8">
+        <div className="border-b border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[110rem] flex-wrap items-center justify-between gap-3">
             <p>{recovery.reason}</p>
             <div className="flex flex-wrap gap-2">
@@ -1273,7 +1273,7 @@ function Field({
 }
 
 const selectClassName =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40";
+  "h-8 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
 
 function formatSavedAt(value: string) {
   const parsed = new Date(value);

@@ -324,7 +324,7 @@ function ResponsibilityChip({
   onRemove: () => void;
 }) {
   return (
-    <div className="inline-flex max-w-full items-center gap-2 rounded-full border bg-background py-1 pl-1 pr-2 shadow-sm">
+    <div className="inline-flex max-w-full items-center gap-2 rounded-full border bg-card py-1 pl-1 pr-2 shadow-sm">
       <AccountAvatar name={entry.account.displayName} avatar={entry.account.avatar} size="small" />
       <span className="max-w-32 truncate text-sm">{entry.account.displayName}</span>
       <button

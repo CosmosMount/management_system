@@ -119,7 +119,7 @@ export function ApplyFormItems({
               key={field.id}
               className={`grid gap-3 rounded-lg border p-4 sm:grid-cols-6 ${
                 itemKindNeedsImage(itemKind) && !hasPreview
-                  ? "border-amber-500/60 bg-amber-50/50 dark:bg-amber-950/20"
+                  ? "border-warning/60 bg-warning-soft/50"
                   : "border-border/60 bg-muted/30"
               }`}
             >

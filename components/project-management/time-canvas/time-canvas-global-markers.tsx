@@ -222,7 +222,7 @@ function GlobalMarkerOverflow({
         render={
           <button
             type="button"
-            className="pointer-events-auto absolute z-20 flex h-5 -translate-x-1/2 items-center rounded-full border border-violet-200 bg-background px-2 text-[10px] font-medium text-violet-700 shadow-sm outline-none hover:border-violet-300 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800 dark:text-violet-300"
+            className="pointer-events-auto absolute z-20 flex h-5 -translate-x-1/2 items-center rounded-full border border-violet-200 bg-card px-2 text-[10px] font-medium text-violet-700 shadow-sm outline-none hover:border-violet-300 focus-visible:ring-2 focus-visible:ring-violet-500"
             style={{
               left: timeToX(representative.atMs, scale),
               top: GLOBAL_MARKER_LABEL_TOP + lane * GLOBAL_MARKER_LANE_STRIDE,
@@ -292,9 +292,9 @@ function GlobalMarkerHandle({
   const displayedAtMs = previewAtMs ?? marker.atMs;
   const canMove = marker.editable && Boolean(interaction?.onGlobalMarkerMove);
   const markerClassName = cn(
-    "absolute z-20 flex h-5 max-w-52 -translate-x-1/2 items-center gap-1.5 rounded-full border border-violet-200 bg-background px-2 text-[10px] shadow-sm outline-none transition-[box-shadow,opacity] dark:border-violet-800",
+    "absolute z-20 flex h-5 max-w-52 -translate-x-1/2 items-center gap-1.5 rounded-full border border-violet-200 bg-card px-2 text-[10px] shadow-sm outline-none transition-[box-shadow,opacity]",
     canMove &&
-      "pointer-events-auto touch-auto cursor-grab hover:border-violet-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-violet-500 dark:hover:border-violet-700",
+      "pointer-events-auto touch-auto cursor-grab hover:border-violet-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-violet-500",
     !canMove &&
       (showVisibleTime ? "pointer-events-none" : "pointer-events-auto cursor-help"),
     move && "cursor-grabbing border-violet-400 opacity-80 shadow-md",
@@ -307,7 +307,7 @@ function GlobalMarkerHandle({
   const markerContent = (
     <>
       <span
-        className="size-1.5 shrink-0 rounded-full bg-violet-500 ring-2 ring-violet-100 dark:ring-violet-950"
+        className="size-1.5 shrink-0 rounded-full bg-violet-500 ring-2 ring-violet-100"
         aria-hidden="true"
       />
       <span className="max-w-28 truncate font-medium text-foreground">
@@ -458,7 +458,7 @@ function GlobalMarkerLines({
     return (
       <span
         key={marker.id}
-        className="pointer-events-none absolute inset-y-0 z-[6] w-px bg-violet-400/60 dark:bg-violet-500/55"
+        className="pointer-events-none absolute inset-y-0 z-[6] w-px bg-violet-400/60"
         style={{ left: timeToX(marker.atMs, scale) }}
         aria-hidden="true"
         data-testid={`global-time-marker-line-${marker.id}`}

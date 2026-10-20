@@ -12,7 +12,7 @@ import { formatDateTime, taskStatusLabels } from "@/lib/project-management/label
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-const deadlineDotClasses = { OVERDUE: "bg-red-500", DUE_SOON: "bg-amber-500", NOT_DUE: "bg-emerald-500", NONE: "bg-slate-400" };
+const deadlineDotClasses = { OVERDUE: "bg-danger", DUE_SOON: "bg-warning", NOT_DUE: "bg-success", NONE: "bg-neutral-border" };
 const compactDeadlineLabels = { OVERDUE: "逾期", DUE_SOON: "临期", NOT_DUE: ">3天", NONE: "暂无" };
 
 export function ProjectTaskOverview({ tasks, projectName, nowMs }: {
@@ -80,7 +80,7 @@ function ProjectTaskChip({ task, nowMs }: { task: ProjectTaskSummaryItem; nowMs:
       className={cn("flex h-12 min-w-0 flex-col justify-center gap-0.5 rounded-lg border px-2 text-sm transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-ring", presentation?.className ?? "bg-muted/30 text-muted-foreground", "border-border/50")}
     >
       <span className="flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", deadlineDotClasses[deadline])} /><span className="truncate font-medium text-foreground/85">{task.title}</span></span>
-      <span className="whitespace-nowrap pl-4 text-[11px] leading-4" data-testid="task-chip-state">{state}{task.status === "ACTIVE" && ` · ${compactDeadlineLabels[deadline]}`}</span>
+      <span className="whitespace-nowrap pl-4 text-xs leading-4" data-testid="task-chip-state">{state}{task.status === "ACTIVE" && ` · ${compactDeadlineLabels[deadline]}`}</span>
     </Link>
   </TextTooltip>;
 }
