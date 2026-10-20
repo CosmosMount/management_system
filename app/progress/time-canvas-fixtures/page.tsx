@@ -65,7 +65,7 @@ export default async function TimeCanvasFixturePage({
         description="仅在 runner-owned Playwright 隔离数据库和通知禁发环境中可访问。"
       />
       <main className="mx-auto w-full min-w-0 max-w-[96rem] px-4 py-6 sm:px-6 lg:px-8">
-        <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+        <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
           {single(params.rowHeaders) === "1" ? (
             <RowHeaderTimeCanvasFixture model={createRowHeaderTimeCanvasFixture()} />
           ) : (

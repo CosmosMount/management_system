@@ -208,7 +208,7 @@ export function MeetingWorkSegmentReminder({ meetingId }: { meetingId: string })
                 输入姓名或拼音首字母后点击候选项加入；已填写人员也可以补选。
               </p>
               {missing.filter((person) => person.eligible).length > REMINDER_RECIPIENT_LIMIT && (
-                <p className="text-xs text-amber-700 dark:text-amber-300">
+                <p className="text-xs text-warning">
                   未填写人员超过 {REMINDER_RECIPIENT_LIMIT} 人，已默认选择前 {REMINDER_RECIPIENT_LIMIT} 人；可移除后再添加其他人员。
                 </p>
               )}

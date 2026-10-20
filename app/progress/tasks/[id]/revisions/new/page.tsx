@@ -61,7 +61,7 @@ export default async function ProgressTaskRevisionNewPage({
     <>
       <PageCommandBar
         title="发起 Revision"
-        description="在通用 Composer 中调整 Revision 时间、后续 Milestone 与 Terminal；创建后直接进入待审批。"
+        description="调整后续 Milestone 与 Terminal；Revision 时间在创建并送审时自动记录，此后不能修改。"
       />
       <TaskComposerClient
         accountId={actor.accountId}

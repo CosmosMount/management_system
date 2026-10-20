@@ -50,7 +50,7 @@ export function ProjectActionsClient({ projectId, lockVersion, requestId, canRev
       {canComplete && <Button disabled={pending} onClick={() => setDialog("complete")}>结束项目</Button>}
       {canDelete && <Button variant="outline" className="border-transparent bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive" disabled={pending} onClick={() => setDialog("delete")}>删除项目</Button>}
     </div>
-    {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
+    {notice && <p role="status" className="text-sm text-success">{notice}</p>}
     {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
     <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open && !pending) setDialog(null); }}><DialogContent><DialogHeader><DialogTitle>{dialog === "delete" ? "删除项目" : "结束项目"}</DialogTitle><DialogDescription>{dialog === "delete" ? "项目会删除，任务不会删除，只会变为无所属项目。此操作不会删除任务的成员、计划或历史。" : hasNoTasks ? "当前没有关联任务。确认结束后项目资料和成员将变为只读。" : blockingTaskCount > 0 ? `仍有 ${blockingTaskCount} 个任务处于草稿或进行中，暂时不能结束项目。` : "确认结束项目？结束后项目资料、成员和任务归属将变为只读。"}</DialogDescription></DialogHeader>
       {dialog === "complete" && blockingTasks.length > 0 && <div className="max-h-52 divide-y overflow-y-auto rounded-lg border">{blockingTasks.map((task) => <a key={task.id} href={routes.progress.taskDetail(task.id)} className="flex min-w-0 items-center justify-between gap-3 p-3 hover:bg-muted"><span className="min-w-0 break-words">{task.title}</span><span className="shrink-0 text-xs text-muted-foreground">{task.statusLabel}</span></a>)}</div>}

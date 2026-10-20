@@ -17,20 +17,20 @@ import { cn } from "@/lib/utils";
 const labels = { DRAFT: "草稿", PENDING_APPROVAL: "立项审批中", ACTIVE: "进行中", COMPLETED: "已结束" } as const;
 const statusClasses = {
   DRAFT: "bg-muted text-muted-foreground",
-  PENDING_APPROVAL: "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
-  ACTIVE: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200",
-  COMPLETED: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200",
+  PENDING_APPROVAL: "bg-warning-soft text-warning",
+  ACTIVE: "bg-info-soft text-info",
+  COMPLETED: "bg-success-soft text-success",
 };
 const columns = "grid-cols-2 xl:grid-cols-[minmax(12rem,1.1fr)_minmax(0,2.4fr)_minmax(10rem,1.1fr)_5.5rem_6.5rem_6rem_4rem]";
 const dateFormatter = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Shanghai" });
 const relativeFormatter = new Intl.RelativeTimeFormat("zh-CN", { numeric: "auto" });
+// 默认项目头像按 ID 取分类色，避免与成功/警告/危险等语义色混淆。
 const avatarClasses = [
-  "bg-blue-50 text-blue-600 ring-blue-100 dark:bg-blue-950 dark:text-blue-300 dark:ring-blue-900",
-  "bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-900",
-  "bg-violet-50 text-violet-600 ring-violet-100 dark:bg-violet-950 dark:text-violet-300 dark:ring-violet-900",
-  "bg-rose-50 text-rose-500 ring-rose-100 dark:bg-rose-950 dark:text-rose-300 dark:ring-rose-900",
-  "bg-teal-50 text-teal-600 ring-teal-100 dark:bg-teal-950 dark:text-teal-300 dark:ring-teal-900",
-  "bg-amber-50 text-amber-600 ring-amber-100 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-900",
+  "bg-[color-mix(in_oklch,var(--chart-1)_12%,white)] text-[var(--chart-1)] ring-[color-mix(in_oklch,var(--chart-1)_25%,white)]",
+  "bg-[color-mix(in_oklch,var(--chart-2)_12%,white)] text-[var(--chart-2)] ring-[color-mix(in_oklch,var(--chart-2)_25%,white)]",
+  "bg-[color-mix(in_oklch,var(--chart-3)_12%,white)] text-[var(--chart-3)] ring-[color-mix(in_oklch,var(--chart-3)_25%,white)]",
+  "bg-[color-mix(in_oklch,var(--chart-4)_12%,white)] text-[var(--chart-4)] ring-[color-mix(in_oklch,var(--chart-4)_25%,white)]",
+  "bg-[color-mix(in_oklch,var(--chart-5)_12%,white)] text-[var(--chart-5)] ring-[color-mix(in_oklch,var(--chart-5)_25%,white)]",
 ];
 
 export function ProjectList({ projects }: { projects: ProjectListItem[] }) {
@@ -66,7 +66,7 @@ export function ProjectList({ projects }: { projects: ProjectListItem[] }) {
       })}
       <footer className="space-y-2 px-4 py-4 text-xs text-muted-foreground">
         <div aria-label="任务期限图例" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <LegendDot className="bg-red-600" label="已逾期" /><LegendDot className="bg-amber-600" label="72 小时内到期" /><LegendDot className="bg-emerald-600" label="距到期超过 3 天" /><LegendDot className="bg-muted-foreground" label="草稿／暂无有效期限" />
+          <LegendDot className="bg-danger" label="已逾期" /><LegendDot className="bg-warning" label="72 小时内到期" /><LegendDot className="bg-success" label="距到期超过 3 天" /><LegendDot className="bg-muted-foreground" label="草稿／暂无有效期限" />
         </div>
         <p>任务概览仅展示草稿与进行中的任务，紧急优先；颜色表示当前节点期限，不代表完成状态。完成进度统计全部非取消任务，期限预警与进行中计数重叠。</p>
       </footer>
@@ -79,7 +79,7 @@ function ProjectTaskSummary({ project, overdueCount, dueSoonCount }: { project: 
   return <div className="min-w-0 space-y-1.5" data-testid="project-task-summary">
     <p className="text-base font-semibold tabular-nums" aria-label={`已完成 ${project.completedTaskCount} / ${project.completionTaskTotalCount} 个非取消任务`}>{project.completedTaskCount} / {project.completionTaskTotalCount}</p>
     <div role="progressbar" aria-label={`${project.name}任务完成进度`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 overflow-hidden rounded-full bg-muted">
-      <div className="h-full rounded-full bg-emerald-500" style={{ width: `${percent}%` }} />
+      <div className="h-full rounded-full bg-success" style={{ width: `${percent}%` }} />
     </div>
     <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
       {(["COMPLETED", "ACTIVE", "DRAFT", "FAILED", "TIMEOUT", "ARCHIVED"] as const).map((status) => (
@@ -87,8 +87,8 @@ function ProjectTaskSummary({ project, overdueCount, dueSoonCount }: { project: 
       ))}
     </div>
     {(overdueCount > 0 || dueSoonCount > 0) && <p className="flex flex-wrap gap-x-2 gap-y-1 text-xs" aria-label="进行中任务期限预警">
-      {overdueCount > 0 && <span className="text-red-700 dark:text-red-300">已逾期 {overdueCount}</span>}
-      {dueSoonCount > 0 && <span className="text-amber-800 dark:text-amber-200">即将到期 {dueSoonCount}</span>}
+      {overdueCount > 0 && <span className="text-danger">已逾期 {overdueCount}</span>}
+      {dueSoonCount > 0 && <span className="text-warning">即将到期 {dueSoonCount}</span>}
     </p>}
   </div>;
 }

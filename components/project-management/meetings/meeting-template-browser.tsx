@@ -64,7 +64,7 @@ export function MeetingTemplateBrowser({ initialData, initialError = "", onSelec
   }
 
   return <section aria-label="会议模板" className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">会议模板</h2>{!onSelect && <Link href={routes.progress.meetingTemplateNew} className={buttonVariants({ size: "sm" })}>创建模板</Link>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">会议模板</h2>{!onSelect && <Link href={routes.progress.meetingTemplateNew} className={buttonVariants({ size: "sm" })}>创建模板</Link>}</div>
     <p className="text-sm text-muted-foreground">模板仅预填非时间信息。填充后可自由修改，与原模板互不影响。</p>
     {error && <div role="alert" className="space-y-2 break-words text-sm text-destructive"><p>{error}</p><Button type="button" variant="outline" disabled={pending} onClick={() => load(pageIndex)}>重新加载模板</Button></div>}
     {pending && <p role="status" className="text-sm text-muted-foreground">正在处理模板…</p>}

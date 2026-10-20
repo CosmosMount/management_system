@@ -27,6 +27,8 @@ test("老师审核邮件包含审批链接", () => {
       status: "TEACHER_REVIEW",
       team: "步兵",
       techGroup: "电控",
+      operatorName: "机械组长",
+      actionSummary: "所有技术组组长已通过，提交老师审批",
     },
     "李老师",
     "https://example.com/procurement/order-1?focus=approval#approval",
@@ -34,6 +36,8 @@ test("老师审核邮件包含审批链接", () => {
 
   expect(content.subject).toContain("待老师审核");
   expect(content.text).toContain("PO-20260702-0001");
+  expect(content.text).toContain("操作人：机械组长");
+  expect(content.html).toContain("所有技术组组长已通过，提交老师审批");
   expect(content.html).toContain("前往系统审批");
   expect(content.html).toContain("https://example.com/procurement/order-1");
 });
@@ -48,12 +52,16 @@ test("老师邮件 HTML 会转义身份文本和链接属性", () => {
       status: "TEACHER_REVIEW",
       team: "A&B",
       techGroup: "\"电控\"",
+      operatorName: "<组长>",
+      actionSummary: "<script>审批</script>",
     },
     "<老师>",
     "https://example.com/?q=\"x\"&a=1",
   );
   expect(content.html).not.toContain("<script>");
   expect(content.html).not.toContain("<img src=x>");
+  expect(content.html).not.toContain("<script>审批</script>");
+  expect(content.html).toContain("&lt;组长&gt;");
   expect(content.html).toContain("&lt;老师&gt;");
   expect(content.html).toContain("&quot;x&quot;&amp;a=1");
 });

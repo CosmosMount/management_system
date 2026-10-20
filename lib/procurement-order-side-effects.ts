@@ -39,6 +39,8 @@ export async function enqueueProcurementSubmitNotificationTx(
       team: order.team,
       techGroup: order.techGroup,
       items: mapOrderItems(order.items),
+      operatorName: order.initiatorName,
+      actionSummary: "提交采购申请，等待所有技术组组长审批",
     },
     context,
   );

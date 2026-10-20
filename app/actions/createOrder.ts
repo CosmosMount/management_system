@@ -17,6 +17,7 @@ import { getNotificationContext } from "@/lib/request-origin";
 import { revalidateProcurement } from "@/lib/revalidate";
 import { requireInitiatorSignature } from "@/lib/user-signature";
 import { serializeItemReferenceImagePaths } from "@/lib/purchase-item-images";
+import { createPurchaseApprovalSnapshotTx } from "@/lib/purchase-approval";
 import {
   assertItemImagesPresent,
   createOrderSchema,
@@ -78,21 +79,6 @@ async function createOrderLogged(formData: FormData, userOpenId: string) {
   const status = parsed.submit ? OrderStatus.MANAGEMENT_REVIEW : OrderStatus.DRAFT;
   const orderId = randomUUID();
   const context = parsed.submit ? await getNotificationContext() : undefined;
-  const preparedImages = await prepareItemReferenceImages({
-    orderId,
-    itemKinds: storedItems.map((item) => item.itemKind),
-    itemImages,
-  });
-  const preparedItems = storedItems.map((item, index) => ({
-    ...item,
-    referenceImagePath: preparedImages.referenceImagePaths[index]?.[0] ?? null,
-    referenceImagePaths: serializeItemReferenceImagePaths(
-      preparedImages.referenceImagePaths[index] ?? [],
-    ),
-  }));
-  const stagedUploadPaths = preparedImages.stagedUploadPaths;
-  const cleanupStagedUploads = () =>
-    cleanupUploadPaths(stagedUploadPaths, "order_create_compensation");
 
   let order: {
     id: string;
@@ -102,6 +88,19 @@ async function createOrderLogged(formData: FormData, userOpenId: string) {
   try {
     for (let attempt = 0; attempt < 5; attempt++) {
       const orderNo = await generateOrderNo();
+      const preparedImages = await prepareItemReferenceImages({
+        orderId,
+        orderNo,
+        itemKinds: storedItems.map((item) => item.itemKind),
+        itemImages,
+      });
+      const preparedItems = storedItems.map((item, index) => ({
+        ...item,
+        referenceImagePath: preparedImages.referenceImagePaths[index]?.[0] ?? null,
+        referenceImagePaths: serializeItemReferenceImagePaths(
+          preparedImages.referenceImagePaths[index] ?? [],
+        ),
+      }));
       try {
         order = await prisma.$transaction(async (tx) => {
           await lockActiveProcurementUserTx(tx, userOpenId);
@@ -115,6 +114,7 @@ async function createOrderLogged(formData: FormData, userOpenId: string) {
             techGroup: parsed.techGroup,
             totalPrice,
             status,
+            purchaseApprovalRound: parsed.submit ? 1 : 0,
             items: {
               create: preparedItems,
             },
@@ -122,23 +122,28 @@ async function createOrderLogged(formData: FormData, userOpenId: string) {
           include: { items: true },
           });
           if (parsed.submit) {
+            await createPurchaseApprovalSnapshotTx(tx, created.id, 1, created.techGroup);
             await enqueueProcurementSubmitNotificationTx(tx, created, context!);
           }
           return created;
         });
         break;
       } catch (err) {
+        await cleanupUploadPaths(
+          preparedImages.stagedUploadPaths,
+          "order_create_compensation",
+        );
         if (!isUniqueConstraintError(err) || attempt === 4) {
           throw err;
         }
       }
     }
   } catch (error) {
-    await cleanupStagedUploads();
+    await prisma.procurementFileSequence.deleteMany({ where: { orderId } });
     throw error;
   }
   if (!order) {
-    await cleanupStagedUploads();
+    await prisma.procurementFileSequence.deleteMany({ where: { orderId } });
     throw new Error("订单创建失败，请重试");
   }
 

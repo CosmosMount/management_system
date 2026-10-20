@@ -15,10 +15,10 @@ export default async function NewMaterialPage() {
       {actor.isActive ? (
         <MaterialForm />
       ) : (
-        <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+        <div className="w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
           <p
             role="alert"
-            className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+            className="rounded-lg border border-warning-border bg-warning-soft p-4 text-sm text-foreground"
           >
             当前账号已停用，不能登记物资。
           </p>

@@ -121,6 +121,7 @@ test("同一加工件暂存第二张图片失败时清理第一张且不留下�
   await expect(
     prepareItemReferenceImages({
       orderId,
+      orderNo: "PO-20261012-0001",
       itemKinds: ["PROCESSING_FEE"],
       itemImages: files,
     }),
@@ -199,6 +200,10 @@ test("加工费申请可提交多张参考图片并在详情完整展示", async
     );
     originalImagePaths = imagePaths;
     expect(imagePaths).toHaveLength(2);
+    expect(imagePaths).toEqual([
+      `/uploads/${orderId}/item-ref-${item.order.orderNo}-001.png`,
+      `/uploads/${orderId}/item-ref-${item.order.orderNo}-002.png`,
+    ]);
     expect(item.referenceImagePath).toBe(imagePaths[0]);
     await expect(
       prisma.fileAsset.count({
@@ -237,6 +242,9 @@ test("加工费申请可提交多张参考图片并在详情完整展示", async
       updatedItem.referenceImagePath,
     );
     expect(imagePaths).toHaveLength(2);
+    expect(imagePaths).toContain(
+      `/uploads/${orderId}/item-ref-${item.order.orderNo}-003.png`,
+    );
     expect(imagePaths).toContain(originalImagePaths[1]);
     expect(imagePaths).not.toContain(originalImagePaths[0]);
     expect(updatedItem.referenceImagePath).toBe(imagePaths[0]);
@@ -312,7 +320,7 @@ test("生成清单资产注册失败时不会留下未登记普通文件", async
       FOR EACH ROW EXECUTE FUNCTION "${functionName}"()
     `);
     await expect(
-      saveGeneratedListDoc(orderId, Buffer.from("generated-doc")),
+      saveGeneratedListDoc(orderId, "PO-20261012-0001", Buffer.from("generated-doc")),
     ).rejects.toThrow("injected generated document registration failure");
     await expect(
       prisma.fileAsset.count({ where: { orderId } }),
@@ -326,6 +334,45 @@ test("生成清单资产注册失败时不会留下未登记普通文件", async
       tableName: "FileAsset",
       triggerName,
     });
+  }
+});
+
+test("同订单同类型文件并发写入时按序命名，删除旧文件后不复用编号", async () => {
+  const orderId = `file-sequence-${randomUUID()}`;
+  const orderNo = "PO-20261012-0001";
+  const paths: string[] = [];
+  try {
+    const created = await Promise.all(
+      Array.from({ length: 4 }, (_, index) =>
+        saveGeneratedOrderAttachment(
+          orderId, orderNo, Buffer.from(`file-${index}`), "list",
+          "application/octet-stream", ".bin",
+        ),
+      ),
+    );
+    paths.push(...created);
+    expect(created.map((value) => path.basename(value)).sort()).toEqual(
+      [1, 2, 3, 4].map((number) =>
+        `list-${orderNo}-${String(number).padStart(3, "0")}.bin`),
+    );
+    for (const [index, publicPath] of created.entries()) {
+      expect(await readFile(storagePathToAbsolute(`${orderId}/${path.basename(publicPath)}`), "utf8"))
+        .toBe(`file-${index}`);
+    }
+    await removeUploadByPublicPath(created[1]);
+    const next = await saveGeneratedOrderAttachment(
+      orderId, orderNo, Buffer.from("file-next"), "list",
+      "application/octet-stream", ".bin",
+    );
+    paths.push(next);
+    expect(path.basename(next)).toBe(`list-${orderNo}-005.bin`);
+    await expect(saveGeneratedOrderAttachment(
+      orderId, "../unsafe", Buffer.from("bad"), "list",
+      "application/octet-stream", ".bin",
+    )).rejects.toThrow("订单文件名参数无效");
+  } finally {
+    await cleanupUploadPaths(paths, "file_sequence_test_cleanup");
+    await prisma.procurementFileSequence.deleteMany({ where: { orderId } });
   }
 });
 
@@ -600,8 +647,9 @@ test("管理员删除 action 的持续附件清理失败会持久化并由 cron 
   const order = await createDraftProcessingOrder(auth.openId, 1);
   const publicPath = await saveGeneratedOrderAttachment(
     order.id,
+    order.orderNo,
     Buffer.from("admin-delete"),
-    "admin-delete",
+    "list",
     "application/octet-stream",
     ".bin",
   );

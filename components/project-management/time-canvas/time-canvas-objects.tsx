@@ -119,9 +119,9 @@ export function SegmentBlock({
         "absolute z-10 flex h-5 min-w-px items-center gap-1 overflow-hidden rounded px-1 text-left text-[10px] outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
         "touch-auto",
         segment.type === "WORK" &&
-          "border border-sky-600 bg-sky-100/90 text-sky-950 dark:bg-sky-950/60 dark:text-sky-50",
+          "border border-primary bg-info-soft/90 text-info",
         segment.type === "BUSY" &&
-          "border border-slate-400 bg-[repeating-linear-gradient(135deg,var(--muted),var(--muted)_4px,var(--background)_4px,var(--background)_8px)] text-foreground",
+          "border border-border bg-[repeating-linear-gradient(135deg,var(--muted),var(--muted)_4px,var(--background)_4px,var(--background)_8px)] text-foreground",
         selected && "ring-2 ring-primary ring-offset-1",
         transform && "cursor-grabbing opacity-80",
       )}
@@ -431,8 +431,8 @@ export function AnchorMarker({
         move && "cursor-grabbing opacity-80",
         selectedForGroup && "bg-primary/10 ring-2 ring-primary",
         multiSelected && !selected && "ring-primary/70",
-        completed && "text-emerald-700 dark:text-emerald-300",
-        anchor.visualState === "TEMPORARY" && "text-amber-700",
+        completed && "text-success",
+        anchor.visualState === "TEMPORARY" && "text-warning",
         anchor.visualState === "INVALID" && "text-destructive",
       )}
       style={{ left, top }}
@@ -577,10 +577,10 @@ export function AnchorMarker({
         className={cn(
           "size-4 shrink-0",
           anchorToneClassName(anchor),
-          completed && "text-emerald-600 dark:text-emerald-400",
+          completed && "text-success",
           anchor.status === "ACTIVE" && "fill-primary text-primary",
           anchor.visualState === "TEMPORARY" &&
-            "text-amber-600 [stroke-dasharray:3_2] dark:text-amber-400",
+            "text-warning [stroke-dasharray:3_2]",
           anchor.visualState === "INVALID" && "text-destructive",
         )}
         aria-hidden="true"
@@ -615,15 +615,15 @@ function segmentHoverTitle(segment: TimeCanvasSegment) {
 }
 
 function anchorToneClassName(anchor: TimeCanvasAnchor) {
-  if (anchor.visualState === "TEMPORARY") return "text-amber-600 dark:text-amber-400";
+  if (anchor.visualState === "TEMPORARY") return "text-warning";
   if (anchor.visualState === "INVALID") return "text-destructive";
-  if (anchor.tone === "BLUE") return "text-blue-600 dark:text-blue-400";
-  if (anchor.tone === "VIOLET") return "text-violet-600 dark:text-violet-400";
-  if (anchor.tone === "AMBER") return "text-amber-600 dark:text-amber-400";
-  if (anchor.tone === "EMERALD") return "text-emerald-600 dark:text-emerald-400";
-  if (anchor.tone === "ROSE") return "text-rose-600 dark:text-rose-400";
-  if (anchor.tone === "SLATE") return "text-slate-600 dark:text-slate-400";
-  if (anchor.kind === "PLAN_START") return "text-blue-600 dark:text-blue-400";
+  if (anchor.tone === "BLUE") return "text-info";
+  if (anchor.tone === "VIOLET") return "text-violet-600";
+  if (anchor.tone === "AMBER") return "text-warning";
+  if (anchor.tone === "EMERALD") return "text-success";
+  if (anchor.tone === "ROSE") return "text-danger";
+  if (anchor.tone === "SLATE") return "text-muted-foreground";
+  if (anchor.kind === "PLAN_START") return "text-info";
   if (anchor.kind === "TERMINATION") return "text-destructive";
   return "text-foreground";
 }

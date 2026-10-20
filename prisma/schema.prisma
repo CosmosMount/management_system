@@ -10,11 +10,13 @@ enum OrderStatus {
   DRAFT
   MANAGEMENT_REVIEW
   TEACHER_REVIEW
+  PURCHASE_APPROVED
   PENDING_APPLICANT_DOCS
   PENDING_FINANCE_REVIEW
   PENDING_APPLICANT_CONFIRM
   COMPLETED
   REJECTED
+  REIMBURSEMENT_CLOSED
 }
 
 enum UserRoleType {
@@ -235,6 +237,8 @@ model Account {
   reimbursementUser         User?
   teamApprovedOrders        PurchaseOrder[]               @relation("PurchaseOrderTeamApprover")
   techGroupApprovedOrders   PurchaseOrder[]               @relation("PurchaseOrderTechGroupApprover")
+  purchaseApprovals         PurchaseApproval[]
+  closedReimbursements      PurchaseOrder[]               @relation("PurchaseOrderReimbursementCloser")
   notificationPreferences   NotificationPreference[]
   createdReminderSettings  ProjectManagementReminderSetting[] @relation("ReminderSettingCreatedBy")
   updatedReminderSettings  ProjectManagementReminderSetting[] @relation("ReminderSettingUpdatedBy")
@@ -447,6 +451,14 @@ model PurchaseOrder {
   techGroupApproverAccountId String?
   techGroupApproverAccount   Account?       @relation("PurchaseOrderTechGroupApprover", fields: [techGroupApproverAccountId], references: [id], onDelete: Restrict)
   techGroupApproverOpenId    String?
+  purchaseApprovalRound      Int            @default(0)
+  purchaseApprovals          PurchaseApproval[]
+  purchaseApprovedAt         DateTime?      @db.Timestamptz(6)
+  reimbursementStartedAt     DateTime?      @db.Timestamptz(6)
+  reimbursementClosedAt      DateTime?      @db.Timestamptz(6)
+  reimbursementClosedById    String?
+  reimbursementClosedBy      Account?       @relation("PurchaseOrderReimbursementCloser", fields: [reimbursementClosedById], references: [id], onDelete: Restrict)
+  reimbursementClosedReason  String?
   invoicePaths               String         @default("[]")
   invoicePath                String?
   listDocPath                String?
@@ -464,6 +476,34 @@ model PurchaseOrder {
 
   @@index([teamApproverAccountId])
   @@index([techGroupApproverAccountId])
+  @@index([status, purchaseApprovedAt])
+}
+
+model PurchaseApproval {
+  id             String        @id @default(uuid())
+  orderId        String
+  order          PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  round          Int
+  approverId     String
+  approver       Account       @relation(fields: [approverId], references: [id], onDelete: Restrict)
+  approverName   String
+  techGroups     String
+  approvedAt     DateTime?     @db.Timestamptz(6)
+  approvedOpenId String?
+  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@unique([orderId, round, approverId])
+  @@index([orderId, round, approvedAt])
+}
+
+// File numbers are reserved before a new order is committed, so this table
+// intentionally has no PurchaseOrder foreign key.
+model ProcurementFileSequence {
+  orderId    String
+  fileType   String
+  lastNumber Int    @default(0)
+
+  @@id([orderId, fileType])
 }
 
 enum PurchaseItemKind {

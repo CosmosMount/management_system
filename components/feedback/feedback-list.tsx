@@ -50,13 +50,15 @@ export function FeedbackList({
             新反馈
           </Button>
         </div>
-        <div className="flex flex-wrap gap-2 pt-2">
+        <div className="mt-2 flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5">
           {feedbackFilterOptions.map((option) => (
             <Button
               key={option.value}
               type="button"
               size="sm"
-              variant={statusFilter === option.value ? "default" : "outline"}
+              variant="ghost"
+              aria-pressed={statusFilter === option.value}
+              className="flex-1 text-muted-foreground hover:bg-card aria-pressed:bg-card aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-xs"
               onClick={() => onFilterChange(option.value)}
             >
               {option.label}
@@ -128,9 +130,9 @@ export function formatFeedbackTime(value: string): string {
 }
 
 export function feedbackStatusBadgeVariant(status: FeedbackView["status"]) {
-  if (status === "CLOSED") return "secondary";
-  if (status === "IN_PROGRESS") return "outline";
-  return "default";
+  if (status === "CLOSED") return "neutral";
+  if (status === "IN_PROGRESS") return "info";
+  return "warning";
 }
 
 function countAttachments(feedback: FeedbackView): number {

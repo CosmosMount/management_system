@@ -14,6 +14,7 @@ import {
 } from "@/lib/permissions";
 import type { ProcurementRejectOutcome } from "@/lib/procurement-reject-outcome";
 import { refreshProcurementFeishuCards } from "@/lib/feishu-procurement-card-sync";
+import { assertCanRejectCurrentPurchaseTx } from "@/lib/purchase-approval";
 import { requireApproverSignature } from "@/lib/user-signature";
 import {
   lockActiveProcurementUserTx,
@@ -90,6 +91,9 @@ export async function rejectProcurementByOpenId(
   if (outcome === "terminate") {
     await prisma.$transaction(async (tx) => {
       await lockActiveProcurementUserTx(tx, openId);
+      if (order.status === OrderStatus.MANAGEMENT_REVIEW) {
+        await assertCanRejectCurrentPurchaseTx(tx, orderId, openId);
+      }
       const locked = await tx.purchaseOrder.updateMany({
         where: { id: orderId, status: order.status },
         data: {
@@ -129,6 +133,9 @@ export async function rejectProcurementByOpenId(
 
   await prisma.$transaction(async (tx) => {
     await lockActiveProcurementUserTx(tx, openId);
+    if (order.status === OrderStatus.MANAGEMENT_REVIEW) {
+      await assertCanRejectCurrentPurchaseTx(tx, orderId, openId);
+    }
     const updated = await tx.purchaseOrder.updateMany({
       where: { id: orderId, status: order.status },
       data: {

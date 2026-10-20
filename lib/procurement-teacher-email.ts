@@ -45,6 +45,10 @@ export function buildTeacherReviewEmailContent(
   const safeOrderNo = escapeHtmlText(order.orderNo);
   const safeStatusLabel = escapeHtmlText(statusLabels[order.status]);
   const safeInitiatorName = escapeHtmlText(order.initiatorName);
+  const operatorName = order.operatorName?.trim() || "系统";
+  const actionSummary = order.actionSummary?.trim() || "提醒指导老师审批采购申请";
+  const safeOperatorName = escapeHtmlText(operatorName);
+  const safeActionSummary = escapeHtmlText(actionSummary);
   const safeTeam = escapeHtmlText(order.team);
   const safeTechGroup = escapeHtmlText(order.techGroup);
   const safeDetailUrl = escapeHtmlAttribute(detailUrl);
@@ -56,6 +60,8 @@ export function buildTeacherReviewEmailContent(
     `采购单 ${order.orderNo} 已进入「${statusLabel}」环节，请登录系统完成审批。`,
     "",
     `申请人：${order.initiatorName}`,
+    `操作人：${operatorName}`,
+    `操作：${actionSummary}`,
     `车组 / 技术组：${order.team} / ${order.techGroup}`,
     `总金额：¥${order.totalPrice.toFixed(2)}`,
     "",
@@ -68,6 +74,8 @@ export function buildTeacherReviewEmailContent(
       <p>采购单 <strong>${safeOrderNo}</strong> 已进入「<strong>${safeStatusLabel}</strong>」环节，请登录系统完成审批。</p>
       <table style="border-collapse:collapse;margin:16px 0;">
         <tr><td style="padding:4px 12px 4px 0;color:#6b7280;">申请人</td><td>${safeInitiatorName}</td></tr>
+        <tr><td style="padding:4px 12px 4px 0;color:#6b7280;">操作人</td><td>${safeOperatorName}</td></tr>
+        <tr><td style="padding:4px 12px 4px 0;color:#6b7280;">操作</td><td>${safeActionSummary}</td></tr>
         <tr><td style="padding:4px 12px 4px 0;color:#6b7280;">车组 / 技术组</td><td>${safeTeam} / ${safeTechGroup}</td></tr>
         <tr><td style="padding:4px 12px 4px 0;color:#6b7280;">总金额</td><td>¥${order.totalPrice.toFixed(2)}</td></tr>
       </table>

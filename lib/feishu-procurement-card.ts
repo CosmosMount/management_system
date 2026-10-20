@@ -30,13 +30,15 @@ const PROCUREMENT_NOTIFICATION_TITLES: Record<
   string
 > = {
   DRAFT: "采购申请草稿",
-  MANAGEMENT_REVIEW: "采购申请待管理审核",
+  MANAGEMENT_REVIEW: "采购申请待技术组组长审核",
   TEACHER_REVIEW: "采购申请待老师审核",
+  PURCHASE_APPROVED: "采购申请已通过，请发起报销",
   PENDING_APPLICANT_DOCS: "请上传采购报销凭证",
   PENDING_FINANCE_REVIEW: "采购报销资料待报销员处理",
   PENDING_APPLICANT_CONFIRM: "请确认采购报销结果",
   COMPLETED: "采购报销已完成",
   REJECTED: "采购申请已驳回",
+  REIMBURSEMENT_CLOSED: "订单报销已关闭",
 };
 
 export function procurementNotificationTitle(
@@ -46,7 +48,7 @@ export function procurementNotificationTitle(
 }
 
 export function procurementTeacherApprovalResult(orderNo: string) {
-  return `老师审核已通过，订单「${orderNo}」已进入待申请人上传凭证环节`;
+  return `老师审核已通过，订单「${orderNo}」采购申请结束，申请人现在可以发起报销`;
 }
 
 function buildDetailUrl(
@@ -343,6 +345,8 @@ function buildSummaryMarkdown(
     `**车组 / 技术组**：${order.team} / ${order.techGroup}`,
     `**单号**：${order.orderNo}`,
     `**总金额**：¥${order.totalPrice.toFixed(2)}`,
+    order.operatorName ? `**操作人**：${order.operatorName}` : "",
+    order.actionSummary ? `**操作**：${order.actionSummary}` : "",
     attachmentHint,
     ...(options.extraLines ?? []),
   ]

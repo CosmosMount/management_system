@@ -48,6 +48,7 @@ import {
   formatDateTime,
   taskPriorityLabels,
   taskStatusLabels,
+  taskStatusTones,
 } from "@/lib/project-management/labels";
 import type { TaskLifecycleViews } from "@/lib/project-management/queries/task-lifecycle-queries";
 import type { TaskWorkspace } from "@/lib/project-management/queries/task-queries";
@@ -249,17 +250,17 @@ export function TaskWorkbench({
         className="rounded-xl border border-border bg-card p-5"
         data-testid="task-overview"
       >
-        <div className="grid min-w-0 gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+        <div className="grid min-w-0 gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,auto)] lg:items-start">
           <div className="contents">
             <div className="flex flex-wrap items-center gap-2">
-              <Link href={routes.progress.tasks} className="text-sm text-primary hover:underline">
+              <Link href={routes.progress.tasks} className="touch-hitbox text-sm text-primary hover:underline">
                 ← 全部任务
               </Link>
-              <Badge>{taskStatusLabels[task.status]}</Badge>
+              <Badge variant={taskStatusTones[task.status]}>{taskStatusLabels[task.status]}</Badge>
               <Badge variant="secondary">{taskPriorityLabels[task.priority]}</Badge>
               <Badge variant="outline">计划 v{workspace.currentPlan.versionNo}</Badge>
               {task.project && (
-                <Link href={routes.progress.projectDetail(task.project.id)} className="text-sm font-medium text-primary hover:underline">
+                <Link href={routes.progress.projectDetail(task.project.id)} className="touch-hitbox text-sm font-medium text-primary hover:underline">
                   项目：{task.project.name}
                 </Link>
               )}
@@ -287,13 +288,13 @@ export function TaskWorkbench({
               />
             </dl>
             {workspace.currentPlan.chronologyCompatibilityIssues.length > 0 && (
-              <p className="min-w-0 text-sm text-amber-700 lg:col-span-2">
+              <p className="min-w-0 text-sm text-warning lg:col-span-2">
                 当前计划包含旧版时间顺序；可继续只读或结束任务，新建草稿/计划修订前必须调整为严格递增。
               </p>
             )}
           </div>
 
-          <div className="flex min-w-0 flex-wrap gap-2 lg:col-start-2 lg:row-start-1 lg:justify-end" data-testid="task-overview-actions">
+          <div className="flex min-w-0 flex-wrap gap-2 lg:col-start-2 lg:row-start-1 lg:max-w-[28rem] lg:justify-end" data-testid="task-overview-actions">
             {task.status === "DRAFT" && workspace.permissions.canUpdateMetadata && (
               <Link
                 href={routes.progress.taskEdit(task.id)}
@@ -403,7 +404,7 @@ export function TaskWorkbench({
 
       {approvalBlocked && (
         <section
-          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          className="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-sm text-foreground"
           role="status"
           data-testid="task-approval-gate"
         >
@@ -427,7 +428,7 @@ export function TaskWorkbench({
           className={cn(
             "break-words rounded-lg px-3 py-2 text-sm",
             notice.kind === "error" && "bg-destructive/10 text-destructive",
-            notice.kind === "success" && "bg-emerald-50 text-emerald-800",
+            notice.kind === "success" && "bg-success-soft text-success",
             notice.kind === "info" && "bg-muted text-muted-foreground",
           )}
           role={notice.kind === "error" ? "alert" : "status"}
@@ -698,7 +699,7 @@ function ActiveTaskEditor({
           className={cn(
             "break-words rounded-lg px-3 py-2 text-sm lg:col-span-2",
             notice.kind === "error" && "bg-destructive/10 text-destructive",
-            notice.kind === "success" && "bg-emerald-50 text-emerald-800",
+            notice.kind === "success" && "bg-success-soft text-success",
             notice.kind === "info" && "bg-muted text-muted-foreground",
           )}
           role={notice.kind === "error" ? "alert" : "status"}

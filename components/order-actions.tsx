@@ -12,13 +12,9 @@ import { Button } from "@/components/ui/button";
 import { OrderStatus } from "@prisma/client";
 import {
   canApproveOrder,
-  canApproveTeamManagement,
-  canApproveTechGroupManagement,
   canRejectProcurement,
   getStatusTransition,
-  needsSignatureForProcurementApproval,
   roleLabels,
-  type ManagementApprovalState,
   type OrderScope,
   type UserRoleRecord,
 } from "@/lib/permissions-client";
@@ -28,7 +24,7 @@ type Props = {
   status: OrderStatus;
   order: OrderScope;
   userRoles: UserRoleRecord[];
-  managementState: ManagementApprovalState;
+  canApproveManagement: boolean;
   hasSignature: boolean;
 };
 
@@ -37,7 +33,7 @@ export function OrderActions({
   status,
   order,
   userRoles,
-  managementState,
+  canApproveManagement,
   hasSignature,
 }: Props) {
   const router = useRouter();
@@ -45,13 +41,12 @@ export function OrderActions({
   const [loading, setLoading] = useState(false);
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
 
-  const canReject = canRejectProcurement(status, userRoles, order);
-  const signatureRequired = needsSignatureForProcurementApproval(
-    status,
-    userRoles,
-    order,
-    managementState,
-  );
+  const canReject = status === OrderStatus.MANAGEMENT_REVIEW
+    ? (userRoles.some((role) => role.role === "SUPER_ADMIN") || canApproveManagement)
+    : canRejectProcurement(status, userRoles, order);
+  const signatureRequired = status === OrderStatus.MANAGEMENT_REVIEW
+    ? canApproveManagement
+    : status === OrderStatus.TEACHER_REVIEW && canApproveOrder(status, userRoles, order);
 
   function guardApprove(action: () => void) {
     if (signatureRequired && !hasSignature) {
@@ -62,25 +57,14 @@ export function OrderActions({
   }
 
   if (status === OrderStatus.MANAGEMENT_REVIEW) {
-    const showTeam = canApproveTeamManagement(
-      userRoles,
-      order,
-      managementState,
-    );
-    const showTech = canApproveTechGroupManagement(
-      userRoles,
-      order,
-      managementState,
-    );
-
-    if (!showTeam && !showTech && !canReject) return null;
+    if (!canApproveManagement && !canReject) return null;
 
     function handleManagementApprove() {
       setLoading(true);
       startTransition(async () => {
         try {
           await approveManagementReview(orderId);
-          toast.success("管理审核已通过");
+          toast.success("技术组组长审批已通过");
           router.refresh();
         } catch (err) {
           toast.error(err instanceof Error ? err.message : "操作失败");
@@ -106,22 +90,13 @@ export function OrderActions({
     return (
       <>
         <div className="flex flex-wrap gap-2">
-          {showTeam && (
+          {canApproveManagement && (
             <Button
               onClick={() => guardApprove(handleManagementApprove)}
               disabled={pending || loading}
               size="sm"
             >
-              {roleLabels.TEAM_ADMIN}通过
-            </Button>
-          )}
-          {showTech && (
-            <Button
-              onClick={() => guardApprove(handleManagementApprove)}
-              disabled={pending || loading}
-              size="sm"
-            >
-              {roleLabels.TECH_GROUP_ADMIN}通过
+              技术组组长通过
             </Button>
           )}
           {canReject && (
@@ -146,7 +121,6 @@ export function OrderActions({
     status,
     userRoles,
     order,
-    managementState,
   );
 
   if (!canApprove && !canReject) return null;

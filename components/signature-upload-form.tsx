@@ -65,7 +65,7 @@ export function SignatureUploadForm({ signaturePath }: Props) {
           />
         </div>
       ) : (
-        <p className="text-sm text-amber-600">
+        <p className="text-sm text-warning">
           尚未上传电子签名。作为验收人、领用人前请先上传透明底或白底 PNG/JPG。
         </p>
       )}

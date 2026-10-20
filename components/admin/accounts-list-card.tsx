@@ -103,7 +103,7 @@ export function AccountsAndRolesCard({
         <div className="space-y-4 border-t pt-5">
           <AccountFilters filters={filters} />
           {hasMoreByQuery ? (
-            <p className="text-sm text-amber-700" role="status">
+            <p className="text-sm text-warning" role="status">
               匹配账号较多，当前仅在前 501 个候选中排序，请继续输入关键词缩小范围。
             </p>
           ) : null}
@@ -505,7 +505,7 @@ function AccountFilters({ filters }: { filters: AccountFiltersValue }) {
         name="role"
         defaultValue={filters.role}
         aria-label="角色类型"
-        className="h-8 min-w-0 rounded-lg border border-input bg-background px-2 text-sm"
+        className="h-9 min-w-0 rounded-lg border border-input bg-card px-3 text-sm"
       >
         <option value="">全部角色</option>
         <option value="SUPER_ADMINISTRATOR">超级管理员</option>
@@ -520,7 +520,7 @@ function AccountFilters({ filters }: { filters: AccountFiltersValue }) {
         name="team"
         defaultValue={filters.team}
         aria-label="车组"
-        className="h-8 min-w-0 rounded-lg border border-input bg-background px-2 text-sm"
+        className="h-9 min-w-0 rounded-lg border border-input bg-card px-3 text-sm"
       >
         <option value="">全部车组</option>
         {TEAM_OPTIONS.map((item) => (
@@ -531,7 +531,7 @@ function AccountFilters({ filters }: { filters: AccountFiltersValue }) {
         name="techGroup"
         defaultValue={filters.techGroup}
         aria-label="技术组"
-        className="h-8 min-w-0 rounded-lg border border-input bg-background px-2 text-sm"
+        className="h-9 min-w-0 rounded-lg border border-input bg-card px-3 text-sm"
       >
         <option value="">全部技术组</option>
         {TECH_GROUP_OPTIONS.map((item) => (

@@ -401,7 +401,7 @@ async function createPendingApprovalFixture() {
     termination: {
       name: "Terminal",
       plannedOutcomeCriteria: "修订审批完成",
-      plannedAt: new Date("2026-08-06T00:00:00.000Z").toISOString(),
+      plannedAt: new Date(Date.now() + 86_400_000).toISOString(),
       businessDescription: "Repair revised termination",
     },
     idempotencyKey: `repair-revision-${randomUUID()}`,

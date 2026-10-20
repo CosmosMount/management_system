@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Callout } from "@/components/ui/callout";
 import { ResourcePlannerCanvasClient } from "@/components/project-management/resource-planner-canvas-client";
 import { ResourceFilterBar } from "@/components/project-management/resource-filter-bar";
 import { PageCommandBar } from "@/components/project-management/shell/page-command-bar";
@@ -204,14 +205,14 @@ export default async function ProgressResourcesPage({
           initialTasks={pickerTasks}
         />
         {issues.length > 0 && (
-          <ul className="rounded-md border border-amber-300 bg-amber-50 px-6 py-2 text-sm text-amber-900" role="status">
+          <ul className="rounded-md border border-warning-border bg-warning-soft px-6 py-2 text-sm text-foreground" role="status">
             {issues.map((issue) => <li key={issue}>{issue}</li>)}
           </ul>
         )}
         {firstParam(params.focusError) === "1" && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
+          <Callout tone="warning" role="status">
             无法定位该时间对象，请确认链接仍然有效且你有权查看。
-          </p>
+          </Callout>
         )}
         {model ? (
           <ResourcePlannerCanvasClient

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Callout } from "@/components/ui/callout";
 import { redirect } from "next/navigation";
 import { AlertTriangle, Bell, CheckSquare2, ClipboardList } from "lucide-react";
 import { ActionInbox } from "@/components/project-management/action-inbox";
@@ -141,12 +142,12 @@ export default async function ProgressPage({
       />
       <div className="mx-auto flex w-full min-w-0 max-w-[96rem] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         {firstParam(params.focusError) === "1" && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
+          <Callout tone="warning" role="status">
             无法定位该时间对象，请确认链接仍然有效且你有权查看。
-          </p>
+          </Callout>
         )}
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="工作指标">
+        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="工作指标">
           <Metric icon={ClipboardList} label="进行中任务" value={metrics.activeTaskCount} />
           <Metric icon={CheckSquare2} label="我的待办" value={inbox.totalCount} />
           <Metric icon={AlertTriangle} label="紧急待办" value={inbox.criticalCount} urgent={inbox.criticalCount > 0} />
@@ -187,7 +188,7 @@ export default async function ProgressPage({
                 <h2 id="my-action-inbox-title" className="font-medium">我的待办</h2>
                 <p className="mt-1 text-sm text-muted-foreground">当前需要推进或审批的事项</p>
               </div>
-              <Link href={routes.progress.approvals} className="shrink-0 rounded text-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">查看全部</Link>
+              <Link href={routes.progress.approvals} className="touch-hitbox shrink-0 rounded text-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">查看全部</Link>
             </div>
             <ActionInbox initialPage={inbox} compact />
           </section>
@@ -223,12 +224,12 @@ export default async function ProgressPage({
           <summary className="cursor-pointer font-medium">最近通知 · {metrics.unreadNotificationCount} 条未读</summary>
           <div className="mt-4 grid gap-2">
             {notifications.items.length === 0 ? <Empty text="当前没有站内通知。" /> : notifications.items.map((notification) => (
-              <div key={notification.id} className="rounded-lg border border-border bg-background p-3 text-sm">
+              <div key={notification.id} className="rounded-lg border border-border bg-card p-3 text-sm">
                 <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{notification.title}</span>{!notification.readAt && <Badge>未读</Badge>}</div>
                 <p className="mt-1 break-words text-muted-foreground">{notification.summary || "无摘要"}</p>
               </div>
             ))}
-            <Link href={routes.progress.notifications} className="mt-1 text-sm text-primary hover:underline">打开通知中心与通知偏好</Link>
+            <Link href={routes.progress.notifications} className="touch-hitbox mt-1 text-sm text-primary hover:underline">打开通知中心与通知偏好</Link>
           </div>
         </details>
       </div>
@@ -294,11 +295,11 @@ function isUuid(value: string) {
 
 function Metric({ icon: Icon, label, value, urgent = false }: { icon: typeof ClipboardList; label: string; value: number; urgent?: boolean }) {
   return (
-    <div className={`min-w-0 rounded-xl border p-4 ${urgent ? "border-red-200 bg-red-50/60 dark:border-red-900 dark:bg-red-950/30" : "border-border bg-card"}`}>
-      <div className={`flex items-center gap-2 text-sm ${urgent ? "text-red-700 dark:text-red-300" : "text-muted-foreground"}`}>
+    <div className={`min-w-0 rounded-xl border p-4 ${urgent ? "border-danger-border bg-danger-soft/60" : "border-border bg-card"}`}>
+      <div className={`flex items-center gap-2 text-sm ${urgent ? "text-danger" : "text-muted-foreground"}`}>
         <Icon className="size-4 shrink-0" aria-hidden="true" /><span>{label}</span>
       </div>
-      <strong className={`mt-2 block break-all text-2xl font-semibold tabular-nums ${urgent ? "text-red-700 dark:text-red-300" : "text-foreground"}`}>{value}</strong>
+      <strong className={`mt-2 block break-all text-2xl font-semibold tabular-nums ${urgent ? "text-danger" : "text-foreground"}`}>{value}</strong>
     </div>
   );
 }

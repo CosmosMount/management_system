@@ -43,17 +43,17 @@ export function AdminGlobalSummaryRuns({ refreshKey, running }: { refreshKey: nu
   }, [loadRuns, refreshKey]);
 
   return (
-    <section className="min-w-0 space-y-4 border-t border-slate-200 p-5 sm:p-6" aria-label="管理员全局总结执行记录" aria-busy={running || loading}>
+    <section className="min-w-0 space-y-4 border-t border-border p-5 sm:p-6" aria-label="管理员全局总结执行记录" aria-busy={running || loading}>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" disabled={loading || running} onClick={() => { setLoading(true); setLoadError(""); void loadRuns(); }}>刷新执行记录</Button>
-        <p className="text-sm text-slate-500">定时总结禁用时也可立即执行；时间均为上海时间。</p>
+        <p className="text-sm text-muted-foreground">定时总结禁用时也可立即执行；时间均为上海时间。</p>
       </div>
       <h4 className="font-semibold">执行记录</h4>
       {loadError && <p role="alert" className="break-words text-sm text-destructive">{loadError}</p>}
-      {loading && <p role="status" className="text-sm text-slate-500">正在加载执行记录…</p>}
-      {!loading && !loadError && runs.length === 0 && <p className="text-sm text-slate-500">暂无执行记录。</p>}
+      {loading && <p role="status" className="text-sm text-muted-foreground">正在加载执行记录…</p>}
+      {!loading && !loadError && runs.length === 0 && <p className="text-sm text-muted-foreground">暂无执行记录。</p>}
       {runs.map((run) => (
-        <article key={run.id} className="min-w-0 space-y-3 rounded-lg border border-slate-200 p-4">
+        <article key={run.id} className="min-w-0 space-y-3 rounded-lg border border-border p-4">
           <div className="flex flex-wrap gap-x-5 gap-y-2 break-words text-sm">
             <strong>{run.status === "SUCCEEDED" ? "已生成并入队（不代表已送达）" : "执行失败"}</strong>
             <span>开始：{formatTime(run.startedAt)}</span>
@@ -62,7 +62,7 @@ export function AdminGlobalSummaryRuns({ refreshKey, running }: { refreshKey: nu
             <span className="min-w-0 [overflow-wrap:anywhere]">触发方式：{run.trigger === "MANUAL" ? "手动" : run.trigger === "SCHEDULED" ? "自动" : "未知"}</span>
           </div>
           {run.errorMessage && <p className="text-sm text-destructive [overflow-wrap:anywhere]">{run.errorMessage}</p>}
-          {run.markdown ? <details><summary className="cursor-pointer rounded-sm text-sm focus-visible:outline-2">查看完整 Markdown</summary><pre className="mt-3 max-w-full whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-sm [overflow-wrap:anywhere]" aria-label="完整总结内容">{run.markdown}</pre></details> : <p className="text-sm text-slate-500">无总结内容。</p>}
+          {run.markdown ? <details><summary className="cursor-pointer rounded-sm text-sm focus-visible:outline-2">查看完整 Markdown</summary><pre className="mt-3 max-w-full whitespace-pre-wrap rounded-md bg-muted p-3 text-sm [overflow-wrap:anywhere]" aria-label="完整总结内容">{run.markdown}</pre></details> : <p className="text-sm text-muted-foreground">无总结内容。</p>}
         </article>
       ))}
     </section>

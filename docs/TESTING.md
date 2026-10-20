@@ -340,7 +340,7 @@ NOTIFICATION_DELIVERY_DISABLED=true DATABASE_URL="<isolated-test-url>" npm run p
 ## 采购模块测试
 
 1. `tests/procurement-shell.spec.ts` 在 Desktop 验证 `/procurement` 重定向到看板、四项侧栏导航、折叠与展开焦点、订单详情归属“订单列表”；四个导航面板和确定性草稿订单的详情、编辑页还会断言顶部为“采购管理”上下文命令栏、标题正确、不存在返回链接，并检查无横向溢出和浏览器异常；详情页另验证状态与可用操作位于命令栏。该用例验证导航中不存在“工坊加工费”，`tests/functional-panels.spec.ts` 另验证旧 `/procurement/workshop-fee` 返回 404。`tests/inactive-person-procurement-safety.spec.ts` 验证停用账号的侧栏隐藏“新建申请”、直达写入路由被重定向或返回 404、历史草稿可读且无继续编辑、提交、上传、确认或催办入口。
-   `tests/functional-panels.spec.ts` 还会创建 `isWorkshopFee=true` 的已完成历史订单，验证普通用户仍能从列表展开明细并进入详情，看到工坊徽标、加工费种类和加工商；页面只读访问前后订单及明细记录必须完全不变。`tests/procurement-upload-atomicity.spec.ts` 覆盖同一加工费条目多图提交、持久化和详情展示，以及第二张图片内容校验失败时整批补偿清理；`tests/procurement-item-images.node.ts` 锁定旧单图回退、表单多文件解析、图片必填、去重及数量上限。`tests/procurement-item-images-migration.spec.ts` 仅在官方 runner 的本机随机 `_test`/shadow 数据库中从前置迁移链写入旧单图记录，验证多图回填、重复部署与两种 schema drift。
+   `tests/functional-panels.spec.ts` 还会创建 `isWorkshopFee=true` 的已完成历史订单，验证普通用户仍能从列表展开明细并进入详情，看到工坊徽标、加工费种类和加工商；页面只读访问前后订单及明细记录必须完全不变。`tests/procurement-upload-atomicity.spec.ts` 覆盖同一加工费条目多图提交、持久化和详情展示，以及第二张图片内容校验失败时整批补偿清理；另核对按订单号生成的参考图文件名、并发编号唯一性、删除后不复用编号和非法订单号拒绝。`tests/business-flows.spec.ts` 核对发票、实物照片、生成清单及报销截图的文件名。`tests/procurement-item-images.node.ts` 锁定旧单图回退、表单多文件解析、图片必填、去重及数量上限。`tests/procurement-item-images-migration.spec.ts` 仅在官方 runner 的本机随机 `_test`/shadow 数据库中从前置迁移链写入旧单图记录，验证多图回填、重复部署与两种 schema drift。
 2. `tests/procurement-pending-orders.spec.ts` 验证 `/procurement/pending` 的当前处理人过滤、待办和最近订单；`tests/procurement-budget-pool-dashboard.spec.ts` 验证新 Excel 无技术方向列、同兵种组聚合历史预算行、看板一组一栏及项目说明。
 
 ### 新建申请与草稿
@@ -352,25 +352,27 @@ NOTIFICATION_DELIVERY_DISABLED=true DATABASE_URL="<isolated-test-url>" npm run p
 5. 点击“保存草稿”。
 6. 进入 `/procurement/list`，打开草稿编辑页。
 7. 修改草稿后分别测试“保存草稿”和“提交申请”。
-8. 期望不会出现 `orderId expected string, received undefined`，草稿保存或进入管理审核状态成功。
+8. 期望不会出现 `orderId expected string, received undefined`，草稿保存或进入技术组组长审核状态成功。
 
 ### 审批与驳回
 
-1. 使用对应车组组长、技术组组长或超级管理员账号打开订单详情。
-2. 管理审核阶段分别执行通过和驳回。
-3. 通过后期望两个管理审核位都保留，状态只推进一次。
+1. 使用不同技术组的在职组长账号打开同一订单详情，确认本轮固定名单中的每人都有独立待审核记录；车组组长和不在名单中的账号不能代为通过。
+2. 分别通过、重复点击和并发通过，最后一人通过前保持 `MANAGEMENT_REVIEW`，之后只推进一次到 `TEACHER_REVIEW` 并入队老师私信及邮件。
+3. 撤回或退回草稿后重提，核对审批轮次递增、旧记录保留、新名单生效；撤权和停用账号不能继续审批。
 4. 驳回后期望订单变为 `REJECTED`，申请人收到通知或 outbox 记录。
-5. 老师审核阶段使用 `TEACHER` 或超级管理员执行通过和驳回。
+5. 老师审核阶段使用订单所属技术组的 `TEACHER` 执行通过和驳回；通过后核对 `PURCHASE_APPROVED`、完成时间和申请人结果通知。
 
 ### 上传凭证与报销
 
 发票删除定向回归使用 `npm run test:e2e -- tests/procurement-invoice-removal.spec.ts tests/procurement-notify-approver.spec.ts`，仅通过官方 runner 的隔离 PostgreSQL、受控服务及飞书禁发保护执行。覆盖标记/撤销/取消、保存持久化与审计、1～20 张校验、历史单字段替换、越权与停用、审批后禁止、版本并发冲突、事务回滚、清理重试及旧链接失效；UI 检查桌面 `1440x1000`、窄窗口 `393x851` 和长文件名。完成门禁仍为 `npm run check` 与完整 `npm run test:e2e`，定向通过不能代替完整验收。
 
-1. 审批通过后，申请人上传发票、每行实物照片，并生成验收清单。
+1. 采购未通过时不能发起报销；老师通过后，申请人在同一订单点击「发起报销」，再上传发票、每行实物照片并生成验收清单。
 2. 缺失电子签名、发票或实物照片时应显示中文错误。
 3. 报销员上传报销截图。
 4. 申请人确认报销。
 5. 期望状态流转到 `COMPLETED`，附件在详情页可查看。
+6. 超级管理员可以填写原因关闭待发起或进行中的报销，普通用户不能关闭；已关闭后不可继续上传或确认，采购通过历史及附件保留。
+7. `tests/procurement-split-workflow.spec.ts` 覆盖订单列表状态筛选、发起报销、管理员关闭、桌面与 393/360 窄窗口，以及满一个北京时间自然月后的每日 outbox 幂等提醒；真实飞书投递保持禁用。定向执行 `npm run test:e2e -- tests/business-flows.spec.ts tests/procurement-split-workflow.spec.ts`，仍需完成 `npm run check` 与完整 `npm run test:e2e`。新增迁移只在官方 runner 的随机 `_test` 数据库或显式指定的隔离 PostgreSQL 中验证，不能指向日常开发库。
 
 ### 附件权限
 
@@ -453,7 +455,7 @@ npm run test:node
 3. 分别创建含 0、1、200 个 Milestone 的 Task，并通过服务端和数据库验证 Current Plan、严格 sequence、Terminal 名称、显式成员集合、审计，以及仅在有成员时产生的站内通知和 outbox；创建者不得被隐式写为 Owner。201 个 Milestone 必须在客户端与服务端被拒绝。创建失败保留草稿和幂等键，成功清理本地草稿并跳转工作台；还要验证无前缀旧版创建 hash 可幂等重放、带版本前缀的新 hash 仍拒绝成员角色变化。
 4. 构造 Start=首个 Milestone、相邻 Milestone 同刻、最后 Milestone=Terminal 和任意逆序输入；新建、Draft 替换、模板副本与 Revision 目标均不得保存。已有只读/Active 旧同刻计划仍可打开并显示兼容提示，不得被自动改时。
 5. 验证 Terminal 名称 trim 后空白、200/201 字符边界；自定义名称在创建、Draft 编辑、Revision、模板复制、查询、工作台、版本差异、审计和快照中保持一致。默认 `Terminal` 不改变既有 canonical hash，自定义名称及其变更必须改变 hash。
-6. Revision 创建必须直接进入待审批；分别验证 `revisionAt` 等于 Start、Candidate Terminal、最后完成 Milestone 和上一条有效 Revision 时允许，越界时事务零写入。驳回后修改应直接重新送审且 `reviewRound + 1`，不存在 Draft 或单独 Submit。分别从待审批和已驳回状态取消，验证 `revision_cancelled` 使用通知机器人并直达 Task，创建人、OWNER、操作人和活跃全局管理员按账号去重；所有轮次未完成审批 outbox/recipient 置为 `CANCELED`、旧站内审批已读、已发送记录保留，重复取消 exactly once。还要覆盖 PROCESSING outbox/recipient 与 worker 的 outbox→recipient 并发锁序、收件人解析后状态变化的发送前复核，以及无 round 旧消息不得在第 2 轮误发。
+6. Revision 创建必须直接进入待审批；使用受控服务端时钟分别验证 `revisionAt` 等于 Start、Candidate Terminal、最后完成 Milestone 和上一条有效 Revision 时允许，越界时事务零写入。真实时钟用例验证创建时间落在请求执行窗口内，伪造客户端时间、并发幂等重试、驳回重提和批准均不能修改已记录的时间，审计与 outbox 保持一致。驳回后修改应直接重新送审且 `reviewRound + 1`，不存在 Draft 或单独 Submit。分别从待审批和已驳回状态取消，验证 `revision_cancelled` 使用通知机器人并直达 Task，创建人、OWNER、操作人和活跃全局管理员按账号去重；所有轮次未完成审批 outbox/recipient 置为 `CANCELED`、旧站内审批已读、已发送记录保留，重复取消 exactly once。还要覆盖 PROCESSING outbox/recipient 与 worker 的 outbox→recipient 并发锁序、收件人解析后状态变化的发送前复核，以及无 round 旧消息不得在第 2 轮误发。
 7. 批准前 Revision 只出现在历史；批准后才进入 Current Plan 时间轴。Revision anchor 不增加阶段带，所有投入新增、更新和重关联入口均拒绝 Revision 节点。
 8. 在画布与共享节点导航选择 Start、Milestone、Terminal；画布高亮、节点导航、Inspector 和所选节点的前置阶段块必须双向同步。从节点导航选择节点时，桌面 TimeCanvas 必须自动横向滚动，将对应时间点带入可视区。桌面另验证 Shift 点击增减和从空白画布拖动框选，矩形只按可编辑锚点中心命中；普通点击收敛为单选，空白点击仍打开快捷创建。多选数量和高亮不得写入本地草稿。阶段块可点击并选择其下一节点；零 Milestone 时点击 Start → Terminal 阶段应选择 Terminal 并高亮整段。
 9. 从空白画布快捷菜单新增 Milestone、移动 Terminal；非法时刻的操作保持禁用并显示原因。新增 Milestone 应立即以琥珀虚线临时节点进入画布和共享节点导航，前后两段阶段块同时标记临时；补全必填项后自动转正。
@@ -478,11 +480,13 @@ npm run test:node
 
 ### Revision 通用 Composer 专项测试
 
+定向回归使用 `npm run test:e2e -- tests/project-management-plan-mutations-revision-time.spec.ts tests/project-management-lifecycle.spec.ts tests/project-management-plan-mutations-draft.spec.ts tests/project-management-ui-workbench.spec.ts`，通过官方 runner 的隔离数据库、受控服务和禁发保护运行。固定日历的服务测试使用测试进程内的 Date mock 并在结束后恢复；真实时间落库与浏览器送审用例使用实际时钟。编辑器移动和本地恢复的纯逻辑回归纳入 `npm run test:node`。完成门禁仍需 `npm run check` 和完整 `npm run test:e2e`。
+
 1. ACTIVE Task 的“发起 Revision”必须进入 `/progress/tasks/[id]/revisions/new`；非成员直达新建 URL 得到脱敏 404，非 ACTIVE 时返回 Task 工作台，已有 Candidate 时也返回工作台并展示“当前 Revision 候选”。
-2. Desktop 均验证纵向 Composer：顶部使用与 Task 创建页一致的“基本信息 / 组织与分类 / 成员”结构并只读展示权威 Task 内容，不显示独立“Revision 信息 / 只读基线”；页面自动选中一个不可删除的当前 Revision 节点，Revision 名称、Revision 详细内容和 Revision 时间均在节点详情中填写且必填。Start/已完成 Milestone/已生效 Revision 只读，当前 Revision Marker 可调整且不切割阶段带，后续 Milestone 与 Terminal 可编辑；Desktop 的 Shift/框选只能组合当前 Revision 及后续可编辑节点，点击只读承接节点应切换到单节点查看且不能把它加入选中组，此时批量移动按钮禁用；重新选择当前 Revision 后按钮恢复可用。节点详情只显示红色校验提示框，不再重复显示“问题列表”。创建按钮为“创建并送审”，成功返回 Task 工作台并持久化 `PENDING_APPROVAL`，工作台候选卡片与批准后的 Current Plan 节点详情均回显名称和详细内容。
+2. Desktop 均验证纵向 Composer：顶部使用与 Task 创建页一致的“基本信息 / 组织与分类 / 成员”结构并只读展示权威 Task 内容，不显示独立“Revision 信息 / 只读基线”；页面自动选中一个不可删除的当前 Revision 节点，Revision 名称、Revision 详细内容在节点详情中填写且必填，Revision 时间只读。Start/已完成 Milestone/已生效 Revision 只读，当前 Revision Marker 的时间固定且不切割阶段带，后续 Milestone 与 Terminal 可编辑；Desktop 的 Shift/框选只能组合后续可编辑节点，当前 Revision 与只读承接节点均不能加入选中组。验证当前 Revision 的鼠标拖动、键盘移动和批量选择不能改时，名称及详细内容仍可修改；Desktop `1440x1000` 与窄屏 `393x851`、`360px` 均检查只读时间与页面无横向溢出。节点详情只显示红色校验提示框，不再重复显示“问题列表”。创建按钮为“创建并送审”，成功返回 Task 工作台并持久化 `PENDING_APPROVAL`，工作台候选卡片与批准后的 Current Plan 节点详情均回显名称和详细内容。
 3. Desktop 在 Revision 等待审批时验证 Current Plan、自动候选 Plan、历史 Plan 和人员投入的顺序；候选行回显修改后的 Milestone/Terminal、使用“待审批候选”语义且无编辑入口。提交人可查看但无批准按钮，管理员比较后批准会持久化目标 Plan 为 Current；异常基线场景显示警告、批准禁用且仍能驳回。统一界面不得横向溢出、出现 Next.js 错误覆盖层或未捕获浏览器错误。
 4. 被驳回记录的“修改并重新送审”进入 `/progress/tasks/[id]/revisions/[revisionId]/edit`；仅创建人（仍有 `revision.create`）或 Owner/全局管理员可进入。保存按钮同为“修改并重新送审”，成功后 `reviewRound + 1` 且直接回到待审批，不存在 Draft/Submit。
-5. Revision 本地草稿按环境、账号、Task、基线计划/锁或 Revision/候选 `updatedAt` 隔离；刷新后可恢复 Revision 名称、Revision 详细内容、revisionAt、节点、选中项与最后合法画布位置。版本冲突不得覆盖服务端，必须保留并允许导出或显式放弃加载最新版本；成功清理失败不得伪装成服务端失败。
+5. Revision 本地草稿按环境、账号、Task、基线计划/锁或 Revision/候选 `updatedAt` 隔离；刷新后可恢复 Revision 名称、Revision 详细内容、节点、选中项与可编辑节点的最后合法画布位置。篡改或旧草稿中的 Revision 时间必须被权威时间替换，包含旧 Inspector 草稿和节点位置元数据；新建后验证真实落库时间，驳回重提后验证原时间未变。版本冲突不得覆盖服务端，必须保留并允许导出或显式放弃加载最新版本；成功清理失败不得伪装成服务端失败。
 
 ## 反馈中心测试
 

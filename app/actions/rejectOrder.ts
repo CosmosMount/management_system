@@ -7,6 +7,8 @@ import {
   enqueueApplicantResubmitNotificationTx,
   enqueueProcurementRejectedNotificationTx,
   enqueueProcurementReturnDraftNotificationTx,
+  enqueueOrderNotificationTx,
+  orderNotificationEventKey,
 } from "@/lib/notification-producers/procurement";
 import { drainNotificationOutboxSoon } from "@/lib/notification-delivery";
 import { refreshProcurementFeishuCards } from "@/lib/feishu-procurement-card-sync";
@@ -22,6 +24,7 @@ import { getNotificationContext } from "@/lib/request-origin";
 import { revalidateProcurement } from "@/lib/revalidate";
 import { logger } from "@/lib/logger";
 import { OrderStatus } from "@prisma/client";
+import { assertCanRejectCurrentPurchaseTx } from "@/lib/purchase-approval";
 import {
   lockActiveProcurementUserTx,
   requireActiveProcurementUser,
@@ -107,7 +110,7 @@ export async function rejectProcurementOrder(input: {
 
   const user = await prisma.user.findUnique({
     where: { openId: session.user.openId },
-    select: { name: true },
+    select: { name: true, accountId: true },
   });
   const actorName = user?.name ?? session.user.name ?? "审批人";
   const context = await getNotificationContext();
@@ -120,6 +123,9 @@ export async function rejectProcurementOrder(input: {
     if (outcome === "terminate") {
       await prisma.$transaction(async (tx) => {
         await lockActiveProcurementUserTx(tx, session.user.openId);
+        if (order.status === OrderStatus.MANAGEMENT_REVIEW) {
+          await assertCanRejectCurrentPurchaseTx(tx, orderId, session.user.openId);
+        }
         const locked = await tx.purchaseOrder.updateMany({
           where: { id: orderId, status: order.status },
           data: {
@@ -153,6 +159,9 @@ export async function rejectProcurementOrder(input: {
     } else {
       await prisma.$transaction(async (tx) => {
         await lockActiveProcurementUserTx(tx, session.user.openId);
+        if (order.status === OrderStatus.MANAGEMENT_REVIEW) {
+          await assertCanRejectCurrentPurchaseTx(tx, orderId, session.user.openId);
+        }
         const updated = await tx.purchaseOrder.updateMany({
           where: { id: orderId, status: order.status },
           data: {
@@ -192,10 +201,11 @@ export async function rejectProcurementOrder(input: {
         const locked = await tx.purchaseOrder.updateMany({
           where: { id: orderId, status: order.status },
           data: {
-            status: OrderStatus.REJECTED,
-            rejectionReason: reason,
-            rejectedAt: new Date(),
-            rejectedByName: actorName,
+            status: OrderStatus.REIMBURSEMENT_CLOSED,
+            reimbursementClosedAt: new Date(),
+            reimbursementClosedById: user?.accountId ?? null,
+            reimbursementClosedReason: reason,
+            ...stepTimerResetFields(),
           },
         });
         if (locked.count !== 1) {
@@ -204,12 +214,15 @@ export async function rejectProcurementOrder(input: {
         const record = await tx.purchaseOrder.findUniqueOrThrow({
           where: { id: orderId },
         });
-        await enqueueProcurementRejectedNotificationTx(
+        await enqueueOrderNotificationTx(
           tx,
-          `procurement:rejected:${record.id}:${record.updatedAt.toISOString()}`,
-          toOrderCardPayload({ ...order, status: record.status }),
-          reason,
-          actorName,
+          orderNotificationEventKey(record),
+          {
+            ...toOrderCardPayload({ ...order, status: record.status }),
+            statusEnteredAt: record.statusEnteredAt,
+            operatorName: actorName,
+            actionSummary: `报销员终止报销：${reason}`,
+          },
           context,
         );
       });

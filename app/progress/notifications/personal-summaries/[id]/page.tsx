@@ -14,9 +14,9 @@ export default async function PersonalSummaryPage({ params }: { params: Promise<
   });
   return <>
     <PageCommandBar title="个人进度总结" />
-    <section className="mx-auto w-full min-w-0 max-w-[96rem] space-y-4 p-6">
-      <p className="text-sm">生成时间：{formatDateTime(summary.run.startedAt)}（上海时间）</p>
-      <pre aria-label="完整个人总结内容" className="whitespace-pre-wrap rounded-lg border bg-card p-4 text-sm [overflow-wrap:anywhere]">{summary.markdown}</pre>
+    <section className="mx-auto w-full min-w-0 max-w-[96rem] space-y-4 px-4 py-6 sm:px-6 lg:px-8">
+      <p className="text-sm text-muted-foreground">生成时间：{formatDateTime(summary.run.startedAt)}（上海时间）</p>
+      <pre aria-label="完整个人总结内容" className="whitespace-pre-wrap rounded-xl border bg-card p-5 text-13 leading-6 [overflow-wrap:anywhere]">{summary.markdown}</pre>
     </section>
   </>;
 }

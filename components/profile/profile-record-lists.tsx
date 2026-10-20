@@ -1,7 +1,6 @@
 import { Fragment } from "react";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { statusLabels } from "@/lib/permissions-client";
 import type { ProfileOrderRow } from "@/lib/profile-records";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -77,8 +76,7 @@ export function ProfileOrderList({ orders }: { orders: ProfileOrderRow[] }) {
                 <Link
                   href={routes.procurement.detail(order.id)}
                   className={cn(
-                    "flex min-w-0 flex-col items-start justify-between gap-3 rounded-lg border p-3 transition-colors hover:border-primary/30 sm:flex-row sm:items-center",
-                    order.isActive && "border-primary/20 bg-primary/5",
+                    "flex min-w-0 flex-col items-start justify-between gap-3 rounded-lg border p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/30 sm:flex-row sm:items-center",
                   )}
                 >
                   <div className="min-w-0 pr-3">
@@ -90,9 +88,7 @@ export function ProfileOrderList({ orders }: { orders: ProfileOrderRow[] }) {
                       {formatUpdatedAt(order.updatedAt)}
                     </p>
                   </div>
-                  <Badge className="shrink-0" variant={order.isActive ? "default" : "secondary"}>
-                    {statusLabels[order.status]}
-                  </Badge>
+                  <OrderStatusBadge status={order.status} />
                 </Link>
               </li>
             </Fragment>

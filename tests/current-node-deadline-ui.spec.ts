@@ -142,16 +142,16 @@ test("任务、项目、待办、选择器与所有画布显示同一当前节�
       await expect(page.getByTestId(`${kind}-detail-main-column`)).toBeVisible();
       const deadline = page.getByTestId(`${kind}-detail-main-column`).locator(`[data-deadline-node-id="${fixture.milestoneNodeId}"]`).first();
       for (const [remaining, status, label, color] of [
-        [72 * 3_600_000 + 1, "NOT_DUE", "距到期超过 3 天", "emerald"],
-        [72 * 3_600_000, "DUE_SOON", "即将到期", "amber"],
-        [0, "DUE_SOON", "即将到期", "amber"],
-        [-1, "OVERDUE", "已逾期", "red"],
+        [72 * 3_600_000 + 1, "NOT_DUE", "距到期超过 3 天", "success"],
+        [72 * 3_600_000, "DUE_SOON", "即将到期", "warning"],
+        [0, "DUE_SOON", "即将到期", "warning"],
+        [-1, "OVERDUE", "已逾期", "danger"],
       ] as const) {
         await page.clock.setFixedTime(new Date(fixture.dueAt.getTime() - remaining));
         await page.evaluate(() => window.dispatchEvent(new Event("focus")));
         await expect(marker).toHaveAttribute("data-deadline-status", status);
         await expect(deadline).toContainText(label);
-        await expect(deadline.locator(`[data-deadline-status="${status}"]`)).toHaveClass(new RegExp(`bg-${color}-50`));
+        await expect(deadline.locator(`[data-deadline-status="${status}"]`)).toHaveClass(new RegExp(`bg-${color}-soft`));
       }
       await page.clock.setSystemTime(new Date(fixture.dueAt.getTime() + 60_000));
     }

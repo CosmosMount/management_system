@@ -91,18 +91,13 @@ export function applyLiveInspectorUpdate(
       ),
     };
   } else if (state.revision && draft.isCurrent) {
-    const nextNodeMeta = isRevisionTimeLegal(state, draft.revision.revisionAt)
-      ? updateLastValidAt(state, draft.entityId, draft.revision.revisionAt)
-      : state.nodeMeta;
     nextState = {
       ...state,
       revision: {
         ...state.revision,
         reason: draft.revision.reason,
         description: draft.revision.description,
-        revisionAt: draft.revision.revisionAt,
       },
-      nodeMeta: nextNodeMeta,
     };
   } else {
     return state;
@@ -138,11 +133,11 @@ export function validateInspector(
         message: "请输入计划修订详细内容。",
       });
     }
-    if (!validLocalDateTime(draft.revision.revisionAt)) {
+    if (!validLocalDateTime(state.revision?.revisionAt ?? "")) {
       issues.push({
         key: "revisionAt",
         entityId: draft.entityId,
-        message: "请选择有效的计划修订时间。",
+        message: "计划修订时间无效，请刷新页面后重试。",
       });
     }
     return issues;
@@ -233,7 +228,7 @@ export function nodeMetaFor(
 }
 
 export function renderAtLocal(state: TaskComposerSeed, entityId: string) {
-  return nodeMetaFor(state, entityId).lastValidAt;
+  return revisionAnchorAt(state, entityId) ?? nodeMetaFor(state, entityId).lastValidAt;
 }
 
 export function renderAtMs(state: TaskComposerSeed, entityId: string) {
@@ -424,17 +419,6 @@ export function applyAnchorMove(
     };
   }
   const localValue = isoToShanghaiDateTimeLocal(new Date(candidateAt));
-  if (state.revision && request.anchorId === state.revision.markerId) {
-    return {
-      ok: true,
-      state: {
-        ...state,
-        revision: { ...state.revision, revisionAt: localValue },
-        selectedEntityId: request.anchorId,
-        nodeMeta: updateLastValidAt(state, request.anchorId, localValue),
-      },
-    };
-  }
   if (request.anchorId === TASK_COMPOSER_START_ID) {
     return {
       ok: true,
@@ -502,7 +486,6 @@ export function editableComposerEntityIds(state: TaskComposerSeed) {
   return [
     TASK_COMPOSER_START_ID,
     ...state.milestones.map((milestone) => milestone.id),
-    ...(state.revision ? [state.revision.markerId] : []),
     state.termination.id,
   ].filter((entityId) => !isReadOnlyRevisionEntity(state, entityId));
 }
@@ -747,11 +730,6 @@ function applyEntityTimeDelta(
         ...nextState,
         termination: { ...nextState.termination, plannedAt: localValue },
       };
-    } else if (entityId === nextState.revision?.markerId) {
-      nextState = {
-        ...nextState,
-        revision: { ...nextState.revision, revisionAt: localValue },
-      };
     } else {
       nextState = {
         ...nextState,
@@ -831,20 +809,7 @@ export function resolveAnchorMoveCandidate(
     return { ok: false, message: "该节点由当前计划承接，只能查看，不能移动。" };
   }
   if (state.revision && request.anchorId === state.revision.markerId) {
-    const lowerInclusive = Math.max(
-      renderAtMs(state, TASK_COMPOSER_START_ID),
-      ...state.revision.lockedMilestoneIds.map((id) => renderAtMs(state, id)),
-      ...state.revision.carriedAnchors.map((anchor) => localMs(anchor.revisionAt)),
-    );
-    const upperInclusive = renderAtMs(state, state.termination.id);
-    if (upperInclusive < lowerInclusive) {
-      return { ok: false, message: "当前计划范围内没有合法的计划修订时间。" };
-    }
-    return {
-      ok: true,
-      originalAt,
-      candidateAt: Math.max(lowerInclusive, Math.min(request.atMs, upperInclusive)),
-    };
+    return { ok: false, message: "Revision 时间由发起时间确定，不能移动。" };
   }
 
   let lowerExclusive = Number.NEGATIVE_INFINITY;
@@ -1078,26 +1043,5 @@ export function isReadOnlyRevisionEntity(state: TaskComposerSeed, entityId: stri
     entityId === TASK_COMPOSER_START_ID ||
     state.revision.lockedMilestoneIds.includes(entityId) ||
     state.revision.carriedAnchors.some((anchor) => anchor.id === entityId)
-  );
-}
-
-export function isRevisionTimeLegal(state: TaskComposerSeed, candidate: string) {
-  if (
-    !state.revision ||
-    !validLocalDateTime(candidate) ||
-    !validLocalDateTime(state.plannedStartAt) ||
-    !validLocalDateTime(state.termination.plannedAt)
-  ) {
-    return false;
-  }
-  const lowerBoundary = Math.max(
-    localMs(state.plannedStartAt),
-    ...state.revision.lockedMilestoneIds.map((id) => comparisonAtMs(state, id)),
-    ...state.revision.carriedAnchors.map((anchor) => localMs(anchor.revisionAt)),
-  );
-  const candidateAt = localMs(candidate);
-  return (
-    candidateAt >= lowerBoundary &&
-    candidateAt <= localMs(state.termination.plannedAt)
   );
 }

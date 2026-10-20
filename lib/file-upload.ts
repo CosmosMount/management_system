@@ -3,6 +3,10 @@ import { rm, stat } from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import {
+  nextProcurementFileName,
+  type ProcurementFileType,
+} from "@/lib/procurement-file-names";
+import {
   storagePathToAbsolute,
   uploadStorageRoot,
 } from "@/lib/upload-paths";
@@ -104,14 +108,14 @@ export function publicPathToAbsolute(publicPath: string): string {
 
 export async function saveItemReferenceImage(
   orderId: string,
-  itemIndex: number,
-  imageIndex: number,
+  orderNo: string,
   file: File,
 ): Promise<string> {
   return saveUpload(
     orderId,
+    orderNo,
     file,
-    `item-ref-${itemIndex}-${imageIndex}`,
+    "item-ref",
     uploadTypeSets.itemPhoto,
     {
       kind: "ORDER_ITEM_IMAGE",
@@ -122,13 +126,13 @@ export async function saveItemReferenceImage(
 
 export async function saveGeneratedOrderAttachment(
   orderId: string,
+  orderNo: string,
   buffer: Buffer,
-  prefix: string,
+  fileType: ProcurementFileType,
   mimeType: string,
   extension: string,
 ): Promise<string> {
-  const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const filename = `${prefix}-${unique}${extension}`;
+  const filename = await nextProcurementFileName(orderId, orderNo, fileType, extension);
   const publicPath = `/uploads/${orderId}/${filename}`;
   await writeAssetFile({
     storagePath: `${orderId}/${filename}`,
@@ -142,8 +146,9 @@ export async function saveGeneratedOrderAttachment(
 
 export async function saveUpload(
   orderId: string,
+  orderNo: string,
   file: File,
-  prefix: string,
+  fileType: ProcurementFileType,
   allowedTypes: Set<string>,
   options?: Partial<SaveAssetOptions>,
 ): Promise<string> {
@@ -164,8 +169,7 @@ export async function saveUpload(
     extensionForMime(detectedMimeType) ||
     path.extname(file.name).toLowerCase() ||
     ".bin";
-  const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const filename = `${prefix}-${unique}${ext}`;
+  const filename = await nextProcurementFileName(orderId, orderNo, fileType, ext);
   const publicPath = `/uploads/${orderId}/${filename}`;
   const storagePath = `${orderId}/${filename}`;
 
@@ -335,6 +339,7 @@ export async function removeOrderUploads(orderId: string): Promise<void> {
   const dir = storagePathToAbsolute(orderId);
   await rm(dir, { recursive: true, force: true });
   await prisma.fileAsset.deleteMany({ where: { orderId } });
+  await prisma.procurementFileSequence.deleteMany({ where: { orderId } });
 }
 
 export async function removeUploadByPublicPath(publicPath: string): Promise<void> {

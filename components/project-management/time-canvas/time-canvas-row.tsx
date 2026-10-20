@@ -215,11 +215,11 @@ export function TimelineRow({
   return (
     <div
       className={cn(
-        "relative overflow-hidden bg-background",
+        "relative overflow-hidden bg-card",
         canBrush && "cursor-crosshair touch-auto",
         canCreateAnchor && "cursor-cell",
         canSelectAnchorsWithMarquee && "cursor-crosshair touch-auto",
-        "data-[creation-drop-state=valid]:bg-emerald-50/70 data-[creation-drop-state=valid]:ring-2 data-[creation-drop-state=valid]:ring-inset data-[creation-drop-state=valid]:ring-emerald-500",
+        "data-[creation-drop-state=valid]:bg-success-soft/70 data-[creation-drop-state=valid]:ring-2 data-[creation-drop-state=valid]:ring-inset data-[creation-drop-state=valid]:ring-success",
         "data-[creation-drop-state=invalid]:bg-destructive/10 data-[creation-drop-state=invalid]:ring-2 data-[creation-drop-state=invalid]:ring-inset data-[creation-drop-state=invalid]:ring-destructive",
       )}
       data-canvas-row={row.id}
@@ -623,7 +623,7 @@ function CreationRangeBlock({
         data-testid="time-canvas-creation-drag-preview"
         className={cn(
           "pointer-events-none absolute z-[35] rounded border-2 border-dashed border-primary bg-primary/15",
-          dropState === "valid" && "border-emerald-600 bg-emerald-100/70",
+          dropState === "valid" && "border-success bg-success-soft/70",
           dropState === "invalid" && "border-destructive bg-destructive/15",
         )}
         style={{
@@ -640,7 +640,7 @@ function CreationRangeBlock({
       type="button"
       className={cn(
         "pointer-events-auto touch-auto absolute inset-y-1 z-[15] rounded border-2 border-dashed border-primary bg-primary/15 text-[10px] font-medium text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        dropState === "valid" && "border-emerald-600 bg-emerald-100/70 text-emerald-900",
+        dropState === "valid" && "border-success bg-success-soft/70 text-success",
         dropState === "invalid" && "border-destructive bg-destructive/15 text-destructive",
       )}
       // Keep the capture target mounted; the overlay escapes the source row's clipping.

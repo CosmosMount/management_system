@@ -87,6 +87,16 @@ export async function buildStaleReminderCard(
   stuckDays: number,
   context?: NotificationContext,
 ) {
+  if (order.status === "PURCHASE_APPROVED") {
+    return buildReminderCard(order, context, {
+      headerTitle: "请发起采购订单报销",
+      extraLines: [
+        "**操作人**：系统",
+        `**提醒事项**：采购申请已通过满一个月，订单「${order.orderNo}」尚未发起报销`,
+        `**已通过**：${stuckDays} 天仍未发起报销，请申请人尽快处理`,
+      ],
+    });
+  }
   return buildReminderCard(order, context, {
     headerTitle: "采购待办催办",
     extraLines: [

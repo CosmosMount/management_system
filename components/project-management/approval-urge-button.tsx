@@ -214,7 +214,7 @@ export function ApprovalUrgeButton({
                 </p>
               )}
               {options.length > REMINDER_RECIPIENT_LIMIT && (
-                <p className="text-xs text-amber-700 dark:text-amber-300">
+                <p className="text-xs text-warning">
                   当前共有 {options.length} 名审批管理员，已默认选择前 {REMINDER_RECIPIENT_LIMIT} 人；可移除后再添加其他人员。
                 </p>
               )}

@@ -64,11 +64,11 @@ export function PageCommandBar({
           {section ? (
             <nav aria-label="面包屑" className="mb-2 text-xs text-muted-foreground">
               <ol className="flex flex-wrap items-center gap-1.5">
-                <li><Link href={routes.progress.root} className="rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{sectionLabel}</Link></li>
+                <li><Link href={routes.progress.root} className="touch-hitbox rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{sectionLabel}</Link></li>
                 <li aria-hidden="true"><ChevronRight className="size-3" /></li>
                 <li>
                   {isDetail ? (
-                    <Link href={section.href} className="rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{section.label}</Link>
+                    <Link href={section.href} className="touch-hitbox rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{section.label}</Link>
                   ) : <span aria-current="page">{section.label}</span>}
                 </li>
                 {isDetail && <><li aria-hidden="true"><ChevronRight className="size-3" /></li><li aria-current="page">{locationLabel}</li></>}

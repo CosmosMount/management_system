@@ -160,7 +160,7 @@ function MemberGroup({
             return (
               <span
                 key={member.personId}
-                className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-background py-1 pl-1 pr-2 text-sm shadow-sm"
+                className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-card py-1 pl-1 pr-2 text-sm shadow-sm"
               >
                 <PersonAvatar person={person} name={name} />
                 <span className="max-w-48 truncate">{name}</span>

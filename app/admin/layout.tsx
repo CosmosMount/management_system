@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { AdminNav } from "@/components/admin/admin-nav";
+import { AdminShell } from "@/components/admin/admin-nav";
 import { AppHeader } from "@/components/app-header";
-import { BackLink } from "@/components/back-link";
 import { LiveAutoRefresh } from "@/components/live-auto-refresh";
 import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
+import { PageHeader } from "@/components/ui/page-header";
 import { auth } from "@/lib/auth";
 import { getCurrentUserLiveVersion } from "@/lib/live-version-current";
 import { isSuperAdmin } from "@/lib/permissions";
@@ -34,14 +33,12 @@ export default async function AdminLayout({
         intervalMs={10000}
       />
       <PageShell>
-        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 py-8">
-          <BackLink href="/" label="返回首页" />
-          <PageTitle subtitle="管理员面板" />
-          <div className="space-y-6">
-            <AdminNav />
-            {children}
+        <AdminShell>
+          <div className="mx-auto w-full min-w-0 max-w-[1440px] px-4 pt-4 pb-8 sm:px-6 lg:px-8 lg:pt-6">
+            <PageHeader title="管理员面板" description="角色权限、通讯录同步与采购预算配置" />
+            <div className="space-y-6">{children}</div>
           </div>
-        </main>
+        </AdminShell>
       </PageShell>
     </>
   );

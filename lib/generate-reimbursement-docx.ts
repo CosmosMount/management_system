@@ -368,12 +368,14 @@ export function publicPathToAbsolute(publicPath: string): string {
 
 export async function saveGeneratedListDoc(
   orderId: string,
+  orderNo: string,
   buffer: Buffer,
 ): Promise<string> {
   return saveGeneratedOrderAttachment(
     orderId,
+    orderNo,
     buffer,
-    "list-generated",
+    "list",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ".docx",
   );

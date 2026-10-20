@@ -89,8 +89,6 @@ export async function getOpenIdsByRole(
 
 export {
   canApproveOrder,
-  canApproveTeamManagement,
-  canApproveTechGroupManagement,
   canConfirmReimbursement,
   canEditDraftOrder,
   canEditProcurementOrder,

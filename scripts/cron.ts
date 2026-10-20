@@ -8,7 +8,7 @@ import {
   registerCronJobs,
 } from "./cron-schedule";
 import { sendFeishuDailySummary } from "../lib/feishu";
-import { runProcurementStaleReminders } from "../lib/procurement-reminders";
+import { runProcurementStaleReminders, runUnstartedReimbursementReminders } from "../lib/procurement-reminders";
 import { runProcurementBudgetAlerts } from "../lib/procurement-budget-alerts";
 import { syncFeishuContactUsers } from "../lib/feishu-user-sync";
 import { drainNotificationOutbox } from "../lib/notification-delivery";
@@ -38,7 +38,7 @@ async function runProcurementDailySummary() {
   const ordersByStatusRows = await prisma.purchaseOrder.groupBy({
     by: ["status"],
     where: {
-      status: { notIn: [OrderStatus.COMPLETED, OrderStatus.REJECTED] },
+      status: { notIn: [OrderStatus.COMPLETED, OrderStatus.REJECTED, OrderStatus.REIMBURSEMENT_CLOSED] },
     },
     _count: { _all: true },
   });
@@ -60,11 +60,15 @@ async function runProcurementDailySummary() {
 }
 
 async function runProcurementDailyReminders() {
-  const remindedCount = await runProcurementStaleReminders();
+  const [staleCount, reimbursementStartCount] = await Promise.all([
+    runProcurementStaleReminders(),
+    runUnstartedReimbursementReminders(),
+  ]);
   logger.info("cron.procurement_daily_reminders.completed", {
     module: "cron",
     action: "runProcurementDailyReminders",
-    remindedCount,
+    remindedCount: staleCount + reimbursementStartCount,
+    reimbursementStartCount,
   });
 }
 

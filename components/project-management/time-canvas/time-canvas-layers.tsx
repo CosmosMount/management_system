@@ -145,7 +145,7 @@ function PhaseBands({
               "pointer-events-auto absolute flex h-5 min-w-px items-center justify-center overflow-hidden rounded border px-1.5 text-center text-[10px] font-medium",
               phaseBandToneClassName(band.tone),
               band.visualState === "TEMPORARY" &&
-                "border-dashed border-amber-500 bg-amber-100/80 text-amber-950 dark:bg-amber-950/50 dark:text-amber-100",
+                "border-dashed border-warning bg-warning-soft/80 text-warning",
               selected && "ring-2 ring-inset ring-primary shadow-sm",
             )}
             style={{ left: rect.left, width: rect.width, top: PLAN_RAIL_TOP }}
@@ -185,7 +185,7 @@ export function TodayLine({
   return (
     <span
       className={cn(
-        "pointer-events-none absolute inset-y-0 w-px bg-rose-500",
+        "pointer-events-none absolute inset-y-0 w-px bg-danger",
         axis ? "z-20" : overContent ? "z-[25]" : "z-[5]",
       )}
       style={{ left: timeToX(nowMs, scale) }}
@@ -197,19 +197,19 @@ export function TodayLine({
 
 function phaseBandToneClassName(tone: TimeCanvasPhaseBand["tone"]) {
   if (tone === "BLUE") {
-    return "border-blue-500/60 bg-blue-500/15 text-blue-950 dark:text-blue-100";
+    return "border-primary/60 bg-primary/15 text-info";
   }
   if (tone === "VIOLET") {
-    return "border-violet-500/60 bg-violet-500/15 text-violet-950 dark:text-violet-100";
+    return "border-violet-500/60 bg-violet-500/15 text-violet-950";
   }
   if (tone === "AMBER") {
-    return "border-amber-500/60 bg-amber-500/15 text-amber-950 dark:text-amber-100";
+    return "border-warning/60 bg-warning/15 text-warning";
   }
   if (tone === "EMERALD") {
-    return "border-emerald-500/60 bg-emerald-500/15 text-emerald-950 dark:text-emerald-100";
+    return "border-success/60 bg-success/15 text-success";
   }
   if (tone === "ROSE") {
-    return "border-rose-500/60 bg-rose-500/15 text-rose-950 dark:text-rose-100";
+    return "border-danger/60 bg-danger/15 text-danger";
   }
-  return "border-slate-500/60 bg-slate-500/15 text-slate-950 dark:text-slate-100";
+  return "border-border/60 bg-neutral/15 text-foreground";
 }

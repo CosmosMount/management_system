@@ -241,9 +241,19 @@ async function createFixture() {
     teamApproverAccountId: identity.account.id, techGroupApproverAccountId: identity.account.id,
     items: { create: { name: "发票删除测试物品", spec: "规格", quantity: 1, unitPrice: 10 } },
   } });
-  const invoices: string[] = [];
-  for (let index = 0; index < 3; index++) invoices.push(await invoiceFile(order.id, index === 0 ? `invoice-${"长文件名".repeat(8)}` : `invoice-${index}`));
-  const photo = await saveGeneratedOrderAttachment(order.id, png, "item-photo", "image/png", ".png");
+  // Keep a long legacy filename in the fixture to verify old attachments remain readable.
+  const legacyName = `invoice-${"长文件名".repeat(8)}.pdf`;
+  const legacyPath = `/uploads/${order.id}/${legacyName}`;
+  await mkdir(storagePathToAbsolute(order.id), { recursive: true });
+  await writeFile(storagePathToAbsolute(`${order.id}/${legacyName}`), pdfUpload("invoice.pdf").buffer);
+  await prisma.fileAsset.create({ data: {
+    publicPath: legacyPath, storagePath: `${order.id}/${legacyName}`,
+    kind: "ORDER_ATTACHMENT", mimeType: "application/pdf",
+    size: pdfUpload("invoice.pdf").buffer.length, orderId: order.id,
+  } });
+  const invoices: string[] = [legacyPath];
+  for (let index = 1; index < 3; index++) invoices.push(await invoiceFile(order.id, order.orderNo));
+  const photo = await saveGeneratedOrderAttachment(order.id, order.orderNo, png, "item-photo", "image/png", ".png");
   await prisma.purchaseItem.updateMany({ where: { orderId: order.id }, data: { photoPath: photo } });
   await prisma.purchaseOrder.update({ where: { id: order.id }, data: { invoicePaths: JSON.stringify(invoices), invoicePath: invoices[0] } });
   return { user, identity, order, invoices, photo, signature };
@@ -253,8 +263,8 @@ function pdfUpload(name: string) {
   return { name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n") };
 }
 
-async function invoiceFile(orderId: string, prefix: string) {
-  return saveGeneratedOrderAttachment(orderId, pdfUpload("invoice.pdf").buffer, prefix, "application/pdf", ".pdf");
+async function invoiceFile(orderId: string, orderNo: string) {
+  return saveGeneratedOrderAttachment(orderId, orderNo, pdfUpload("invoice.pdf").buffer, "invoice", "application/pdf", ".pdf");
 }
 
 function reference(value: string) { return createHash("sha256").update(value).digest("hex"); }

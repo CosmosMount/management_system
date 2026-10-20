@@ -196,7 +196,7 @@ export function ProcurementItemsImportDialog({
               </ul>
             )}
             {result.items.some((item) => item.itemKind === "PROCESSING_FEE") && (
-              <p className="text-amber-600 dark:text-amber-400">
+              <p className="text-warning">
                 含加工费条目：导入后请为每行上传参考图片。
               </p>
             )}

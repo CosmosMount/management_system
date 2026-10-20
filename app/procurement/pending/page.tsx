@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 import {
   ArrowRight,
   ClipboardCheck,
@@ -148,7 +149,7 @@ function OrderLinks({
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <Badge variant="secondary">{statusLabels[order.status]}</Badge>
+              <OrderStatusBadge status={order.status} />
               <ArrowRight className="h-4 w-4 text-muted-foreground" />
             </div>
           </Link>

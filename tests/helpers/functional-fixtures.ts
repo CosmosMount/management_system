@@ -287,6 +287,17 @@ export async function prepareFunctionalFixtures(
         totalPrice,
         isWorkshopFee,
         status,
+        purchaseApprovalRound: status === OrderStatus.MANAGEMENT_REVIEW ? 1 : 0,
+        ...(status === OrderStatus.MANAGEMENT_REVIEW ? {
+          purchaseApprovals: {
+            create: {
+              round: 1,
+              approverId: adminIdentity.account.id,
+              approverName: FALLBACK_ADMIN_NAME,
+              techGroups: "电控",
+            },
+          },
+        } : {}),
         teamApproved: approved,
         techGroupApproved: approved,
         teamApproverOpenId: approved ? adminOpenId : null,

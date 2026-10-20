@@ -38,6 +38,7 @@ export default async function DashboardPage() {
     (o) =>
       o.status !== "COMPLETED" &&
       o.status !== "REJECTED" &&
+      o.status !== "REIMBURSEMENT_CLOSED" &&
       o.status !== "DRAFT",
   );
   const handlerNamesByOrderId = await resolveProcurementHandlerNames(

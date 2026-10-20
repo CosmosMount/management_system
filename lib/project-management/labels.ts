@@ -17,6 +17,27 @@ export const taskStatusLabels: Record<TaskStatus, string> = {
   ARCHIVED: "已归档",
 };
 
+type StatusTone = "neutral" | "info" | "warning" | "success" | "danger";
+
+/** 任务与节点状态在界面上的语义色，与 Badge 的 tone 变体一一对应。 */
+export const taskStatusTones: Record<TaskStatus, StatusTone> = {
+  DRAFT: "neutral",
+  ACTIVE: "info",
+  COMPLETED: "success",
+  FAILED: "danger",
+  CANCELLED: "neutral",
+  TIMEOUT: "danger",
+  ARCHIVED: "neutral",
+};
+
+export const taskNodeStatusTones: Record<TaskNodeStatus, StatusTone> = {
+  PENDING: "neutral",
+  ACTIVE: "info",
+  COMPLETED: "success",
+  REVISED: "warning",
+  CANCELLED: "neutral",
+};
+
 export const taskPriorityLabels: Record<TaskPriority, string> = {
   CRITICAL: "紧急",
   HIGH: "高",

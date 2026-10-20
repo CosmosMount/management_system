@@ -12,7 +12,7 @@ export function AdminMetric({
   detail: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg border bg-card p-4 shadow-sm">
+    <div className="min-w-0 rounded-xl border bg-card p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">{label}</p>
@@ -29,7 +29,7 @@ export function AdminMetric({
 
 export function SystemStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-lg border bg-background px-4 py-3">
+    <div className="min-w-0 rounded-lg border bg-card px-3 py-3 sm:px-4">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 text-lg font-semibold">{value}</p>
     </div>

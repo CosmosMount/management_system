@@ -73,6 +73,7 @@ const phaseTones: TimeCanvasTone[] = [
 
 export function TaskComposerPlanEditor({
   state,
+  revisionTimePending = false,
   taskId,
   initialProject,
   globalMarkers,
@@ -92,6 +93,7 @@ export function TaskComposerPlanEditor({
   onDeleteMilestones,
 }: {
   state: TaskComposerSeed;
+  revisionTimePending?: boolean;
   taskId?: string;
   initialProject?: { id: string; name: string };
   globalMarkers: GlobalTimeMarkerDto[];
@@ -371,7 +373,7 @@ export function TaskComposerPlanEditor({
                   {state.milestones.length}/200
                 </Badge>
                 {temporaryCount > 0 && (
-                  <Badge variant="outline" className="border-amber-500 text-amber-700" data-testid="task-composer-temporary-count">
+                  <Badge variant="outline" className="border-warning text-warning" data-testid="task-composer-temporary-count">
                     {temporaryCount} 个临时
                   </Badge>
                 )}
@@ -412,7 +414,7 @@ export function TaskComposerPlanEditor({
               <div className="max-h-60 space-y-1 overflow-y-auto overscroll-contain">
                 {navigatorNodes.map((node) => <label key={node.id} className="flex min-h-11 min-w-0 items-center gap-3 rounded-md px-2 text-sm hover:bg-muted/40">
                   <input type="checkbox" checked={activeSelectedAnchorIds.has(node.id)} disabled={!editableAnchorIds.has(node.id)} onChange={() => selectCanvasAnchor(node.id, true)} className="size-4 shrink-0" aria-label={`选择节点 ${node.label}`} />
-                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{node.label}<span className="ml-2 text-xs text-muted-foreground">{formatLocalDateTime(node.at)}{!editableAnchorIds.has(node.id) && " · 只读承接"}</span></span>
+                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{node.label}<span className="ml-2 text-xs text-muted-foreground">{formatLocalDateTime(node.at)}{!editableAnchorIds.has(node.id) && (node.id === state.revision?.markerId ? " · 时间固定" : " · 只读承接")}</span></span>
                 </label>)}
               </div>
               <div className="flex min-w-0 flex-wrap items-end gap-2">
@@ -557,6 +559,7 @@ export function TaskComposerPlanEditor({
         <div className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
           <Inspector
             state={state}
+            revisionTimePending={revisionTimePending}
             draft={inspectorDraft}
             issues={inspectorIssues}
             submitting={submitting}
@@ -693,7 +696,7 @@ function buildComposerCanvasModel(
             atMs: localMs(state.revision.revisionAt),
             sequence:
               sortedMilestones.length + state.revision.carriedAnchors.length + 1,
-            editable: true,
+            editable: false,
             versionToken: state.revision.revisionAt,
             tone: "ROSE" as const,
             visualState: hasIssue(state.revision.markerId)
@@ -847,6 +850,7 @@ function buildComposerNavigatorNodes(
 
 function Inspector({
   state,
+  revisionTimePending,
   draft,
   issues,
   submitting,
@@ -855,6 +859,7 @@ function Inspector({
   onOpenBatchDelay,
 }: {
   state: TaskComposerSeed;
+  revisionTimePending: boolean;
   draft: TaskComposerInspectorDraft | null;
   issues: ValidationIssue[];
   submitting: boolean;
@@ -891,7 +896,7 @@ function Inspector({
           </h2>
         </div>
         {draft.kind === "MILESTONE" && draft.isNew && (
-          <Badge variant="outline" className="border-amber-500 text-amber-700">临时</Badge>
+          <Badge variant="outline" className="border-warning text-warning">临时</Badge>
         )}
         {draft.kind === "MILESTONE" && !draft.isNew && issues.length > 0 && (
           <Badge variant="destructive">需修正</Badge>
@@ -902,7 +907,7 @@ function Inspector({
         {readOnly && <Badge variant="outline">只读</Badge>}
       </div>
 
-      {!readOnly && (
+      {!readOnly && draft.kind !== "REVISION" && (
         <Button
           type="button"
           variant="outline"
@@ -936,19 +941,15 @@ function Inspector({
               id="revisionAt"
               type="datetime-local"
               value={draft.revision.revisionAt}
-              readOnly={readOnly}
+              readOnly
               aria-invalid={fieldError("revisionAt")}
-              aria-describedby={fieldError("revisionAt") ? "revisionAt-error" : undefined}
-              onChange={(event) =>
-                onChange({
-                  ...draft,
-                  revision: {
-                    ...draft.revision,
-                    revisionAt: event.target.value,
-                  },
-                })
-              }
+              aria-describedby={`revisionAt-help${fieldError("revisionAt") ? " revisionAt-error" : ""}`}
             />
+            <p id="revisionAt-help" className="text-xs text-muted-foreground">
+              {draft.isCurrent && revisionTimePending
+                ? "当前为预览时间，实际发起时间在创建并送审时自动记录，不能修改。"
+                : "时间固定为首次发起时间，重新送审时保持不变。"}
+            </p>
           </PlanField>
           <PlanField label="Revision 名称" required htmlFor="revision-reason" error={fieldMessages("revision-reason")}>
             <Input

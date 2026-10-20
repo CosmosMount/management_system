@@ -2,13 +2,13 @@
 
 日期：2026-08-04
 
-状态：Accepted
+状态：Accepted；时间来源规则于 2026-10-20 更新。
 
 本文取代 2026-08-03 Task 全员可见 ADR 中关于 Revision 草稿、编辑和单独提交动作的描述；成员可见性、审批角色和 Milestone 审批规则保持不变。
 
 ## 决策
 
-Revision 是 Current Plan 上用户选择时间的事件标记，表示 Task 在该时刻发生过计划变化。它不形成新的阶段边界，不接受 Work Segment 关联，也没有 Milestone 式提交或完成流程。
+Revision 是 Current Plan 上固定为首次成功发起时间的事件标记，表示 Task 在该时刻发生过计划变化。它不形成新的阶段边界，不接受 Work Segment 关联，也没有 Milestone 式提交或完成流程。
 
 Revision 创建时携带完整候选计划并直接进入 `PENDING_APPROVAL`。被驳回后保留候选版本，负责人或原创建人修改时递增 `reviewRound`、清除上一轮审批结果并直接重新送审。允许的状态转换为：
 
@@ -19,6 +19,8 @@ Revision 创建时携带完整候选计划并直接进入 `PENDING_APPROVAL`。�
 每个 Task 最多存在一个 `status=DRAFT` 的 Revision 候选计划；取消时候选计划转为 `ABANDONED`，批准时原子切换为 `CURRENT`。
 
 ## 时间与计划
+
+2026-10-20 补充：新建 Revision 由服务端事务记录首次发起时间，客户端不能指定或修改。幂等重试、驳回后重提和批准均沿用原时间。新建 Composer 显示预览时间，当前 Revision 禁止拖动、键盘与批量移动，名称和详细内容仍可编辑。已有记录沿用保存的时间，本次限制不回填历史数据，也不新增数据库迁移。
 
 - `revisionAt` 必须位于 Current Start 与 Candidate Terminal 之间，不早于最后完成 Milestone，也不早于上一条已生效 Revision；所有边界允许相等。
 - Revision 时间不参与 Milestone 严格递增，不限制未完成计划的替换范围，也不切割 TimeCanvas 阶段带。

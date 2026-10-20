@@ -48,10 +48,7 @@ export async function updateOrderStatus(orderId: string) {
   const scope = { team: order.team, techGroup: order.techGroup };
 
   if (
-    !canApproveOrder(order.status, userRoles, scope, {
-      teamApproved: order.teamApproved,
-      techGroupApproved: order.techGroupApproved,
-    })
+    !canApproveOrder(order.status, userRoles, scope)
   ) {
     throw new Error("当前状态不允许此操作");
   }
@@ -63,13 +60,19 @@ export async function updateOrderStatus(orderId: string) {
 
   const context = await getNotificationContext();
   const notifyStatuses: OrderStatus[] = [
-    OrderStatus.PENDING_APPLICANT_DOCS,
+    OrderStatus.PURCHASE_APPROVED,
   ];
   const { updated, shouldDrain } = await prisma.$transaction(async (tx) => {
     await lockActiveProcurementUserTx(tx, session.user.openId);
     const locked = await tx.purchaseOrder.updateMany({
       where: { id: orderId, status: order.status },
-      data: { status: transition.next, ...stepTimerResetFields() },
+      data: {
+        status: transition.next,
+        ...(transition.next === OrderStatus.PURCHASE_APPROVED
+          ? { purchaseApprovedAt: new Date() }
+          : {}),
+        ...stepTimerResetFields(),
+      },
     });
     if (locked.count !== 1) {
       throw new Error("订单状态已更新，请刷新后重试");
@@ -88,9 +91,12 @@ export async function updateOrderStatus(orderId: string) {
           initiatorName: record.initiatorName,
           totalPrice: record.totalPrice,
           status: record.status,
+          statusEnteredAt: record.statusEnteredAt,
           team: record.team,
           techGroup: record.techGroup,
           items: mapOrderItems(order.items),
+          operatorName: session.user.name ?? "指导老师",
+          actionSummary: "指导老师通过采购申请，申请人现在可以发起报销",
         },
         context,
       );

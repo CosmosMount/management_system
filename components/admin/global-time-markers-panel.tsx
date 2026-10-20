@@ -301,7 +301,7 @@ export function AdminGlobalTimeMarkersPanel({
     >
       {externalConflict && (
         <div
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-foreground"
           role="alert"
         >
           <span className="min-w-0 flex-1">
@@ -447,7 +447,7 @@ export function AdminGlobalTimeMarkersPanel({
           )}
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-            {dirty && <span className="mr-auto text-sm text-amber-700">有未保存修改</span>}
+            {dirty && <span className="mr-auto text-sm text-warning">有未保存修改</span>}
             <Button
               type="button"
               disabled={pending || !dirty}

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 import { auth } from "@/lib/auth";
 import { LiveAutoRefresh } from "@/components/live-auto-refresh";
 import { OrderActions } from "@/components/order-actions";
@@ -7,6 +8,7 @@ import { PurchaseOrderDeleteByAdminButton } from "@/components/admin-delete-acti
 import { OrderAttachmentsCard } from "@/components/order-attachments";
 import { OrderPageFocus } from "@/components/order-page-focus";
 import { OrderReimbursementActions } from "@/components/order-reimbursement-actions";
+import { ReimbursementLifecycleActions } from "@/components/reimbursement-lifecycle-actions";
 import { ProcurementNotifyApproverButton } from "@/components/procurement-notify-approver-button";
 import { OrderRejectionNotice } from "@/components/procurement/order-rejection-notice";
 import { OrdersBackHeader } from "@/components/procurement/procurement-back-link";
@@ -44,7 +46,6 @@ import {
   canNotifyProcurementApprover,
   getUserRoles,
   isSuperAdmin,
-  statusLabels,
 } from "@/lib/permissions";
 import { canViewProcurementOrder } from "@/lib/procurement-visibility";
 import { resolveProcurementHandlerNames } from "@/lib/procurement-order-handlers";
@@ -74,11 +75,15 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   const hasSignature = actionOpenId
     ? await userHasSignature(actionOpenId)
     : false;
+  const viewerAccountId = actionOpenId
+    ? (await prisma.user.findUnique({ where: { openId: actionOpenId }, select: { accountId: true } }))?.accountId
+    : null;
 
   const order = await prisma.purchaseOrder.findUnique({
     where: { id },
     include: {
       items: true,
+      purchaseApprovals: true,
       initiator: { select: { openId: true } },
     },
   });
@@ -99,10 +104,12 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   }
 
   const orderScope = { team: order.team, techGroup: order.techGroup };
-  const managementState = {
-    teamApproved: order.teamApproved,
-    techGroupApproved: order.techGroupApproved,
-  };
+  const currentApprovals = order.purchaseApprovals.filter(
+    (approval) => approval.round === order.purchaseApprovalRound,
+  );
+  const canApproveManagement = order.status === "MANAGEMENT_REVIEW" &&
+    userRoles.some((role) => role.role === "TECH_GROUP_ADMIN") &&
+    currentApprovals.some((approval) => approval.approverId === viewerAccountId && !approval.approvedAt);
   const attachments = groupOrderAttachments(order);
   const canViewAttachments = canViewReimbursementAttachments(
     order.status,
@@ -155,13 +162,9 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
         actions={
           <div
             id="approval"
-            className="flex flex-wrap items-center justify-end gap-2 scroll-mt-20"
+            className="flex flex-wrap items-center justify-start gap-2 scroll-mt-20 lg:justify-end"
           >
-            <Badge
-              variant={order.status === "REJECTED" ? "destructive" : "default"}
-            >
-              {statusLabels[order.status]}
-            </Badge>
+            <OrderStatusBadge status={order.status} />
             {order.isWorkshopFee && (
               <Badge variant="secondary">工坊加工费</Badge>
             )}
@@ -172,7 +175,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                   status={order.status}
                   order={orderScope}
                   userRoles={userRoles}
-                  managementState={managementState}
+                  canApproveManagement={canApproveManagement}
                   hasSignature={hasSignature}
                 />
                 <OrderDraftActions
@@ -215,6 +218,13 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                   rejectedByName={order.rejectedByName}
                   rejectedAt={order.rejectedAt}
                 />
+                <ReimbursementLifecycleActions
+                  orderId={order.id}
+                  status={order.status}
+                  userOpenId={actionOpenId}
+                  initiatorOpenId={order.initiator.openId}
+                  isSuperAdmin={admin}
+                />
               </>
             )}
             <PurchaseOrderDeleteByAdminButton
@@ -224,7 +234,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           </div>
         }
       />
-      <ProcurementPageLayout className="max-w-4xl space-y-3">
+      <ProcurementPageLayout className="space-y-3">
         <div className="space-y-2">
           {shouldShowProcurementRejectionNotice(
             order.status,
@@ -246,24 +256,22 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
         {order.status === "MANAGEMENT_REVIEW" && (
           <Card className="gap-0 py-0">
             <CardContent className="flex flex-wrap gap-4 py-3 text-sm">
-              <span className="inline-flex items-center gap-1.5">
-                {order.teamApproved ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
-                ) : (
-                  <CircleDashed className="h-4 w-4 text-muted-foreground" />
-                )}
-                车组组长：{order.teamApproved ? "已通过" : "待审核"}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                {order.techGroupApproved ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
-                ) : (
-                  <CircleDashed className="h-4 w-4 text-muted-foreground" />
-                )}
-                技术组组长：{order.techGroupApproved ? "已通过" : "待审核"}
-              </span>
+              {currentApprovals.map((approval) => (
+                <span key={approval.id} className="inline-flex items-center gap-1.5 [overflow-wrap:anywhere]">
+                  {approval.approvedAt ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                  ) : (
+                    <CircleDashed className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  )}
+                  {approval.approverName}（{approval.techGroups}）：{approval.approvedAt ? "已通过" : "待审核"}
+                </span>
+              ))}
+              {currentApprovals.length === 0 && <span>本轮暂无有效组长，请联系管理员退回后重新提交。</span>}
             </CardContent>
           </Card>
+        )}
+        {order.status === "REIMBURSEMENT_CLOSED" && order.reimbursementClosedReason && (
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">报销关闭原因：{order.reimbursementClosedReason}</p>
         )}
 
         <Card>
@@ -273,31 +281,22 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               基本信息
             </CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-2 [overflow-wrap:anywhere] sm:grid-cols-2">
-            <p>
-              <span className="text-muted-foreground">发起人：</span>
-              {order.initiatorName}
-            </p>
-            <p>
-              <span className="text-muted-foreground">车组：</span>
-              {order.team}
-            </p>
-            <p>
-              <span className="text-muted-foreground">技术组：</span>
-              {order.techGroup}
-            </p>
-            <p>
-              <span className="text-muted-foreground">总价：</span>¥
-              {order.totalPrice.toFixed(2)}
-            </p>
-            <p>
-              <span className="text-muted-foreground">创建时间：</span>
-              {order.createdAt.toLocaleString("zh-CN")}
-            </p>
-            <p>
-              <span className="text-muted-foreground">更新时间：</span>
-              {order.updatedAt.toLocaleString("zh-CN")}
-            </p>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 [overflow-wrap:anywhere] sm:grid-cols-3 xl:grid-cols-6">
+              {[
+                ["发起人", order.initiatorName],
+                ["车组", order.team],
+                ["技术组", order.techGroup],
+                ["总价", `¥${order.totalPrice.toFixed(2)}`],
+                ["创建时间", order.createdAt.toLocaleString("zh-CN")],
+                ["更新时间", order.updatedAt.toLocaleString("zh-CN")],
+              ].map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-13 text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 font-medium tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </CardContent>
         </Card>
 

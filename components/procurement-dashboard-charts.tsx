@@ -158,8 +158,8 @@ function HorizontalBarChart({
 
 function usageBarColor(usagePercent: number): string {
   if (usagePercent >= 100) return "bg-destructive";
-  if (usagePercent >= 90) return "bg-orange-500";
-  if (usagePercent >= 70) return "bg-amber-500";
+  if (usagePercent >= 90) return "bg-[color-mix(in_oklch,var(--warning),var(--danger))]";
+  if (usagePercent >= 70) return "bg-warning";
   return "bg-primary/80";
 }
 
@@ -194,7 +194,7 @@ function BudgetPoolChart({
           <span
             className={
               totalUsagePercent >= 70
-                ? "font-medium text-amber-600 dark:text-amber-400"
+                ? "font-medium text-warning"
                 : "text-muted-foreground"
             }
           >
@@ -228,7 +228,7 @@ function BudgetPoolChart({
                 <span
                   className={`max-w-full break-words ${
                     row.usagePercent >= 70
-                      ? "font-medium text-amber-600 dark:text-amber-400"
+                      ? "font-medium text-warning"
                       : "text-muted-foreground"
                   }`}
                 >

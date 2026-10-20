@@ -198,7 +198,7 @@ export function AsyncCombobox<TOption extends PickerOption>({
       >
         <Combobox.InputGroup
           data-invalid={invalid || undefined}
-          className="flex min-h-9 w-full min-w-0 items-center rounded-md border border-input bg-background shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 data-[invalid=true]:border-destructive data-[invalid=true]:ring-3 data-[invalid=true]:ring-destructive/20 data-disabled:cursor-not-allowed data-disabled:opacity-50 dark:data-[invalid=true]:border-destructive/50 dark:data-[invalid=true]:ring-destructive/40"
+          className="flex min-h-9 w-full min-w-0 items-center rounded-md border border-input bg-card shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 data-[invalid=true]:border-destructive data-[invalid=true]:ring-3 data-[invalid=true]:ring-destructive/20 data-disabled:cursor-not-allowed data-disabled:opacity-50"
         >
           {selectedOption && renderSelectedAdornment ? (
             <span
@@ -380,7 +380,7 @@ export function AsyncMultiCombobox<TOption extends PickerOption>({
       >
         <Combobox.InputGroup
           data-invalid={invalid || undefined}
-          className="flex min-h-9 w-full min-w-0 items-center rounded-md border border-input bg-background shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 data-[invalid=true]:border-destructive data-[invalid=true]:ring-3 data-[invalid=true]:ring-destructive/20 data-disabled:cursor-not-allowed data-disabled:opacity-50 dark:data-[invalid=true]:border-destructive/50 dark:data-[invalid=true]:ring-destructive/40"
+          className="flex min-h-9 w-full min-w-0 items-center rounded-md border border-input bg-card shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 data-[invalid=true]:border-destructive data-[invalid=true]:ring-3 data-[invalid=true]:ring-destructive/20 data-disabled:cursor-not-allowed data-disabled:opacity-50"
         >
           <Combobox.Chips className="flex min-w-0 flex-1 flex-wrap items-center gap-1 p-1">
             <Combobox.Value>
@@ -400,7 +400,7 @@ export function AsyncMultiCombobox<TOption extends PickerOption>({
                         </span>
                         <Combobox.ChipRemove
                           aria-label={`移除${label}`}
-                          className="flex size-5 shrink-0 items-center justify-center rounded-sm hover:bg-background focus-visible:outline-none [@media(pointer:coarse)]:size-11"
+                          className="flex size-5 shrink-0 items-center justify-center rounded-sm hover:bg-card focus-visible:outline-none [@media(pointer:coarse)]:size-11"
                         >
                           <X className="size-3.5" />
                         </Combobox.ChipRemove>

@@ -1,14 +1,15 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, FileText } from "lucide-react";
 import { OrderActions } from "@/components/order-actions";
 import { OrderDraftActions } from "@/components/order-draft-actions";
 import { PurchaseOrderDeleteButton } from "@/components/admin-delete-actions";
 import { OrderReimbursementActions } from "@/components/order-reimbursement-actions";
+import { ReimbursementLifecycleActions } from "@/components/reimbursement-lifecycle-actions";
 import styles from "@/components/procurement/procurement-responsive.module.css";
-import { Badge } from "@/components/ui/badge";
 import { PurchaseItemReferenceCell } from "@/components/purchase-item-reference-cell";
 import { formatPurchaseItemKind } from "@/lib/purchase-item-kind";
 import {
@@ -24,7 +25,6 @@ import { groupOrderAttachments } from "@/lib/order-attachments";
 import { routes } from "@/lib/routes";
 import {
   canViewReimbursementAttachments,
-  statusLabels,
   type UserRoleRecord,
 } from "@/lib/permissions-client";
 
@@ -39,6 +39,7 @@ export type OrderRow = {
   status: OrderStatus;
   teamApproved: boolean;
   techGroupApproved: boolean;
+  canApproveManagement: boolean;
   invoicePaths: string;
   invoicePath: string | null;
   listDocPath: string | null;
@@ -96,10 +97,7 @@ export function OrdersTable({
       <TableBody>
         {orders.map((order) => {
           const orderScope = { team: order.team, techGroup: order.techGroup };
-          const managementState = {
-            teamApproved: order.teamApproved,
-            techGroupApproved: order.techGroupApproved,
-          };
+          const canApproveManagement = order.canApproveManagement;
 
           const attachments = groupOrderAttachments(order);
           const canViewAttachments = canViewReimbursementAttachments(
@@ -146,7 +144,7 @@ export function OrdersTable({
                 <TableCell data-label="技术组">{order.techGroup}</TableCell>
                 <TableCell data-label="总价">¥{order.totalPrice.toFixed(2)}</TableCell>
                 <TableCell data-wide data-label="状态">
-                  <Badge variant="outline" className="max-w-full whitespace-normal">{statusLabels[order.status]}</Badge>
+                  <OrderStatusBadge status={order.status} className="h-auto max-w-full whitespace-normal" />
                 </TableCell>
                 <TableCell data-wide data-label="创建时间">
                   {new Date(order.createdAt).toLocaleString("zh-CN")}
@@ -165,7 +163,7 @@ export function OrdersTable({
                       status={order.status}
                       order={orderScope}
                       userRoles={userRoles}
-                      managementState={managementState}
+                      canApproveManagement={canApproveManagement}
                       hasSignature={hasSignature}
                     />
                     <OrderReimbursementActions
@@ -184,6 +182,13 @@ export function OrdersTable({
                       initiatorOpenId={order.initiatorOpenId}
                       attachments={attachments}
                       canViewAttachments={canViewAttachments}
+                    />
+                    <ReimbursementLifecycleActions
+                      orderId={order.id}
+                      status={order.status}
+                      userOpenId={userOpenId}
+                      initiatorOpenId={order.initiatorOpenId}
+                      isSuperAdmin={userRoles.some((role) => role.role === "SUPER_ADMIN")}
                     />
                     <PurchaseOrderDeleteButton orderId={order.id} userRoles={userRoles} />
                   </div>

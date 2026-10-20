@@ -47,18 +47,11 @@ export type DashboardChartsData = {
   };
 };
 
-const CHART_COLORS = [
-  "#3b82f6",
-  "#10b981",
-  "#f59e0b",
-  "#8b5cf6",
-  "#ef4444",
-  "#06b6d4",
-  "#ec4899",
-  "#84cc16",
-  "#6366f1",
-  "#14b8a6",
-];
+// 与 app/globals.css 的 --chart-* 分类色保持一致，切片颜色随设计令牌变化。
+const CHART_COLORS = Array.from(
+  { length: 8 },
+  (_, index) => `var(--chart-${index + 1})`,
+);
 
 type OrderForStats = {
   id: string;
@@ -138,6 +131,7 @@ export function buildDashboardChartsData(
     (o) =>
       o.status !== "COMPLETED" &&
       o.status !== "REJECTED" &&
+      o.status !== "REIMBURSEMENT_CLOSED" &&
       o.status !== "DRAFT",
   );
 

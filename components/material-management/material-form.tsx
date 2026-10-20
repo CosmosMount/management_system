@@ -169,7 +169,7 @@ export function MaterialForm() {
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6">
+    <div className="w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
       <Card>
         <CardHeader>
           <CardTitle>基本信息</CardTitle>
@@ -252,7 +252,7 @@ export function MaterialForm() {
                   ? "material-tech-group-error"
                   : undefined
               }
-              className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               onChange={(event) => {
                 setTechGroup(event.target.value);
                 if (event.target.value) clearFieldError("techGroup");
@@ -309,7 +309,7 @@ export function MaterialForm() {
                 <select id="material-companion-tech-group" value={companionTechGroup} required
                   aria-invalid={Boolean(fieldErrors.companionTechGroup)}
                   aria-describedby={fieldErrors.companionTechGroup ? "material-companion-tech-group-error" : undefined}
-                  className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                  className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm"
                   onChange={(event) => { setCompanionTechGroup(event.target.value); clearFieldError("companionTechGroup"); }}>
                   <option value="">请选择技术组</option>
                   {TECH_GROUP_OPTIONS.map((group) => <option key={group} value={group}>{group}</option>)}

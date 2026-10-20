@@ -56,7 +56,7 @@ export function NotificationCenterClient({
     <div className="space-y-4">
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary">
             <Bell className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
@@ -87,7 +87,7 @@ export function NotificationCenterClient({
           className={cn(
             "rounded-lg px-3 py-2 text-sm",
             state.kind === "success"
-              ? "bg-emerald-50 text-emerald-700"
+              ? "bg-success-soft text-success"
               : "bg-destructive/10 text-destructive",
           )}
           role={state.kind === "error" ? "alert" : "status"}
@@ -97,27 +97,30 @@ export function NotificationCenterClient({
       )}
 
       {notifications.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
           当前没有站内通知。
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border bg-card">
           {notifications.map((notification) => (
             <article
               key={notification.id}
               className={cn(
-                "rounded-lg border border-border bg-card p-4",
-                !notification.readAt && "border-primary/40",
+                "relative px-5 py-4 transition-colors hover:bg-primary-soft/20",
+                !notification.readAt && "bg-primary-soft/25",
               )}
             >
+              {!notification.readAt && (
+                <span className="absolute top-[1.4rem] left-2 size-1.5 rounded-full bg-primary" aria-hidden="true" />
+              )}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">{notification.title}</h2>
-                    <Badge variant="secondary">
+                    <h2 className={cn("min-w-0 break-words [overflow-wrap:anywhere]", notification.readAt ? "font-normal" : "font-semibold")}>{notification.title}</h2>
+                    <Badge variant="neutral">
                       {notificationCategoryLabels[notification.category]}
                     </Badge>
-                    {!notification.readAt && <Badge>未读</Badge>}
+                    {!notification.readAt && <Badge variant="info">未读</Badge>}
                   </div>
                   {notification.summary && (
                     <p className="mt-2 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -147,6 +150,8 @@ export function NotificationCenterClient({
                     <Button
                       type="button"
                       size="sm"
+                      variant="ghost"
+                      className="text-primary hover:text-primary"
                       disabled={isPending}
                       onClick={() =>
                         runMutation(

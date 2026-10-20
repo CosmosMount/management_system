@@ -36,18 +36,18 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
     <main className="mx-auto min-w-0 max-w-[96rem] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
       <MeetingFilterForm key={JSON.stringify([filters, cursor])} initialValues={filters} />
       {params.templateSaved === "1" && <p role="status" className="text-sm text-primary">会议模板已保存</p>}
-      <div className={templates ? "grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "min-w-0"}>
+      <div className={templates ? "grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(20rem,1fr)]" : "min-w-0"}>
       <div className="min-w-0 space-y-4">
-      {templates && <h2 className="text-lg font-semibold">会议记录</h2>}
+      {templates && <h2 className="text-base font-semibold">会议记录</h2>}
       {result.error && <p role="alert" className="text-destructive">{result.error} <Link href={routes.progress.meetings} className="underline">重新加载列表</Link></p>}
       {result.data?.items.length === 0 && <p role="status">{Object.keys(filters).length ? "没有符合条件的会议" : "暂无会议记录"}</p>}
       {!!result.data?.items.length && <section aria-label="会议列表" className="min-w-0 overflow-hidden rounded-xl border bg-card">
-        <div aria-hidden="true" className="hidden gap-3 border-b bg-muted/25 px-4 py-4 text-sm font-medium text-muted-foreground md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(12rem,1.5fr)_8rem]">
+        <div aria-hidden="true" className="hidden gap-3 border-b bg-background px-4 py-2.5 text-13 font-medium text-muted-foreground md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(12rem,1.5fr)_8rem]">
           <span>会议主题</span><span>参与人</span><span>工作区间</span><span>更新时间</span>
         </div>
-        {result.data?.items.map((meeting) => <article key={meeting.id} className="grid min-w-0 gap-3 border-b px-4 py-4 text-sm last:border-b-0 hover:bg-muted/10 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(12rem,1.5fr)_8rem] md:items-center">
-          <Link href={routes.progress.meetingDetail(meeting.id)} className="min-w-0 break-words text-lg font-semibold text-primary underline-offset-4 hover:underline [overflow-wrap:anywhere]">{meeting.topic}</Link>
-          <p className="min-w-0 break-words [overflow-wrap:anywhere]"><span className="mb-1 block text-xs text-muted-foreground md:hidden">参与人</span>{meeting.participants.map((person) => person.displayName).join("、") || "暂无参与人"}</p>
+        {result.data?.items.map((meeting) => <article key={meeting.id} className="grid min-w-0 gap-3 border-b border-border-subtle px-4 py-3 text-sm last:border-b-0 hover:bg-primary-soft/20 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(12rem,1.5fr)_8rem] md:items-center">
+          <Link href={routes.progress.meetingDetail(meeting.id)} className="min-w-0 break-words font-medium text-foreground hover:text-primary [overflow-wrap:anywhere]">{meeting.topic}</Link>
+          <p className="min-w-0 break-words [overflow-wrap:anywhere]" title={meeting.participants.map((person) => person.displayName).join("、")}><span className="mb-1 block text-xs text-muted-foreground md:hidden">参与人</span><span className="line-clamp-2">{meeting.participants.map((person) => person.displayName).join("、") || "暂无参与人"}</span></p>
           <p className="text-muted-foreground"><span className="mb-1 block text-xs md:hidden">工作区间</span>{formatDateTime(meeting.rangeStart)} 至 {formatDateTime(meeting.rangeEnd)}</p>
           <p className="text-muted-foreground"><span className="mb-1 block text-xs md:hidden">更新时间</span>{formatDateTime(meeting.updatedAt)}</p>
         </article>)}

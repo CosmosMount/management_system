@@ -19,17 +19,25 @@
   }
 
   .stacked > tbody > tr {
-    display: block;
+    display: grid;
+    gap: 0.625rem;
     min-width: 0;
     border: 1px solid var(--border);
     border-radius: 0.75rem;
-    padding: 0.5rem;
+    padding: 0.875rem 1rem;
+    background: var(--card);
   }
 
+  /* 卡片内每个字段一行：标签在左、内容在右，避免长列表在窄屏上成倍拉长。 */
   .stacked > tbody > tr > td {
-    display: block;
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: 0.75rem;
     max-width: none;
     min-width: 0;
+    padding: 0;
     white-space: normal;
     overflow-wrap: anywhere;
     text-align: left;
@@ -37,10 +45,27 @@
 
   .stacked > tbody > tr > td::before {
     content: attr(data-label);
-    display: block;
-    margin-bottom: 0.375rem;
     color: var(--muted-foreground);
     font-family: var(--font-sans);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  /* 选择器等组合控件需要整行宽度，标签放在上方。 */
+  .stacked > tbody > tr > td[data-stack] {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 0.375rem;
+  }
+
+  /* 首个单元格（用户、车组等）作为卡片标题。 */
+  .stacked > tbody > tr > td:first-child {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 0.625rem;
+    border-bottom: 1px solid var(--border-subtle);
+    font-weight: 500;
+  }
+
+  .stacked > tbody > tr > td:first-child::before {
+    display: none;
   }
 }

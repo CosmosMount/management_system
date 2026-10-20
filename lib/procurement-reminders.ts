@@ -4,7 +4,6 @@ import { sendTeacherReviewEmailsOnce } from "@/lib/procurement-teacher-email";
 import type { OrderCardPayload } from "@/lib/procurement-notification-contract";
 import type { FeishuBotKind } from "@/lib/feishu-app-config";
 import { resolveProcurementBotKind } from "@/lib/feishu-bot-routing";
-import { getOpenIdsByRole } from "@/lib/permissions";
 import type { NotificationContext } from "@/lib/app-origin";
 import { buildReminderCard, sendReminderCardToOpenId, toReminderOrderCardPayload } from "@/lib/procurement-reminder-card";
 import { collectReminderRecipientOpenIds } from "@/lib/procurement-reminder-recipients";
@@ -13,11 +12,12 @@ import type { OrderOutboxPayload } from "@/lib/notification-contracts/procuremen
 
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
-import { statusApproverRole, statusLabels } from "@/lib/permissions-client";
+import { statusLabels } from "@/lib/permissions-client";
 import { drainNotificationOutboxSoon } from "@/lib/notification-delivery";
 import { collectOrderInitiatorOpenIds } from "@/lib/procurement-notification-recipients";
 
 const REMINDER_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const MANUAL_REMINDER_COOLDOWN_MS = 60 * 1000;
 
 function minuteBucket(date: Date): string {
@@ -31,6 +31,95 @@ const REMINDABLE_STATUSES: OrderStatus[] = [
   "PENDING_FINANCE_REVIEW",
   "PENDING_APPLICANT_CONFIRM",
 ];
+
+/** A calendar month in China time; Jan 31 becomes Feb 28/29. */
+export function reimbursementReminderDueAt(approvedAt: Date): Date {
+  const local = new Date(approvedAt.getTime() + SHANGHAI_OFFSET_MS);
+  const year = local.getUTCFullYear();
+  const month = local.getUTCMonth();
+  const day = Math.min(local.getUTCDate(), new Date(Date.UTC(year, month + 2, 0)).getUTCDate());
+  return new Date(Date.UTC(
+    year, month + 1, day,
+    local.getUTCHours(), local.getUTCMinutes(), local.getUTCSeconds(), local.getUTCMilliseconds(),
+  ) - SHANGHAI_OFFSET_MS);
+}
+
+function shanghaiDateSlot(date: Date): string {
+  return new Date(date.getTime() + SHANGHAI_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** Once per China calendar day after the month-long reimbursement start window. */
+export async function runUnstartedReimbursementReminders(
+  context?: NotificationContext,
+  now = new Date(),
+): Promise<number> {
+  const earliest = new Date(now.getTime() - 28 * REMINDER_INTERVAL_MS);
+  let enqueued = 0;
+  let afterId: string | undefined;
+  while (true) {
+    const candidates = await prisma.purchaseOrder.findMany({
+      where: {
+        ...(afterId ? { id: { gt: afterId } } : {}),
+        status: "PURCHASE_APPROVED",
+        purchaseApprovedAt: { lte: earliest },
+      },
+      select: { id: true, orderNo: true },
+      orderBy: { id: "asc" },
+      take: 100,
+    });
+    if (candidates.length === 0) break;
+    afterId = candidates[candidates.length - 1].id;
+    for (const candidate of candidates) {
+      try {
+        const created = await prisma.$transaction(async (tx) => {
+          await tx.$queryRaw(Prisma.sql`
+            SELECT "id" FROM "PurchaseOrder" WHERE "id" = ${candidate.id} FOR UPDATE
+          `);
+          const order = await tx.purchaseOrder.findUnique({
+            where: { id: candidate.id },
+            include: { initiator: { select: { account: { select: { person: { select: { status: true } } } } } } },
+          });
+          if (!order || order.status !== "PURCHASE_APPROVED" || !order.purchaseApprovedAt ||
+              order.initiator.account?.person?.status !== "ACTIVE" ||
+              reimbursementReminderDueAt(order.purchaseApprovedAt) > now ||
+              (order.lastReminderAt && shanghaiDateSlot(order.lastReminderAt) === shanghaiDateSlot(now))) {
+            return false;
+          }
+          const result = await enqueueNotificationTx(tx, {
+            eventKey: `procurement:reimbursement-start:${order.id}:${order.purchaseApprovedAt.toISOString()}:${shanghaiDateSlot(now)}`,
+            channel: "procurement",
+            botKind: "notification",
+            type: "scheduled_reminder",
+            payload: {
+              kind: "scheduled_reminder",
+              orderId: order.id,
+              expectedStatus: "PURCHASE_APPROVED",
+              expectedStatusEnteredAt: order.statusEnteredAt.toISOString(),
+              appOrigin: context?.appOrigin ?? null,
+            } satisfies OrderOutboxPayload,
+          });
+          if (result.created) {
+            await tx.purchaseOrder.update({ where: { id: order.id }, data: { lastReminderAt: now } });
+          }
+          return result.created;
+        });
+        if (created) enqueued++;
+      } catch (error) {
+        logger.error("procurement.reimbursement_start_reminder.failed", {
+          module: "procurement",
+          action: "runUnstartedReimbursementReminders",
+          entityType: "PurchaseOrder",
+          entityId: candidate.id,
+          orderNo: candidate.orderNo,
+          result: "failure",
+          error,
+        });
+      }
+    }
+  }
+  if (enqueued > 0) drainNotificationOutboxSoon();
+  return enqueued;
+}
 
 function daysStuck(statusEnteredAt: Date): number {
   return Math.floor(
@@ -71,16 +160,12 @@ async function notifyInitiatorStale(
     : 0;
 }
 
-async function notifyRoleStale(
-  role: Parameters<typeof getOpenIdsByRole>[0],
-  order: OrderCardPayload,
+async function notifyCurrentApproversStale(
+  order: OrderCardPayload & { teamApproved: boolean; techGroupApproved: boolean },
   card: Record<string, unknown>,
 ): Promise<number> {
   const botKind = resolveProcurementBotKind(order.status);
-  const openIds = await getOpenIdsByRole(role, {
-    team: order.team,
-    techGroup: order.techGroup,
-  });
+  const openIds = await collectReminderRecipientOpenIds(order);
   let successCount = 0;
   let failureCount = 0;
   let firstFailure: unknown = null;
@@ -97,7 +182,7 @@ async function notifyRoleStale(
       firstFailure ??= err;
       logger.error("procurement.reminder.recipient.failed", {
         module: "procurement",
-        action: "notifyRoleStale",
+        action: "notifyCurrentApproversStale",
         entityType: "PurchaseOrder",
         entityId: order.id,
         recipientOpenId: openId,
@@ -273,7 +358,7 @@ export async function sendManualProcurementApproverReminder({
         card,
         resolveProcurementBotKind(order.status),
       )
-    : await deliverApproverReminderCard(
+    : await notifyCurrentApproversStale(
         {
           ...payload,
           teamApproved: order.teamApproved,
@@ -304,30 +389,4 @@ export async function sendManualProcurementApproverReminder({
     ok: true,
     message: remindingApplicant ? "已催促采购人上传凭证" : "已催促当前审批人",
   };
-}
-
-async function deliverApproverReminderCard(
-  order: OrderCardPayload & {
-    teamApproved: boolean;
-    techGroupApproved: boolean;
-  },
-  card: Record<string, unknown>,
-): Promise<number> {
-  if (order.status === "MANAGEMENT_REVIEW") {
-    const tasks: Promise<number>[] = [];
-    if (!order.teamApproved) {
-      tasks.push(notifyRoleStale("TEAM_ADMIN", order, card));
-    }
-    if (!order.techGroupApproved) {
-      tasks.push(notifyRoleStale("TECH_GROUP_ADMIN", order, card));
-    }
-    const counts = await Promise.all(tasks);
-    return counts.reduce((total, count) => total + count, 0);
-  }
-
-  const role = statusApproverRole[order.status];
-  if (role) {
-    return notifyRoleStale(role, order, card);
-  }
-  return 0;
 }

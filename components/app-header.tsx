@@ -2,17 +2,20 @@ import { auth, signOut } from "@/lib/auth";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { APP_NAME } from "@/lib/branding";
+import { brandLogoUrl } from "@/lib/brand-logo";
 import { isSuperAdmin } from "@/lib/permissions";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { LogOut, UserRound } from "lucide-react";
 import { NavigationDrawer } from "@/components/navigation-drawer";
+import { AppHeaderNav } from "@/components/app-header-nav";
 
 const navLinkClass =
   "rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
 export async function AppHeader() {
   const session = await auth();
+  const logoUrl = await brandLogoUrl();
   const showAdmin =
     !!session?.user?.openId && (await isSuperAdmin(session.user.openId));
   const links = [
@@ -25,9 +28,9 @@ export async function AppHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/60 bg-background/95 backdrop-blur-md" data-testid="app-header">
-      <div className="mx-auto flex h-14 min-w-0 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-1 lg:gap-5">
+    <header className="sticky top-0 z-30 border-b border-border bg-card" data-testid="app-header">
+      <div className="flex h-14 min-w-0 items-center justify-between gap-2 px-3 sm:px-4 lg:px-6">
+        <div className="flex h-full min-w-0 items-center gap-1 lg:gap-6">
           <div className="shrink-0 lg:hidden">
             <NavigationDrawer title="系统导航" triggerLabel="打开系统导航" compact>
               <nav aria-label="系统导航" className="space-y-1 p-3">
@@ -42,13 +45,13 @@ export async function AppHeader() {
           </div>
           <Link
             href="/"
-            className="min-w-0 truncate rounded-sm font-semibold tracking-tight text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-w-0 items-center gap-2 rounded-sm font-semibold tracking-tight text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {APP_NAME}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logoUrl} alt="" className="size-8 shrink-0 object-contain" />
+            <span className="truncate">{APP_NAME}</span>
           </Link>
-          <nav aria-label="系统导航" className="hidden shrink-0 items-center gap-3 lg:flex">
-            {links.map((link) => <Link key={link.href} href={link.href} className={navLinkClass}>{link.label}</Link>)}
-          </nav>
+          <AppHeaderNav links={links} />
         </div>
         {session?.user && (
           <div className="flex shrink-0 items-center gap-1 lg:gap-3">
@@ -69,7 +72,7 @@ export async function AppHeader() {
                 <img
                   src={session.user.image}
                   alt=""
-                  className="h-8 w-8 rounded-full ring-2 ring-primary/10"
+                  className="h-8 w-8 rounded-full ring-1 ring-border"
                 />
               ) : <UserRound className="size-5" aria-hidden="true" />}
               <span className="hidden max-w-28 truncate text-sm xl:inline">{session.user.name}</span>

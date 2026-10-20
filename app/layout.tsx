@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME, APP_TAGLINE } from "@/lib/branding";
+import { brandLogoUrl } from "@/lib/brand-logo";
 import { FrontendVersionMonitor } from "@/components/frontend-version-monitor";
 import { FRONTEND_VERSION } from "@/lib/frontend-version";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: APP_NAME,
-  description: APP_TAGLINE,
-  other: { "frontend-version": FRONTEND_VERSION },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const logoUrl = await brandLogoUrl();
+  return {
+    title: APP_NAME,
+    description: APP_TAGLINE,
+    icons: { icon: logoUrl, apple: logoUrl },
+    other: { "frontend-version": FRONTEND_VERSION },
+  };
+}
 
 export default function RootLayout({
   children,

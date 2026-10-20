@@ -816,9 +816,7 @@ test("S2 plan and canvas validations enforce absolute chronology, identities and
     termination: termination("2026-08-04T01:00:00+08:00"),
     idempotencyKey: randomUUID(),
   });
-  expect(revision.revisionAt.toISOString()).toBe(
-    "2026-08-03T15:00:00.000Z",
-  );
+  expect(revision).not.toHaveProperty("revisionAt");
   expect(
     createRevisionInputSchema.safeParse({
       taskId: randomUUID(),

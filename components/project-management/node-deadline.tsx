@@ -8,9 +8,9 @@ import { formatDateTime } from "@/lib/project-management/labels";
 import { cn } from "@/lib/utils";
 
 export const deadlinePresentation = {
-  OVERDUE: { label: "已逾期", icon: AlertTriangle, className: "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200" },
-  DUE_SOON: { label: "即将到期", icon: CalendarClock, className: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200" },
-  NOT_DUE: { label: "距到期超过 3 天", icon: Clock, className: "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" },
+  OVERDUE: { label: "已逾期", icon: AlertTriangle, className: "border-danger-border bg-danger-soft text-danger" },
+  DUE_SOON: { label: "即将到期", icon: CalendarClock, className: "border-warning-border bg-warning-soft text-warning" },
+  NOT_DUE: { label: "距到期超过 3 天", icon: Clock, className: "border-success-border bg-success-soft text-success" },
 } satisfies Record<Exclude<DeadlineStatus, "NONE">, { label: string; icon: typeof Clock; className: string }>;
 
 export function deadlineLabel(target: CurrentNodeDeadline | null | undefined, nowMs: number) {

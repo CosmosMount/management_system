@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 import {
   Table,
   TableBody,
@@ -9,7 +10,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import {
@@ -22,7 +22,6 @@ import {
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
-import { statusLabels } from "@/lib/permissions-client";
 import { routes } from "@/lib/routes";
 import { PurchaseItemReferenceCell } from "@/components/purchase-item-reference-cell";
 import { formatPurchaseItemKind } from "@/lib/purchase-item-kind";
@@ -105,19 +104,19 @@ export function ProcurementSummaryTable({ rows }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border bg-card/80 px-4 py-3 shadow-sm">
+      <div className="rounded-xl border bg-card px-4 py-3">
         <p className="text-sm text-muted-foreground">当前明细总价</p>
         <p className="text-2xl font-semibold tracking-tight">
           ¥{grandTotal.toFixed(2)}
         </p>
       </div>
       <div className="flex w-full flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">按组别查看：</span>
+        <span className="w-full text-sm text-muted-foreground sm:w-auto">按组别查看：</span>
         <Select
           value={teamFilter}
           onValueChange={(value) => { if (value) { setTeamFilter(value); if (value !== ALL_TEAMS) setTeamExportError(""); } }}
         >
-          <SelectTrigger id="procurement-summary-team" aria-label="按车组筛选" className="w-[140px]" aria-invalid={Boolean(teamExportError)} aria-describedby={teamExportError ? "procurement-summary-team-error" : undefined}>
+          <SelectTrigger id="procurement-summary-team" aria-label="按车组筛选" className="w-[calc(50%-0.25rem)] sm:w-[140px]" aria-invalid={Boolean(teamExportError)} aria-describedby={teamExportError ? "procurement-summary-team-error" : undefined}>
             <SelectValue placeholder="全部车组" />
           </SelectTrigger>
           <SelectContent>
@@ -134,7 +133,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
           value={techGroupFilter}
           onValueChange={(value) => value && setTechGroupFilter(value)}
         >
-          <SelectTrigger aria-label="按技术组筛选" className="w-[140px]">
+          <SelectTrigger aria-label="按技术组筛选" className="w-[calc(50%-0.25rem)] sm:w-[140px]">
             <SelectValue placeholder="全部技术组" />
           </SelectTrigger>
           <SelectContent>
@@ -164,7 +163,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
             共 {filteredRows.length} 条
           </span>
         )}
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap">
           <Button
             type="button"
             variant="outline"
@@ -188,7 +187,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
         </div>
       </div>
       <p id="procurement-summary-scroll-hint" className="text-xs text-muted-foreground">明细表可左右滑动查看全部字段，筛选和导出位于表格上方。</p>
-      <div role="region" aria-label="采购明细汇总，可横向滚动" aria-describedby="procurement-summary-scroll-hint" tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-xl border bg-card/80 shadow-sm focus-visible:outline-2 focus-visible:outline-ring [&_[data-slot=table-container]]:overflow-visible">
+      <div role="region" aria-label="采购明细汇总，可横向滚动" aria-describedby="procurement-summary-scroll-hint" tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-xl border bg-card/80 focus-visible:outline-2 focus-visible:outline-ring [&_[data-slot=table-container]]:overflow-visible">
         <Table aria-label="采购明细汇总">
           <TableHeader>
             <TableRow>
@@ -234,9 +233,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
                   <TableCell>{row.team}</TableCell>
                   <TableCell>{row.techGroup}</TableCell>
                   <TableCell>
-                    <Badge variant="secondary">
-                      {statusLabels[row.status]}
-                    </Badge>
+                    <OrderStatusBadge status={row.status} />
                   </TableCell>
                   <TableCell>{row.itemName}</TableCell>
                   <TableCell className="text-muted-foreground">

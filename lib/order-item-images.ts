@@ -16,11 +16,13 @@ export type PreparedItemReferenceImages = {
  */
 export async function prepareItemReferenceImages({
   orderId,
+  orderNo,
   itemKinds,
   itemImages,
   existingPaths,
 }: {
   orderId: string;
+  orderNo: string;
   itemKinds: PurchaseItemKind[];
   itemImages: Map<number, File[]>;
   existingPaths?: string[][];
@@ -39,11 +41,10 @@ export async function prepareItemReferenceImages({
         throw new Error(`加工费参考图片最多 ${MAX_ITEM_REFERENCE_IMAGE_COUNT} 张`);
       }
       const itemPaths = [...retainedPaths];
-      for (const [uploadIndex, uploadedFile] of uploadedFiles.entries()) {
+      for (const uploadedFile of uploadedFiles) {
         const referenceImagePath = await saveItemReferenceImage(
           orderId,
-          index,
-          retainedPaths.length + uploadIndex,
+          orderNo,
           uploadedFile,
         );
         stagedUploadPaths.push(referenceImagePath);

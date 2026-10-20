@@ -63,7 +63,7 @@ export default async function MaterialDetailPage({
           </>
         }
       />
-      <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+      <div className="grid w-full min-w-0 max-w-[96rem] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:px-8">
         <div className="min-w-0 space-y-6">
           {material.deletedAt && (
             <p role="status" className="rounded-lg border bg-muted p-4 text-sm">
@@ -75,7 +75,7 @@ export default async function MaterialDetailPage({
               <CardTitle>物资信息</CardTitle>
             </CardHeader>
             <CardContent>
-              <dl className="grid gap-4 sm:grid-cols-2">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-4 [overflow-wrap:anywhere]">
                 <Info label="名称" value={material.name} />
                 <Info
                   label="价格"
@@ -112,7 +112,7 @@ export default async function MaterialDetailPage({
                   台账中的在用关系以最近一次成功扫码为准。
                 </p>
               </div>
-              <Badge variant={material.activeLoan ? "secondary" : "default"}>
+              <Badge variant={material.deletedAt ? "neutral" : material.activeLoan ? "info" : "success"}>
                 {material.deletedAt ? "已删除" : material.activeLoan ? "使用中" : "可领用"}
               </Badge>
             </CardHeader>

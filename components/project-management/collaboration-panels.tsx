@@ -376,7 +376,7 @@ function RiskGroup({
 
 function RiskItem({ risk, onResolve }: { risk: RiskItemDto; onResolve?: () => void }) {
   return (
-    <article className={cn("min-w-0 rounded-lg border p-3", risk.status === "ACTIVE" ? "border-amber-300 bg-amber-50/60" : "border-border bg-muted/30")}>
+    <article className={cn("min-w-0 rounded-lg border p-3", risk.status === "ACTIVE" ? "border-warning-border bg-warning-soft/60" : "border-border bg-muted/30")}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         {risk.target.type === "TASK" ? (
           <Link className="min-w-0 break-words text-xs font-medium text-primary hover:underline" href={routes.progress.taskDetail(risk.target.id)}>{risk.target.name}</Link>
@@ -386,7 +386,7 @@ function RiskItem({ risk, onResolve }: { risk: RiskItemDto; onResolve?: () => vo
       <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{risk.content}</p>
       <p className="mt-2 break-words text-xs text-muted-foreground">{risk.createdByName} · {formatDateTime(risk.createdAt)}</p>
       {risk.status === "RESOLVED" && (
-        <div className="mt-2 rounded-md bg-emerald-50 p-2 text-xs text-emerald-900">
+        <div className="mt-2 rounded-md bg-success-soft p-2 text-xs text-success">
           <p className="whitespace-pre-wrap break-words">{risk.resolveNote}</p>
           <p className="mt-1">{risk.resolvedByName} · {formatDateTime(risk.resolvedAt)}</p>
         </div>
@@ -587,7 +587,7 @@ export function ActivityVersionPoller({ targetType, targetId, initialToken }: { 
 
 function InlineNotice({ notice }: { notice: Notice }) {
   if (!notice) return null;
-  return <p className={cn("mt-3 break-words rounded-md px-3 py-2 text-sm", notice.kind === "error" && "bg-destructive/10 text-destructive", notice.kind === "success" && "bg-emerald-50 text-emerald-800", notice.kind === "info" && "bg-muted text-muted-foreground")} role={notice.kind === "error" ? "alert" : "status"}>{notice.message}</p>;
+  return <p className={cn("mt-3 break-words rounded-md px-3 py-2 text-sm", notice.kind === "error" && "bg-destructive/10 text-destructive", notice.kind === "success" && "bg-success-soft text-success", notice.kind === "info" && "bg-muted text-muted-foreground")} role={notice.kind === "error" ? "alert" : "status"}>{notice.message}</p>;
 }
 
 function EmptyBox({ text }: { text: string }) { return <div className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{text}</div>; }

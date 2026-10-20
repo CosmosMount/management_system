@@ -40,16 +40,16 @@ export function OrderRejectionNotice({
     return (
       <div
         className={cn(
-          "flex gap-2.5 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2.5 dark:border-amber-900 dark:bg-amber-950/30",
+          "flex gap-2.5 rounded-lg border border-warning-border bg-warning-soft/80 px-3 py-2.5",
           className,
         )}
       >
-        <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
+        <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <div className="min-w-0 space-y-1">
-          <p className="text-base font-semibold text-amber-900 dark:text-amber-100">
+          <p className="text-base font-semibold text-warning">
             {title}
           </p>
-          <p className="text-base leading-relaxed text-amber-950 dark:text-amber-50">
+          <p className="text-base leading-relaxed text-warning">
             {reason}
           </p>
           {meta}
@@ -61,17 +61,17 @@ export function OrderRejectionNotice({
   return (
     <Card
       className={cn(
-        "gap-0 border-amber-200 bg-amber-50/80 py-0 dark:border-amber-900 dark:bg-amber-950/30",
+        "gap-0 border-warning-border bg-warning-soft/80 py-0",
         className,
       )}
     >
       <CardContent className="flex gap-2.5 py-3">
-        <MessageSquareWarning className="mt-1 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
+        <MessageSquareWarning className="mt-1 h-5 w-5 shrink-0 text-warning" />
         <div className="min-w-0 space-y-1.5">
-          <p className="text-base font-semibold text-amber-900 dark:text-amber-100">
+          <p className="text-base font-semibold text-warning">
             {title}
           </p>
-          <p className="text-base leading-relaxed text-amber-950 dark:text-amber-50">
+          <p className="text-base leading-relaxed text-warning">
             {reason}
           </p>
           {meta}

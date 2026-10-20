@@ -17,7 +17,7 @@ export function DeadlineRules() {
       aria-expanded={open}
       aria-controls={contentId}
       onClick={() => setOpen((current) => !current)}
-      className="cursor-pointer rounded text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      className="touch-hitbox cursor-pointer rounded text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
     >到期规则</button>
     <div id={contentId} hidden={!open} className="absolute left-0 top-full z-20 w-[min(20rem,calc(100vw-4rem))] pt-2">
       <div className="space-y-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-md">

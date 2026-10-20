@@ -1,4 +1,5 @@
 import { PageCommandBar } from "@/components/project-management/shell/page-command-bar";
+import { Callout } from "@/components/ui/callout";
 import { TaskList } from "@/components/project-management/task-list";
 import { buttonVariants } from "@/components/ui/button";
 import { ListFilterForm } from "@/components/project-management/list-filter-form";
@@ -88,9 +89,9 @@ export default async function ProgressTasksPage({
             <p className="text-sm text-muted-foreground">在这里查看和管理项目的任务进度，快速了解每个任务的状态。</p>
           </div>
           {firstParam(params.cursorError) === "1" && (
-            <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <Callout tone="warning" role="alert">
               任务列表已变化，已为你返回第一页。
-            </p>
+            </Callout>
           )}
           <ListFilterForm
             action={routes.progress.tasks}
@@ -102,7 +103,7 @@ export default async function ProgressTasksPage({
               { name: "status", label: "任务状态", value: statusValues.includes(status as (typeof statusValues)[number]) ? status : "", options: [{ value: "", label: "全部状态" }, ...statusValues.map((value) => ({ value, label: taskStatusLabels[value] }))] },
               { name: "priority", label: "任务优先级", value: priorityValues.includes(priority as (typeof priorityValues)[number]) ? priority : "", options: [{ value: "", label: "全部优先级" }, ...priorityValues.map((value) => ({ value, label: taskPriorityLabels[value] }))] },
             ]}
-            className="grid min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm lg:grid-cols-[minmax(0,1fr)_170px_140px_140px_auto_auto]"
+            className="grid min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 lg:grid-cols-[minmax(0,1fr)_170px_140px_140px_auto_auto]"
           />
           <TaskStats tasks={tasks.items} nowMs={getProgressRequestTime()} />
           <details data-testid="task-list-scope" className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -112,7 +113,7 @@ export default async function ProgressTasksPage({
             </p>
           </details>
           {tasks.hasMoreByQuery && (
-            <p className="text-sm text-amber-700" role="status">
+            <p className="text-sm text-warning" role="status">
               搜索结果较多，仅显示最相关的 50 条，请继续输入关键词缩小范围。
             </p>
           )}
@@ -134,13 +135,13 @@ export default async function ProgressTasksPage({
 
 function TaskStats({ tasks, nowMs }: { tasks: Awaited<ReturnType<typeof listTasks>>["items"]; nowMs: number }) {
   const stats = [
-    { label: "当前结果", value: tasks.length, tone: "text-slate-700", ring: "border-slate-300" },
-    { label: "进行中", value: tasks.filter((task) => task.status === "ACTIVE").length, tone: "text-blue-700", ring: "border-blue-500" },
-    { label: "已完成", value: tasks.filter((task) => task.status === "COMPLETED").length, tone: "text-emerald-700", ring: "border-emerald-500" },
-    { label: "已逾期", value: tasks.filter((task) => evaluateDeadline(task.currentNodeDeadline, nowMs) === "OVERDUE").length, tone: "text-red-700", ring: "border-red-500" },
-    { label: "未开始", value: tasks.filter((task) => task.status === "DRAFT").length, tone: "text-slate-600", ring: "border-slate-300" },
+    { label: "当前结果", value: tasks.length, tone: "text-foreground", ring: "border-border" },
+    { label: "进行中", value: tasks.filter((task) => task.status === "ACTIVE").length, tone: "text-info", ring: "border-primary" },
+    { label: "已完成", value: tasks.filter((task) => task.status === "COMPLETED").length, tone: "text-success", ring: "border-success" },
+    { label: "已逾期", value: tasks.filter((task) => evaluateDeadline(task.currentNodeDeadline, nowMs) === "OVERDUE").length, tone: "text-danger", ring: "border-danger" },
+    { label: "未开始", value: tasks.filter((task) => task.status === "DRAFT").length, tone: "text-muted-foreground", ring: "border-border" },
   ];
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{stats.map((stat) => <div key={stat.label} className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-sm"><span className={`flex size-12 shrink-0 items-center justify-center rounded-full border-[6px] bg-background text-sm font-semibold ${stat.ring} ${stat.tone}`}>{stat.value}</span><div><p className="text-sm text-muted-foreground">{stat.label}</p><p className={`text-xl font-semibold ${stat.tone}`}>{stat.value}</p></div></div>)}</div>;
+  return <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">{stats.map((stat) => <div key={stat.label} className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 first:col-span-2 sm:gap-4 sm:px-4 xl:first:col-span-1"><span className={`flex size-10 shrink-0 items-center justify-center rounded-full border-[5px] sm:size-12 sm:border-[6px] bg-card text-sm font-semibold ${stat.ring} ${stat.tone}`}>{stat.value}</span><div><p className="text-sm text-muted-foreground">{stat.label}</p><p className={`text-xl font-semibold ${stat.tone}`}>{stat.value}</p></div></div>)}</div>;
 }
 
 function firstParam(value: string | string[] | undefined) {

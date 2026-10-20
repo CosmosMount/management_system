@@ -3,10 +3,14 @@ import test from "node:test";
 import {
   applyAnchorGroupMove,
   applyComposerBatchMove,
+  applyLiveInspectorUpdate,
   composerBatchMoveEntityIds,
   editableComposerEntityIds,
+  inspectorDraftForEntity,
   normalizeComposerSeed,
+  renderAtLocal,
 } from "../components/project-management/task-composer-plan-state";
+import { sanitizeRecoveredComposerState } from "../components/project-management/task-composer-local-draft";
 import {
   TASK_COMPOSER_START_ID,
   type TaskComposerSeed,
@@ -191,12 +195,12 @@ test("Revision carry-forward nodes never join a group while editable candidate n
   const state = revisionComposerSeed();
   assert.deepEqual(
     editableComposerEntityIds(state),
-    ["milestone-2", "milestone-3", "revision-current", state.termination.id],
+    ["milestone-2", "milestone-3", state.termination.id],
   );
 
   const result = applyAnchorGroupMove(
     state,
-    moveRequest("revision-current", "2026-09-05T09:00", DAY_MS),
+    moveRequest("milestone-2", "2026-09-07T09:00", DAY_MS),
     [
       TASK_COMPOSER_START_ID,
       "milestone-1",
@@ -209,7 +213,7 @@ test("Revision carry-forward nodes never join a group while editable candidate n
 
   assert.deepEqual(
     new Set(result.movedEntityIds),
-    new Set(["revision-current", "milestone-2"]),
+    new Set(["milestone-2"]),
   );
   assert.equal(result.state.plannedStartAt, state.plannedStartAt);
   assert.equal(
@@ -217,7 +221,7 @@ test("Revision carry-forward nodes never join a group while editable candidate n
     milestoneAt(state, "milestone-1"),
   );
   assert.equal(result.state.revision?.carriedAnchors[0]?.revisionAt, "2026-09-03T09:00");
-  assert.equal(result.state.revision?.revisionAt, "2026-09-05T09:00");
+  assert.equal(result.state.revision?.revisionAt, state.revision?.revisionAt);
   assert.equal(milestoneAt(result.state, "milestone-2"), "2026-09-07T09:00");
 });
 
@@ -272,23 +276,22 @@ test("Revision batch move excludes carry-forward nodes and rejects crossing the 
 
   const later = applyComposerBatchMove(state, {
     mode: "FOLLOWING",
-    referenceEntityId: "revision-current",
+    referenceEntityId: "milestone-2",
     direction: "LATER",
     days: 1,
   });
   if (!later.ok) assert.fail(later.message);
   assert.deepEqual(later.movedEntityIds, [
-    "revision-current",
     "milestone-2",
     "milestone-3",
     state.termination.id,
   ]);
   assert.equal(later.state.revision?.carriedAnchors[0]?.revisionAt, "2026-09-03T09:00");
-  assert.equal(later.state.revision?.revisionAt, "2026-09-05T09:00");
+  assert.equal(later.state.revision?.revisionAt, state.revision?.revisionAt);
   assert.equal(milestoneAt(later.state, "milestone-2"), "2026-09-07T09:00");
 });
 
-test("Revision following range includes every editable node at the reference time", () => {
+test("Revision following range skips the fixed marker at the reference time", () => {
   const state = revisionComposerSeed();
   state.revision!.revisionAt = "2026-09-06T09:00";
   state.nodeMeta![state.revision!.markerId] = {
@@ -299,24 +302,72 @@ test("Revision following range includes every editable node at the reference tim
   assert.deepEqual(
     composerBatchMoveEntityIds(state, {
       mode: "FOLLOWING",
-      referenceEntityId: state.revision!.markerId,
+      referenceEntityId: "milestone-2",
     }),
     [
       "milestone-2",
-      "revision-current",
       "milestone-3",
       state.termination.id,
     ],
   );
   const result = applyComposerBatchMove(state, {
     mode: "FOLLOWING",
-    referenceEntityId: state.revision!.markerId,
+    referenceEntityId: "milestone-2",
     direction: "LATER",
     days: 1,
   });
   if (!result.ok) assert.fail(result.message);
-  assert.equal(result.state.revision?.revisionAt, "2026-09-07T09:00");
+  assert.equal(result.state.revision?.revisionAt, "2026-09-06T09:00");
   assert.equal(milestoneAt(result.state, "milestone-2"), "2026-09-07T09:00");
+});
+
+test("Revision time cannot move through drag, keyboard, batch or inspector updates", () => {
+  const state = revisionComposerSeed();
+  const before = structuredClone(state);
+  for (const selected of [["revision-current"], ["revision-current", "milestone-2"]]) {
+    const result = applyAnchorGroupMove(
+      state,
+      moveRequest("revision-current", "2026-09-05T09:00", DAY_MS),
+      selected,
+    );
+    assert.equal(result.ok, false);
+  }
+  for (const target of [
+    { mode: "FOLLOWING" as const, referenceEntityId: "revision-current" },
+    { mode: "SELECTED" as const, selectedEntityIds: ["revision-current", "milestone-2"] },
+  ]) {
+    assert.equal(applyComposerBatchMove(state, { ...target, direction: "LATER", days: 1 }).ok, false);
+  }
+  assert.deepEqual(state, before);
+
+  const draft = inspectorDraftForEntity(state, "revision-current");
+  if (draft?.kind !== "REVISION") assert.fail("Missing revision inspector");
+  draft.revision.revisionAt = "2026-09-08T09:00";
+  draft.revision.reason = "修改后的名称";
+  draft.revision.description = "修改后的详细内容";
+  const updated = applyLiveInspectorUpdate(state, draft);
+  assert.equal(updated.revision?.revisionAt, state.revision?.revisionAt);
+  assert.equal(updated.revision?.reason, "修改后的名称");
+  assert.equal(updated.revision?.description, "修改后的详细内容");
+});
+
+test("Revision local recovery restores authoritative time while preserving editable content", () => {
+  const authoritative = revisionComposerSeed();
+  const recovered = structuredClone(authoritative);
+  recovered.revision!.revisionAt = "2026-09-08T09:00";
+  recovered.revision!.reason = "恢复的名称";
+  recovered.revision!.description = "恢复的详细内容";
+  recovered.nodeMeta!["revision-current"]!.lastValidAt = "2026-09-08T09:00";
+  for (const mode of [
+    { kind: "CREATE_REVISION" as const, taskId: "task", basePlanVersionId: "base", baseVersionNo: 1, baseTaskLockVersion: 1 },
+    { kind: "RESUBMIT_REVISION" as const, taskId: "task", revisionNodeId: "revision", basePlanVersionId: "base", baseVersionNo: 1, baseTaskLockVersion: 1, targetVersionNo: 2, expectedTargetPlanUpdatedAt: "2026-09-04T09:00:00Z" },
+  ]) {
+    const restored = sanitizeRecoveredComposerState({ authoritative, recovered, mode, canManageMembers: false });
+    assert.equal(restored.revision?.revisionAt, authoritative.revision?.revisionAt);
+    assert.equal(renderAtLocal(restored, "revision-current"), authoritative.revision?.revisionAt);
+    assert.equal(restored.revision?.reason, "恢复的名称");
+    assert.equal(restored.revision?.description, "恢复的详细内容");
+  }
 });
 
 function composerSeed(): TaskComposerSeed {

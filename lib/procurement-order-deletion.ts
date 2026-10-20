@@ -21,6 +21,7 @@ export async function deletePurchaseOrderAsSuperAdministrator(
       select: { publicPath: true },
     });
     await tx.purchaseOrder.delete({ where: { id: orderId } });
+    await tx.procurementFileSequence.deleteMany({ where: { orderId } });
     return assets.map((asset) => asset.publicPath);
   });
 }

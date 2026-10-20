@@ -1,4 +1,5 @@
 import { NotificationCenterClient } from "@/components/project-management/notification-center-client";
+import { Callout } from "@/components/ui/callout";
 import { NotificationPreferencesClient } from "@/components/project-management/notification-preferences-client";
 import { PageCommandBar } from "@/components/project-management/shell/page-command-bar";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -96,16 +97,16 @@ export default async function ProgressNotificationsPage({
       <div className="mx-auto flex w-full min-w-0 max-w-[96rem] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
           <NotificationViewNavigation params={params} />
           {firstParam(params.cursorError) === "1" && (
-            <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <Callout tone="warning" role="alert">
               通知列表已变化，已为你返回第一页。
-            </p>
+            </Callout>
           )}
           <form className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4">
             <select
               name="category"
               defaultValue={category}
               aria-label="通知类型"
-              className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
+              className="h-9 rounded-lg border border-input bg-card px-3 text-sm"
             >
               <option value="">全部类型</option>
               {categories.map((value) => (

@@ -81,7 +81,7 @@ export default async function MaterialsPage({
         {!actor.isActive && (
           <p
             role="alert"
-            className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+            className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-foreground"
           >
             当前账号已停用，只能查看物资台账，不能登记、领用或归还。
           </p>
@@ -89,7 +89,7 @@ export default async function MaterialsPage({
 
         <section
           aria-label="物资状态概览"
-          className="grid gap-3 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3"
         >
           <MetricCard
             label="全部物资"
@@ -120,7 +120,7 @@ export default async function MaterialsPage({
             name="techGroup"
             defaultValue={techGroup ?? ""}
             aria-label="所属技术组"
-            className="h-8 min-w-0 rounded-lg border border-input bg-background px-2 text-sm"
+            className="h-9 min-w-0 rounded-lg border border-input bg-card px-3 text-sm"
           >
             <option value="">全部技术组</option>
             {TECH_GROUP_OPTIONS.map((group) => (
@@ -133,7 +133,7 @@ export default async function MaterialsPage({
             name="status"
             defaultValue={status ?? ""}
             aria-label="使用状态"
-            className="h-8 min-w-0 rounded-lg border border-input bg-background px-2 text-sm"
+            className="h-9 min-w-0 rounded-lg border border-input bg-card px-3 text-sm"
           >
             <option value="">全部状态</option>
             <option value="AVAILABLE">可领用</option>
@@ -172,7 +172,7 @@ export default async function MaterialsPage({
                         </Badge>
                       )}
                       <Badge
-                        variant={material.activeLoan ? "secondary" : "default"}
+                        variant={material.activeLoan ? "info" : "success"}
                       >
                         {material.activeLoan ? "使用中" : "可领用"}
                       </Badge>
@@ -221,7 +221,7 @@ export default async function MaterialsPage({
           </MaterialBatchPrinter>
         )}
         {result.hasMore && (
-          <p role="status" className="text-sm text-amber-700">
+          <p role="status" className="text-sm text-warning">
             当前最多显示 100 件物资，请使用名称或技术组筛选缩小范围。
           </p>
         )}
