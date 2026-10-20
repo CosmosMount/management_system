@@ -87,7 +87,7 @@ export function SystemSyncPanel({
           同步飞书通讯录
         </Button>
       </CardHeader>
-      <CardContent className="grid min-w-0 gap-3 sm:grid-cols-3">
+      <CardContent className="grid min-w-0 grid-cols-3 gap-2 sm:gap-3">
         <SystemStat label="当前用户" value={`${userCount} 人`} />
         <SystemStat label="角色记录" value={`${roleCount} 条`} />
         <SystemStat

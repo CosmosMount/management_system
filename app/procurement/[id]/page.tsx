@@ -162,7 +162,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
         actions={
           <div
             id="approval"
-            className="flex flex-wrap items-center justify-end gap-2 scroll-mt-20"
+            className="flex flex-wrap items-center justify-start gap-2 scroll-mt-20 lg:justify-end"
           >
             <OrderStatusBadge status={order.status} />
             {order.isWorkshopFee && (

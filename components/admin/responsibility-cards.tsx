@@ -74,7 +74,7 @@ export function TeamResponsibilitiesCard(props: ResponsibilityCardProps) {
               {TEAM_OPTIONS.map((team) => (
                 <TableRow key={team}>
                   <TableCell data-label="车组" className="font-medium">{team}</TableCell>
-                  <TableCell data-label="报销车组组长">
+                  <TableCell data-label="报销车组组长" data-stack>
                     <ResponsibilityCell
                       scope={team}
                       scopeKind="team"
@@ -86,7 +86,7 @@ export function TeamResponsibilitiesCard(props: ResponsibilityCardProps) {
                       onRemove={onRemove}
                     />
                   </TableCell>
-                  <TableCell data-label="报销员">
+                  <TableCell data-label="报销员" data-stack>
                     <ResponsibilityCell
                       scope={team}
                       scopeKind="team"
@@ -137,7 +137,7 @@ export function TechGroupResponsibilitiesCard(props: ResponsibilityCardProps) {
               {TECH_GROUP_OPTIONS.map((techGroup) => (
                 <TableRow key={techGroup}>
                   <TableCell data-label="技术组" className="font-medium">{techGroup}</TableCell>
-                  <TableCell data-label="报销技术组组长">
+                  <TableCell data-label="报销技术组组长" data-stack>
                     <ResponsibilityCell
                       scope={techGroup}
                       scopeKind="techGroup"
@@ -149,7 +149,7 @@ export function TechGroupResponsibilitiesCard(props: ResponsibilityCardProps) {
                       onRemove={onRemove}
                     />
                   </TableCell>
-                  <TableCell data-label="指导老师">
+                  <TableCell data-label="指导老师" data-stack>
                     <ResponsibilityCell
                       scope={techGroup}
                       scopeKind="techGroup"

@@ -75,7 +75,7 @@ export default async function MaterialDetailPage({
               <CardTitle>物资信息</CardTitle>
             </CardHeader>
             <CardContent>
-              <dl className="grid gap-4 sm:grid-cols-2">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-4 [overflow-wrap:anywhere]">
                 <Info label="名称" value={material.name} />
                 <Info
                   label="价格"

@@ -194,6 +194,23 @@
   }
 }
 
+/* 文字链接等小控件在触屏上向外扩展可点区域（不改变排版），避免误触相邻元素时仅用于孤立控件。 */
+.touch-hitbox {
+  position: relative;
+}
+@media (pointer: coarse) {
+  .touch-hitbox::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem -0.25rem;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
 @media (min-width: 1024px) {
   body {
     padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));

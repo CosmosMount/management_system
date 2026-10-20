@@ -117,13 +117,13 @@ export function ApplyFormItems({
           return (
             <div
               key={field.id}
-              className={`grid gap-3 rounded-lg border p-4 sm:grid-cols-6 ${
+              className={`grid grid-cols-2 gap-3 rounded-lg border p-4 sm:grid-cols-6 ${
                 itemKindNeedsImage(itemKind) && !hasPreview
                   ? "border-warning/60 bg-warning-soft/50"
                   : "border-border/60 bg-muted/30"
               }`}
             >
-              <div className="space-y-2 sm:col-span-2">
+              <div className="col-span-2 space-y-2 sm:col-span-2">
                 <Label htmlFor={`${itemPrefix}-name`}>物品名称</Label>
                 <Input
                   id={`${itemPrefix}-name`}
@@ -137,7 +137,7 @@ export function ApplyFormItems({
                   </p>
                 )}
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="col-span-2 space-y-2 sm:col-span-2">
                 <Label htmlFor={`${itemPrefix}-spec`}>规格</Label>
                 <Input
                   id={`${itemPrefix}-spec`}
@@ -151,7 +151,7 @@ export function ApplyFormItems({
                   </p>
                 )}
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="col-span-2 space-y-2 sm:col-span-2">
                 <Label htmlFor={`${itemPrefix}-kind`}>物品种类</Label>
                 <Controller
                   control={form.control}
@@ -197,7 +197,7 @@ export function ApplyFormItems({
               </div>
 
               {itemKindNeedsLink(itemKind) ? (
-                <div className="space-y-2 sm:col-span-6">
+                <div className="col-span-2 space-y-2 sm:col-span-6">
                   <Label htmlFor={`${itemPrefix}-link`}>采购链接</Label>
                   <Input
                     id={`${itemPrefix}-link`}
@@ -215,7 +215,7 @@ export function ApplyFormItems({
               ) : null}
 
               {itemKind === "PROCESSING_FEE" ? (
-                <div className="space-y-2 sm:col-span-6">
+                <div className="col-span-2 space-y-2 sm:col-span-6">
                   <Label htmlFor={`${itemPrefix}-vendor`}>加工商</Label>
                   <Controller
                     control={form.control}
@@ -237,7 +237,7 @@ export function ApplyFormItems({
               ) : null}
 
               {itemKindNeedsImage(itemKind) ? (
-                <div className="space-y-2 sm:col-span-6">
+                <div className="col-span-2 space-y-2 sm:col-span-6">
                   <Label htmlFor={`${itemPrefix}-image`}>
                     参考图片（最多 {MAX_ITEM_REFERENCE_IMAGE_COUNT} 张）
                   </Label>
@@ -406,7 +406,7 @@ export function ApplyFormItems({
                   </p>
                 )}
               </div>
-              <div className="space-y-2 sm:col-span-6">
+              <div className="col-span-2 space-y-2 sm:col-span-6">
                 <p className="text-sm text-muted-foreground">
                   单价（自动计算）：¥
                   {(() => {
@@ -416,7 +416,7 @@ export function ApplyFormItems({
                   })()}
                 </p>
               </div>
-              <div className="flex items-end sm:col-span-6">
+              <div className="col-span-2 flex items-end sm:col-span-6">
                 <Button
                   type="button"
                   variant="ghost"

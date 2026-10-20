@@ -42,9 +42,9 @@ export function TaskList({ tasks }: { tasks: TaskListItem[] }) {
             <div className="col-span-2 flex min-w-0 items-start gap-3 xl:col-span-1">
               <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-lg font-semibold text-primary">{task.title.slice(0, 1)}</div>
               <div className="min-w-0">
-                <Link href={routes.progress.taskDetail(task.id)} className="block break-words text-[15px] font-semibold text-foreground hover:text-primary hover:underline [overflow-wrap:anywhere] xl:truncate">{task.title}</Link>
+                <Link href={routes.progress.taskDetail(task.id)} className="block break-words text-base font-semibold text-foreground hover:text-primary hover:underline [overflow-wrap:anywhere] xl:truncate">{task.title}</Link>
                 <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  {task.project ? <Link href={routes.progress.projectDetail(task.project.id)} className="inline-flex min-w-0 items-center gap-1 hover:text-primary"><ProjectAvatar name={task.project.name} avatarPath={task.project.avatarPath} className="size-4" /><span className="truncate">所属项目：{task.project.name}</span></Link> : <span>未关联项目</span>}
+                  {task.project ? <Link href={routes.progress.projectDetail(task.project.id)} className="inline-flex min-w-0 items-center gap-1 py-1 hover:text-primary"><ProjectAvatar name={task.project.name} avatarPath={task.project.avatarPath} className="size-4" /><span className="truncate">所属项目：{task.project.name}</span></Link> : <span>未关联项目</span>}
                   <span aria-hidden="true">·</span><span>#{task.id.slice(0, 6).toUpperCase()}</span>
                 </div>
                 <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{task.description || "暂无任务描述"}</p>
@@ -55,7 +55,7 @@ export function TaskList({ tasks }: { tasks: TaskListItem[] }) {
             <OwnerAvatarGroup owners={owners} label="任务负责人" />
             <div className="min-w-0 break-words text-muted-foreground [overflow-wrap:anywhere] xl:truncate" title={node}><span className="mb-1 block text-xs xl:hidden">当前节点</span>{node}</div>
             <div className="min-w-0 text-muted-foreground"><span className="mb-1 block text-xs xl:hidden">计划时间</span><div>{plannedAt ? formatDateTime(plannedAt) : "未设置"}</div><NodeDeadline target={task.currentNodeDeadline} className="mt-1" /></div>
-            <div className="flex items-center gap-2"><Link href={routes.progress.taskDetail(task.id)} className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-primary hover:underline">打开工作台<ArrowRight className="size-4" /></Link></div>
+            <div className="flex items-center gap-2"><Link href={routes.progress.taskDetail(task.id)} className="touch-hitbox inline-flex items-center gap-1 whitespace-nowrap font-medium text-primary hover:underline">打开工作台<ArrowRight className="size-4" /></Link></div>
           </article>
         );
       })}

@@ -111,12 +111,12 @@ export function ProcurementSummaryTable({ rows }: Props) {
         </p>
       </div>
       <div className="flex w-full flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">按组别查看：</span>
+        <span className="w-full text-sm text-muted-foreground sm:w-auto">按组别查看：</span>
         <Select
           value={teamFilter}
           onValueChange={(value) => { if (value) { setTeamFilter(value); if (value !== ALL_TEAMS) setTeamExportError(""); } }}
         >
-          <SelectTrigger id="procurement-summary-team" aria-label="按车组筛选" className="w-[140px]" aria-invalid={Boolean(teamExportError)} aria-describedby={teamExportError ? "procurement-summary-team-error" : undefined}>
+          <SelectTrigger id="procurement-summary-team" aria-label="按车组筛选" className="w-[calc(50%-0.25rem)] sm:w-[140px]" aria-invalid={Boolean(teamExportError)} aria-describedby={teamExportError ? "procurement-summary-team-error" : undefined}>
             <SelectValue placeholder="全部车组" />
           </SelectTrigger>
           <SelectContent>
@@ -133,7 +133,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
           value={techGroupFilter}
           onValueChange={(value) => value && setTechGroupFilter(value)}
         >
-          <SelectTrigger aria-label="按技术组筛选" className="w-[140px]">
+          <SelectTrigger aria-label="按技术组筛选" className="w-[calc(50%-0.25rem)] sm:w-[140px]">
             <SelectValue placeholder="全部技术组" />
           </SelectTrigger>
           <SelectContent>
@@ -163,7 +163,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
             共 {filteredRows.length} 条
           </span>
         )}
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap">
           <Button
             type="button"
             variant="outline"

@@ -203,7 +203,7 @@ export default async function ProjectDetailPage({
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   href={routes.progress.projects}
-                  className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                  className="touch-hitbox inline-flex items-center gap-1 text-sm text-primary hover:underline"
                 >
                   <ArrowLeft className="size-4" aria-hidden="true" />全部项目
                 </Link>

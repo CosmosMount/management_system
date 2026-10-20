@@ -79,7 +79,7 @@ export function MeetingFilterForm({ initialValues }: { initialValues: Record<str
       <div className="min-w-0 space-y-2"><Label htmlFor="meeting-task-mode">关联任务</Label><select id="meeting-task-mode" className={selectClass} value={values.taskId === "none" ? "none" : "all"} onChange={(event) => update("taskId", event.target.value === "none" ? "none" : "")}><option value="all">全部 / 选择任务</option><option value="none">未关联任务</option></select><TaskSelect inputId="meeting-task" ariaLabel="选择关联任务" value={values.taskId && values.taskId !== "none" ? values.taskId : null} onValueChange={(value) => update("taskId", value ?? "")} disabled={pending || values.taskId === "none"} placeholder="搜索关联任务" /></div>
     </fieldset>
     {error && <p id="meeting-filter-error" role="alert" className="text-sm text-destructive">{error}</p>}
-    <div className="flex flex-wrap items-center gap-3"><Button type="submit" disabled={pending}>{pending ? "筛选中…" : "筛选"}</Button><Link href={routes.progress.meetings} className="text-sm text-primary hover:underline" onClick={(event) => {
+    <div className="flex flex-wrap items-center gap-3"><Button type="submit" disabled={pending}>{pending ? "筛选中…" : "筛选"}</Button><Link href={routes.progress.meetings} className="touch-hitbox text-sm text-primary hover:underline" onClick={(event) => {
       if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
         setValues({});
         setError("");

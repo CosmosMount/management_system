@@ -71,7 +71,7 @@ export function ListFilterForm({
         </select>
       ))}
       <Button type="submit" disabled={isPending} aria-label="筛选">{isPending ? "筛选中…" : "筛选"}</Button>
-      <Link href={action} aria-label="重置为默认筛选" className="text-sm text-primary hover:underline" onClick={(event) => {
+      <Link href={action} aria-label="重置为默认筛选" className="touch-hitbox text-sm text-primary hover:underline" onClick={(event) => {
         if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setDraft(null);
       }}>重置</Link>
     </form>

@@ -253,14 +253,14 @@ export function TaskWorkbench({
         <div className="grid min-w-0 gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,auto)] lg:items-start">
           <div className="contents">
             <div className="flex flex-wrap items-center gap-2">
-              <Link href={routes.progress.tasks} className="text-sm text-primary hover:underline">
+              <Link href={routes.progress.tasks} className="touch-hitbox text-sm text-primary hover:underline">
                 ← 全部任务
               </Link>
               <Badge variant={taskStatusTones[task.status]}>{taskStatusLabels[task.status]}</Badge>
               <Badge variant="secondary">{taskPriorityLabels[task.priority]}</Badge>
               <Badge variant="outline">计划 v{workspace.currentPlan.versionNo}</Badge>
               {task.project && (
-                <Link href={routes.progress.projectDetail(task.project.id)} className="text-sm font-medium text-primary hover:underline">
+                <Link href={routes.progress.projectDetail(task.project.id)} className="touch-hitbox text-sm font-medium text-primary hover:underline">
                   项目：{task.project.name}
                 </Link>
               )}

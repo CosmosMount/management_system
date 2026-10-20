@@ -188,7 +188,7 @@ export default async function ProgressPage({
                 <h2 id="my-action-inbox-title" className="font-medium">我的待办</h2>
                 <p className="mt-1 text-sm text-muted-foreground">当前需要推进或审批的事项</p>
               </div>
-              <Link href={routes.progress.approvals} className="shrink-0 rounded text-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">查看全部</Link>
+              <Link href={routes.progress.approvals} className="touch-hitbox shrink-0 rounded text-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">查看全部</Link>
             </div>
             <ActionInbox initialPage={inbox} compact />
           </section>
@@ -229,7 +229,7 @@ export default async function ProgressPage({
                 <p className="mt-1 break-words text-muted-foreground">{notification.summary || "无摘要"}</p>
               </div>
             ))}
-            <Link href={routes.progress.notifications} className="mt-1 text-sm text-primary hover:underline">打开通知中心与通知偏好</Link>
+            <Link href={routes.progress.notifications} className="touch-hitbox mt-1 text-sm text-primary hover:underline">打开通知中心与通知偏好</Link>
           </div>
         </details>
       </div>

@@ -115,7 +115,7 @@ export default async function HomePage() {
                 <h2 id="home-pending-title" className="text-base font-semibold">
                   待我处理
                 </h2>
-                <Link href={routes.procurement.pending} className="text-13 text-primary hover:underline">
+                <Link href={routes.procurement.pending} className="touch-hitbox text-13 text-primary hover:underline">
                   全部
                 </Link>
               </div>
