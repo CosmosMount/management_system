@@ -1,4 +1,5 @@
 import { PageCommandBar } from "@/components/project-management/shell/page-command-bar";
+import { Callout } from "@/components/ui/callout";
 import { TaskList } from "@/components/project-management/task-list";
 import { buttonVariants } from "@/components/ui/button";
 import { ListFilterForm } from "@/components/project-management/list-filter-form";
@@ -88,9 +89,9 @@ export default async function ProgressTasksPage({
             <p className="text-sm text-muted-foreground">在这里查看和管理项目的任务进度，快速了解每个任务的状态。</p>
           </div>
           {firstParam(params.cursorError) === "1" && (
-            <p role="alert" className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning">
+            <Callout tone="warning" role="alert">
               任务列表已变化，已为你返回第一页。
-            </p>
+            </Callout>
           )}
           <ListFilterForm
             action={routes.progress.tasks}

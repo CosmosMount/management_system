@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 import { auth } from "@/lib/auth";
 import { LiveAutoRefresh } from "@/components/live-auto-refresh";
 import { OrderActions } from "@/components/order-actions";
@@ -45,7 +46,6 @@ import {
   canNotifyProcurementApprover,
   getUserRoles,
   isSuperAdmin,
-  statusLabels,
 } from "@/lib/permissions";
 import { canViewProcurementOrder } from "@/lib/procurement-visibility";
 import { resolveProcurementHandlerNames } from "@/lib/procurement-order-handlers";
@@ -164,11 +164,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
             id="approval"
             className="flex flex-wrap items-center justify-end gap-2 scroll-mt-20"
           >
-            <Badge
-              variant={order.status === "REJECTED" ? "destructive" : "default"}
-            >
-              {statusLabels[order.status]}
-            </Badge>
+            <OrderStatusBadge status={order.status} />
             {order.isWorkshopFee && (
               <Badge variant="secondary">工坊加工费</Badge>
             )}

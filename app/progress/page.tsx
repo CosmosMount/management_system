@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Callout } from "@/components/ui/callout";
 import { redirect } from "next/navigation";
 import { AlertTriangle, Bell, CheckSquare2, ClipboardList } from "lucide-react";
 import { ActionInbox } from "@/components/project-management/action-inbox";
@@ -141,9 +142,9 @@ export default async function ProgressPage({
       />
       <div className="mx-auto flex w-full min-w-0 max-w-[96rem] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         {firstParam(params.focusError) === "1" && (
-          <p className="rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-sm text-warning" role="status">
+          <Callout tone="warning" role="status">
             无法定位该时间对象，请确认链接仍然有效且你有权查看。
-          </p>
+          </Callout>
         )}
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="工作指标">

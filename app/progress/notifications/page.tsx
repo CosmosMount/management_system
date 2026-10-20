@@ -1,4 +1,5 @@
 import { NotificationCenterClient } from "@/components/project-management/notification-center-client";
+import { Callout } from "@/components/ui/callout";
 import { NotificationPreferencesClient } from "@/components/project-management/notification-preferences-client";
 import { PageCommandBar } from "@/components/project-management/shell/page-command-bar";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -96,9 +97,9 @@ export default async function ProgressNotificationsPage({
       <div className="mx-auto flex w-full min-w-0 max-w-[96rem] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
           <NotificationViewNavigation params={params} />
           {firstParam(params.cursorError) === "1" && (
-            <p role="alert" className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning">
+            <Callout tone="warning" role="alert">
               通知列表已变化，已为你返回第一页。
-            </p>
+            </Callout>
           )}
           <form className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4">
             <select

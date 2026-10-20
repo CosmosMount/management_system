@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 import {
   Table,
   TableBody,
@@ -9,7 +10,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import {
@@ -22,7 +22,6 @@ import {
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
-import { statusLabels } from "@/lib/permissions-client";
 import { routes } from "@/lib/routes";
 import { PurchaseItemReferenceCell } from "@/components/purchase-item-reference-cell";
 import { formatPurchaseItemKind } from "@/lib/purchase-item-kind";
@@ -234,9 +233,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
                   <TableCell>{row.team}</TableCell>
                   <TableCell>{row.techGroup}</TableCell>
                   <TableCell>
-                    <Badge variant="secondary">
-                      {statusLabels[row.status]}
-                    </Badge>
+                    <OrderStatusBadge status={row.status} />
                   </TableCell>
                   <TableCell>{row.itemName}</TableCell>
                   <TableCell className="text-muted-foreground">

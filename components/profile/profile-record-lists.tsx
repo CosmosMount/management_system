@@ -1,7 +1,6 @@
 import { Fragment } from "react";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { statusLabels } from "@/lib/permissions-client";
 import type { ProfileOrderRow } from "@/lib/profile-records";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -90,9 +89,7 @@ export function ProfileOrderList({ orders }: { orders: ProfileOrderRow[] }) {
                       {formatUpdatedAt(order.updatedAt)}
                     </p>
                   </div>
-                  <Badge className="shrink-0" variant={order.isActive ? "default" : "secondary"}>
-                    {statusLabels[order.status]}
-                  </Badge>
+                  <OrderStatusBadge status={order.status} />
                 </Link>
               </li>
             </Fragment>

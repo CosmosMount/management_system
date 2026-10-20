@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Callout } from "@/components/ui/callout";
 import { NodeDeadline } from "@/components/project-management/node-deadline";
 import type { CurrentNodeDeadline } from "@/lib/project-management/current-node-deadline";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -315,9 +316,9 @@ export function ProjectDetailWorkspace({
           </p>
         </div>
         {timelineFocusError && (
-          <p className="mt-3 rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-sm text-warning" role="status">
+          <Callout tone="warning" role="status" className="mt-3">
             {timelineFocusError}
-          </p>
+          </Callout>
         )}
         {timelineError || resourceTimelineError ? (
           <div

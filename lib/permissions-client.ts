@@ -277,6 +277,23 @@ export const statusLabels: Record<OrderStatus, string> = {
   REIMBURSEMENT_CLOSED: "报销已关闭",
 };
 
+/** 订单状态在界面上的语义色，与 Badge 的 tone 变体一一对应。 */
+export const statusTones: Record<
+  OrderStatus,
+  "neutral" | "info" | "warning" | "success" | "danger"
+> = {
+  DRAFT: "neutral",
+  MANAGEMENT_REVIEW: "info",
+  TEACHER_REVIEW: "info",
+  PURCHASE_APPROVED: "warning",
+  PENDING_APPLICANT_DOCS: "warning",
+  PENDING_FINANCE_REVIEW: "warning",
+  PENDING_APPLICANT_CONFIRM: "warning",
+  COMPLETED: "success",
+  REJECTED: "danger",
+  REIMBURSEMENT_CLOSED: "neutral",
+};
+
 export const roleLabels: Record<UserRoleType, string> = {
   SUPER_ADMIN: "超级管理员",
   TEAM_ADMIN: "车组组长",
