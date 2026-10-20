@@ -76,8 +76,7 @@ export function ProfileOrderList({ orders }: { orders: ProfileOrderRow[] }) {
                 <Link
                   href={routes.procurement.detail(order.id)}
                   className={cn(
-                    "flex min-w-0 flex-col items-start justify-between gap-3 rounded-lg border p-3 transition-colors hover:border-primary/30 sm:flex-row sm:items-center",
-                    order.isActive && "border-primary/20 bg-primary/5",
+                    "flex min-w-0 flex-col items-start justify-between gap-3 rounded-lg border p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/30 sm:flex-row sm:items-center",
                   )}
                 >
                   <div className="min-w-0 pr-3">

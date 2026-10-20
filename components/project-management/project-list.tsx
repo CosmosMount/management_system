@@ -24,13 +24,13 @@ const statusClasses = {
 const columns = "grid-cols-2 xl:grid-cols-[minmax(12rem,1.1fr)_minmax(0,2.4fr)_minmax(10rem,1.1fr)_5.5rem_6.5rem_6rem_4rem]";
 const dateFormatter = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Shanghai" });
 const relativeFormatter = new Intl.RelativeTimeFormat("zh-CN", { numeric: "auto" });
+// 默认项目头像按 ID 取分类色，避免与成功/警告/危险等语义色混淆。
 const avatarClasses = [
-  "bg-info-soft text-info ring-info-border",
-  "bg-success-soft text-success ring-success-border",
-  "bg-violet-50 text-violet-600 ring-violet-100",
-  "bg-danger-soft text-danger ring-danger-border",
-  "bg-teal-50 text-teal-600 ring-teal-100",
-  "bg-warning-soft text-warning ring-warning-border",
+  "bg-[color-mix(in_oklch,var(--chart-1)_12%,white)] text-[var(--chart-1)] ring-[color-mix(in_oklch,var(--chart-1)_25%,white)]",
+  "bg-[color-mix(in_oklch,var(--chart-2)_12%,white)] text-[var(--chart-2)] ring-[color-mix(in_oklch,var(--chart-2)_25%,white)]",
+  "bg-[color-mix(in_oklch,var(--chart-3)_12%,white)] text-[var(--chart-3)] ring-[color-mix(in_oklch,var(--chart-3)_25%,white)]",
+  "bg-[color-mix(in_oklch,var(--chart-4)_12%,white)] text-[var(--chart-4)] ring-[color-mix(in_oklch,var(--chart-4)_25%,white)]",
+  "bg-[color-mix(in_oklch,var(--chart-5)_12%,white)] text-[var(--chart-5)] ring-[color-mix(in_oklch,var(--chart-5)_25%,white)]",
 ];
 
 export function ProjectList({ projects }: { projects: ProjectListItem[] }) {

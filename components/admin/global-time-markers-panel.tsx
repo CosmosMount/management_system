@@ -301,7 +301,7 @@ export function AdminGlobalTimeMarkersPanel({
     >
       {externalConflict && (
         <div
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-foreground"
           role="alert"
         >
           <span className="min-w-0 flex-1">

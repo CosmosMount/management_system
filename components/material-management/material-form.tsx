@@ -169,7 +169,7 @@ export function MaterialForm() {
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6">
+    <div className="w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
       <Card>
         <CardHeader>
           <CardTitle>基本信息</CardTitle>

@@ -89,7 +89,7 @@ export function ResourcePlannerCanvasView({
 
       {canvasModel.rangeClipped && canvasModel.fullRange && (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-sm text-warning"
+          className="flex flex-wrap items-center gap-2 rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-sm text-foreground"
           role="status"
         >
           <span className="min-w-0 flex-1">

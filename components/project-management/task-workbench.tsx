@@ -48,6 +48,7 @@ import {
   formatDateTime,
   taskPriorityLabels,
   taskStatusLabels,
+  taskStatusTones,
 } from "@/lib/project-management/labels";
 import type { TaskLifecycleViews } from "@/lib/project-management/queries/task-lifecycle-queries";
 import type { TaskWorkspace } from "@/lib/project-management/queries/task-queries";
@@ -255,7 +256,7 @@ export function TaskWorkbench({
               <Link href={routes.progress.tasks} className="text-sm text-primary hover:underline">
                 ← 全部任务
               </Link>
-              <Badge>{taskStatusLabels[task.status]}</Badge>
+              <Badge variant={taskStatusTones[task.status]}>{taskStatusLabels[task.status]}</Badge>
               <Badge variant="secondary">{taskPriorityLabels[task.priority]}</Badge>
               <Badge variant="outline">计划 v{workspace.currentPlan.versionNo}</Badge>
               {task.project && (
@@ -403,7 +404,7 @@ export function TaskWorkbench({
 
       {approvalBlocked && (
         <section
-          className="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning"
+          className="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-sm text-foreground"
           role="status"
           data-testid="task-approval-gate"
         >

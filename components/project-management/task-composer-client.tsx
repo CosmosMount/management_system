@@ -834,7 +834,7 @@ export function TaskComposerClient({
       </Dialog>
 
       {recovery?.kind === "VALID" && (
-        <div className="border-b border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning sm:px-6 lg:px-8">
+        <div className="border-b border-warning-border bg-warning-soft px-4 py-3 text-sm text-foreground sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[110rem] flex-wrap items-center justify-between gap-3">
             <p>
               检测到 {formatSavedAt(recovery.draft.savedAt)} 保存的未完成草稿。当前页面不会覆盖它。
@@ -889,7 +889,7 @@ export function TaskComposerClient({
       )}
 
       {recovery?.kind === "INCOMPATIBLE" && (
-        <div className="border-b border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning sm:px-6 lg:px-8">
+        <div className="border-b border-warning-border bg-warning-soft px-4 py-3 text-sm text-foreground sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[110rem] flex-wrap items-center justify-between gap-3">
             <p>{recovery.reason}</p>
             <div className="flex flex-wrap gap-2">

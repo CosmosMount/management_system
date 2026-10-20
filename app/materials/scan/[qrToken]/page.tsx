@@ -79,7 +79,7 @@ export default async function MaterialScanPage({
             {!actor.isActive ? (
               <p
                 role="alert"
-                className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning"
+                className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-foreground"
               >
                 当前账号已停用，不能领用或归还物资。
               </p>
@@ -87,7 +87,7 @@ export default async function MaterialScanPage({
               <div className="space-y-4">
                 <p
                   role="alert"
-                  className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning"
+                  className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-foreground"
                 >
                   该物资当前由 {material.activeLoan.borrowerName}
                   使用，只有领用人可以归还。

@@ -131,7 +131,7 @@ export function ProjectFormClient({
     router.push(routes.progress.projectDetail(result.data.projectId)); router.refresh();
   }
   const buttonLabel = mode === "create" ? "提交立项" : mode === "draft" ? "修改并重新提交" : "保存修改";
-  return <div className="mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6">
+  return <div className="w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
     <div className="space-y-5">
       <Card><CardHeader><CardTitle>Project 头像</CardTitle></CardHeader><CardContent className="flex flex-wrap items-center gap-4">
         <ProjectAvatar name={name || "Project"} avatarPath={avatarPreview ?? avatarPath} className="size-20" />

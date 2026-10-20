@@ -6,7 +6,7 @@ import {
 } from "@/components/feedback/feedback-center";
 import { LiveAutoRefresh } from "@/components/live-auto-refresh";
 import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
+import { PageHeader } from "@/components/ui/page-header";
 import { auth } from "@/lib/auth";
 import { getCurrentUserLiveVersion } from "@/lib/live-version-current";
 import { isSuperAdmin } from "@/lib/permissions";
@@ -94,13 +94,13 @@ export default async function FeedbackPage() {
       />
       <PageShell>
         <main
-          className="mx-auto flex min-h-0 w-full max-w-7xl shrink-0 flex-col overflow-hidden p-4 py-6"
+          className="mx-auto flex min-h-0 w-full max-w-7xl shrink-0 flex-col overflow-hidden px-4 py-6 sm:px-6 lg:px-8"
           style={{
             height: "calc(100dvh - 3.5rem - 1px)",
             minHeight: 0,
           }}
         >
-          <PageTitle subtitle="反馈中心" />
+          <PageHeader title="反馈中心" description="提交问题与建议，跟进处理进度" />
           <FeedbackCenter
             feedbacks={feedbacks.map(serializeFeedback)}
             avatarByOpenId={avatarByOpenId}

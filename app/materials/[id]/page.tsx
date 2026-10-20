@@ -63,7 +63,7 @@ export default async function MaterialDetailPage({
           </>
         }
       />
-      <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+      <div className="grid w-full min-w-0 max-w-[96rem] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:px-8">
         <div className="min-w-0 space-y-6">
           {material.deletedAt && (
             <p role="status" className="rounded-lg border bg-muted p-4 text-sm">

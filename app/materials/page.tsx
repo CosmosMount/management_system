@@ -81,7 +81,7 @@ export default async function MaterialsPage({
         {!actor.isActive && (
           <p
             role="alert"
-            className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning"
+            className="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-foreground"
           >
             当前账号已停用，只能查看物资台账，不能登记、领用或归还。
           </p>
