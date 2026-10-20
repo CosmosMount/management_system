@@ -234,7 +234,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           </div>
         }
       />
-      <ProcurementPageLayout className="max-w-4xl space-y-3">
+      <ProcurementPageLayout className="space-y-3">
         <div className="space-y-2">
           {shouldShowProcurementRejectionNotice(
             order.status,
@@ -281,31 +281,22 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               基本信息
             </CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-2 [overflow-wrap:anywhere] sm:grid-cols-2">
-            <p>
-              <span className="text-muted-foreground">发起人：</span>
-              {order.initiatorName}
-            </p>
-            <p>
-              <span className="text-muted-foreground">车组：</span>
-              {order.team}
-            </p>
-            <p>
-              <span className="text-muted-foreground">技术组：</span>
-              {order.techGroup}
-            </p>
-            <p>
-              <span className="text-muted-foreground">总价：</span>¥
-              {order.totalPrice.toFixed(2)}
-            </p>
-            <p>
-              <span className="text-muted-foreground">创建时间：</span>
-              {order.createdAt.toLocaleString("zh-CN")}
-            </p>
-            <p>
-              <span className="text-muted-foreground">更新时间：</span>
-              {order.updatedAt.toLocaleString("zh-CN")}
-            </p>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 [overflow-wrap:anywhere] sm:grid-cols-3 xl:grid-cols-6">
+              {[
+                ["发起人", order.initiatorName],
+                ["车组", order.team],
+                ["技术组", order.techGroup],
+                ["总价", `¥${order.totalPrice.toFixed(2)}`],
+                ["创建时间", order.createdAt.toLocaleString("zh-CN")],
+                ["更新时间", order.updatedAt.toLocaleString("zh-CN")],
+              ].map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-13 text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 font-medium tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </CardContent>
         </Card>
 
