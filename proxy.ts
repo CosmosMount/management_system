@@ -20,6 +20,7 @@ const authMiddleware = middlewareAuth(async (req) => {
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico" ||
+    pathname === "/brand-logo" ||
     isPlaywrightSyncFixture;
 
   if (isPublic) {

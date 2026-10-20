@@ -1,5 +1,6 @@
 import { signInFeishu } from "@/lib/auth-actions";
 import { APP_NAME, APP_TAGLINE } from "@/lib/branding";
+import { brandLogoUrl } from "@/lib/brand-logo";
 import { routes } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,15 +25,14 @@ type Props = {
 export default async function LoginPage({ searchParams }: Props) {
   const { callbackUrl } = await searchParams;
   const redirectTo = sanitizeCallbackUrl(callbackUrl);
+  const logoUrl = await brandLogoUrl();
 
   return (
     <div className="relative flex flex-1 items-center justify-center p-4">
-      <div
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-primary/10 via-background to-background"
-        aria-hidden
-      />
       <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
+        <CardHeader className="justify-items-center text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logoUrl} alt="" className="mb-2 size-16 object-contain" />
           <CardTitle className="text-2xl tracking-tight">{APP_NAME}</CardTitle>
           <CardDescription>{APP_TAGLINE}</CardDescription>
         </CardHeader>

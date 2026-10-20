@@ -2,6 +2,7 @@ import { auth, signOut } from "@/lib/auth";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { APP_NAME } from "@/lib/branding";
+import { brandLogoUrl } from "@/lib/brand-logo";
 import { isSuperAdmin } from "@/lib/permissions";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ const navLinkClass =
 
 export async function AppHeader() {
   const session = await auth();
+  const logoUrl = await brandLogoUrl();
   const showAdmin =
     !!session?.user?.openId && (await isSuperAdmin(session.user.openId));
   const links = [
@@ -45,9 +47,8 @@ export async function AppHeader() {
             href="/"
             className="flex min-w-0 items-center gap-2 rounded-sm font-semibold tracking-tight text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-13 text-primary-foreground" aria-hidden="true">
-              {APP_NAME.slice(0, 1).toUpperCase()}
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logoUrl} alt="" className="size-8 shrink-0 object-contain" />
             <span className="truncate">{APP_NAME}</span>
           </Link>
           <AppHeaderNav links={links} />
