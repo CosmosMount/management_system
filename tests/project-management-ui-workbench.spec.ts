@@ -216,6 +216,11 @@ test.describe("project management UI project-management-ui-workbench", () => {
     ]);
     await expectHealthyPage(page);
     expect(pageErrors).toEqual([]);
+    // 头像只在本测试内被路由拦截；恢复为空，避免同库后续测试的人员选择器请求不存在的静态文件。
+    await prisma.person.update({
+      where: { id: fixture.admin.person.id },
+      data: { avatar: null },
+    });
   });
 
   test("Revision nodes toggle cached read-only base-plan rows in the Task timeline", async ({
