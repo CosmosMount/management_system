@@ -83,22 +83,25 @@ export default async function OrdersPage({ searchParams }: Props) {
       />
       <ProcurementListHeader />
       <ProcurementPageLayout>
-        <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
-          <div className="space-y-1">
-            <label htmlFor="order-status-filter" className="block text-sm font-medium">订单状态</label>
+        <section className="min-w-0 md:rounded-xl md:border md:bg-card">
+          <form method="get" className="mb-3 flex flex-wrap items-center gap-2 md:mb-0 md:border-b md:border-border-subtle md:px-4 md:py-3">
+            <label htmlFor="order-status-filter" className="text-sm text-muted-foreground">订单状态</label>
             <select id="order-status-filter" name="status" defaultValue={status ?? ""} className="h-9 min-w-48 rounded-lg border border-input bg-card px-3 text-sm">
               <option value="">全部状态</option>
               {Object.values(OrderStatus).map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}
             </select>
+            <Button type="submit" variant="outline">筛选</Button>
+            <span className="ml-auto text-13 text-muted-foreground">共 {rows.length} 条</span>
+          </form>
+          <div className="md:px-2 md:pb-2">
+            <OrdersTable
+              orders={rows}
+              userRoles={userRoles}
+              userOpenId={actionOpenId}
+              hasSignature={hasSignature}
+            />
           </div>
-          <Button type="submit" size="sm">筛选</Button>
-        </form>
-        <OrdersTable
-          orders={rows}
-          userRoles={userRoles}
-          userOpenId={actionOpenId}
-          hasSignature={hasSignature}
-        />
+        </section>
       </ProcurementPageLayout>
     </>
   );

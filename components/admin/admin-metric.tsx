@@ -12,7 +12,7 @@ export function AdminMetric({
   detail: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg border bg-card p-4 shadow-sm">
+    <div className="min-w-0 rounded-xl border bg-card p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">{label}</p>

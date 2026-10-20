@@ -53,7 +53,7 @@ export default async function MaterialScanPage({
             )}
             <div className="flex flex-wrap justify-center gap-2 pt-2">
               <Badge variant="outline">{material.techGroup}</Badge>
-              <Badge variant={material.activeLoan ? "secondary" : "default"}>
+              <Badge variant={material.activeLoan ? "info" : "success"}>
                 {material.activeLoan ? "使用中" : "可领用"}
               </Badge>
             </div>

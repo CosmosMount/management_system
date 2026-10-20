@@ -172,7 +172,7 @@ export default async function MaterialsPage({
                         </Badge>
                       )}
                       <Badge
-                        variant={material.activeLoan ? "secondary" : "default"}
+                        variant={material.activeLoan ? "info" : "success"}
                       >
                         {material.activeLoan ? "使用中" : "可领用"}
                       </Badge>

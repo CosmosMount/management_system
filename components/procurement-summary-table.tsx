@@ -104,7 +104,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border bg-card/80 px-4 py-3 shadow-sm">
+      <div className="rounded-xl border bg-card px-4 py-3">
         <p className="text-sm text-muted-foreground">当前明细总价</p>
         <p className="text-2xl font-semibold tracking-tight">
           ¥{grandTotal.toFixed(2)}
@@ -187,7 +187,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
         </div>
       </div>
       <p id="procurement-summary-scroll-hint" className="text-xs text-muted-foreground">明细表可左右滑动查看全部字段，筛选和导出位于表格上方。</p>
-      <div role="region" aria-label="采购明细汇总，可横向滚动" aria-describedby="procurement-summary-scroll-hint" tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-xl border bg-card/80 shadow-sm focus-visible:outline-2 focus-visible:outline-ring [&_[data-slot=table-container]]:overflow-visible">
+      <div role="region" aria-label="采购明细汇总，可横向滚动" aria-describedby="procurement-summary-scroll-hint" tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-xl border bg-card/80 focus-visible:outline-2 focus-visible:outline-ring [&_[data-slot=table-container]]:overflow-visible">
         <Table aria-label="采购明细汇总">
           <TableHeader>
             <TableRow>

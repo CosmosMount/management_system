@@ -1,41 +1,31 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Flag, LayoutDashboard, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
+import type { ReactNode } from "react";
+import { Flag, LayoutDashboard, RefreshCw, Shield, ShieldCheck, Wallet } from "lucide-react";
+import {
+  ManagementShell,
+  type ManagementNavigationItem,
+} from "@/components/management-shell";
 import { routes } from "@/lib/routes";
-import { cn } from "@/lib/utils";
 
-const adminNavItems = [
+const adminNavItems: ManagementNavigationItem[] = [
   { href: routes.admin.root, label: "概览", icon: LayoutDashboard },
   { href: routes.admin.system, label: "系统同步", icon: RefreshCw },
   { href: routes.admin.accounts, label: "账号与权限", icon: ShieldCheck },
   { href: routes.admin.budgetPools, label: "采购预算池", icon: Wallet },
   { href: routes.admin.timeMarkers, label: "关键时间点", icon: Flag },
-] as const;
+].map((item) => ({ ...item, match: (pathname: string) => pathname === item.href }));
 
-export function AdminNav() {
-  const pathname = usePathname();
-
+/** 管理员面板与其他模块共用侧栏外壳。 */
+export function AdminShell({ children }: { children: ReactNode }) {
   return (
-    <nav className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-      {adminNavItems.map((item) => {
-        const Icon = item.icon;
-        const active = pathname === item.href;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "flex h-10 min-w-0 items-center justify-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium transition-colors hover:border-primary/30 hover:bg-muted",
-              active && "border-primary/40 bg-primary/10 text-primary",
-            )}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span className="truncate">{item.label}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    <ManagementShell
+      title="管理员面板"
+      icon={Shield}
+      navigationItems={adminNavItems}
+      testIdPrefix="admin"
+    >
+      {children}
+    </ManagementShell>
   );
 }

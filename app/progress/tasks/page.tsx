@@ -103,7 +103,7 @@ export default async function ProgressTasksPage({
               { name: "status", label: "任务状态", value: statusValues.includes(status as (typeof statusValues)[number]) ? status : "", options: [{ value: "", label: "全部状态" }, ...statusValues.map((value) => ({ value, label: taskStatusLabels[value] }))] },
               { name: "priority", label: "任务优先级", value: priorityValues.includes(priority as (typeof priorityValues)[number]) ? priority : "", options: [{ value: "", label: "全部优先级" }, ...priorityValues.map((value) => ({ value, label: taskPriorityLabels[value] }))] },
             ]}
-            className="grid min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm lg:grid-cols-[minmax(0,1fr)_170px_140px_140px_auto_auto]"
+            className="grid min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 lg:grid-cols-[minmax(0,1fr)_170px_140px_140px_auto_auto]"
           />
           <TaskStats tasks={tasks.items} nowMs={getProgressRequestTime()} />
           <details data-testid="task-list-scope" className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -141,7 +141,7 @@ function TaskStats({ tasks, nowMs }: { tasks: Awaited<ReturnType<typeof listTask
     { label: "已逾期", value: tasks.filter((task) => evaluateDeadline(task.currentNodeDeadline, nowMs) === "OVERDUE").length, tone: "text-danger", ring: "border-danger" },
     { label: "未开始", value: tasks.filter((task) => task.status === "DRAFT").length, tone: "text-muted-foreground", ring: "border-border" },
   ];
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{stats.map((stat) => <div key={stat.label} className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-sm"><span className={`flex size-12 shrink-0 items-center justify-center rounded-full border-[6px] bg-card text-sm font-semibold ${stat.ring} ${stat.tone}`}>{stat.value}</span><div><p className="text-sm text-muted-foreground">{stat.label}</p><p className={`text-xl font-semibold ${stat.tone}`}>{stat.value}</p></div></div>)}</div>;
+  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{stats.map((stat) => <div key={stat.label} className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-3"><span className={`flex size-12 shrink-0 items-center justify-center rounded-full border-[6px] bg-card text-sm font-semibold ${stat.ring} ${stat.tone}`}>{stat.value}</span><div><p className="text-sm text-muted-foreground">{stat.label}</p><p className={`text-xl font-semibold ${stat.tone}`}>{stat.value}</p></div></div>)}</div>;
 }
 
 function firstParam(value: string | string[] | undefined) {

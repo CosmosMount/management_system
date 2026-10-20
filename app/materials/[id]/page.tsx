@@ -112,7 +112,7 @@ export default async function MaterialDetailPage({
                   台账中的在用关系以最近一次成功扫码为准。
                 </p>
               </div>
-              <Badge variant={material.activeLoan ? "secondary" : "default"}>
+              <Badge variant={material.deletedAt ? "neutral" : material.activeLoan ? "info" : "success"}>
                 {material.deletedAt ? "已删除" : material.activeLoan ? "使用中" : "可领用"}
               </Badge>
             </CardHeader>

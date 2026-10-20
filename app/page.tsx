@@ -53,7 +53,7 @@ export default async function HomePage() {
   const stats = [
     {
       href: routes.procurement.pending,
-      label: "待我处理的采购订单",
+      label: "待处理采购订单",
       value: pendingOrders.length,
       icon: ClipboardCheck,
     },
@@ -88,7 +88,7 @@ export default async function HomePage() {
             }
           />
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {stats.map((stat) => {
               const Icon = stat.icon;
               return (

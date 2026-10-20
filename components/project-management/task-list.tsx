@@ -29,7 +29,7 @@ const priorityClass: Record<string, string> = {
 export function TaskList({ tasks }: { tasks: TaskListItem[] }) {
   if (tasks.length === 0) return <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">当前没有可见任务。</div>;
   return (
-    <section aria-label="任务列表" className="min-w-0 rounded-2xl border border-border bg-card shadow-sm xl:overflow-x-auto">
+    <section aria-label="任务列表" className="min-w-0 rounded-xl border border-border bg-card xl:overflow-x-auto">
       <div aria-hidden="true" className={`hidden gap-4 bg-muted/80 px-5 py-3 text-xs font-medium text-muted-foreground xl:grid ${columns}`}>
         <span>任务信息</span><span>状态</span><span>优先级</span><span>负责人</span><span>当前节点</span><span>计划时间</span><span>操作</span>
       </div>

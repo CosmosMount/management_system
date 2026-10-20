@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: Props) {
         className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-primary/10 via-background to-background"
         aria-hidden
       />
-      <Card className="w-full max-w-md border-border/60 bg-card/90 shadow-lg backdrop-blur-sm">
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl tracking-tight">{APP_NAME}</CardTitle>
           <CardDescription>{APP_TAGLINE}</CardDescription>
