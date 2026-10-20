@@ -250,7 +250,7 @@ export function TaskWorkbench({
         className="rounded-xl border border-border bg-card p-5"
         data-testid="task-overview"
       >
-        <div className="grid min-w-0 gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+        <div className="grid min-w-0 gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,auto)] lg:items-start">
           <div className="contents">
             <div className="flex flex-wrap items-center gap-2">
               <Link href={routes.progress.tasks} className="text-sm text-primary hover:underline">
@@ -294,7 +294,7 @@ export function TaskWorkbench({
             )}
           </div>
 
-          <div className="flex min-w-0 flex-wrap gap-2 lg:col-start-2 lg:row-start-1 lg:justify-end" data-testid="task-overview-actions">
+          <div className="flex min-w-0 flex-wrap gap-2 lg:col-start-2 lg:row-start-1 lg:max-w-[28rem] lg:justify-end" data-testid="task-overview-actions">
             {task.status === "DRAFT" && workspace.permissions.canUpdateMetadata && (
               <Link
                 href={routes.progress.taskEdit(task.id)}
