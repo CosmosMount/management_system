@@ -147,7 +147,7 @@ export default async function ProgressPage({
           </Callout>
         )}
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="工作指标">
+        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="工作指标">
           <Metric icon={ClipboardList} label="进行中任务" value={metrics.activeTaskCount} />
           <Metric icon={CheckSquare2} label="我的待办" value={inbox.totalCount} />
           <Metric icon={AlertTriangle} label="紧急待办" value={inbox.criticalCount} urgent={inbox.criticalCount > 0} />

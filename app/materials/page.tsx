@@ -89,7 +89,7 @@ export default async function MaterialsPage({
 
         <section
           aria-label="物资状态概览"
-          className="grid gap-3 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3"
         >
           <MetricCard
             label="全部物资"

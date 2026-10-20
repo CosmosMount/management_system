@@ -33,7 +33,7 @@ export default async function AdminPage() {
 
   return (
     <div className="min-w-0 space-y-6">
-      <section className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-3">
         <AdminMetric
           icon={Users}
           label="统一账号"
