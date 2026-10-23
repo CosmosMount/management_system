@@ -16,7 +16,7 @@ import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { isActiveFeishuOpenId } from "@/lib/active-account";
 import { auth } from "@/lib/auth";
 import { getCurrentUserLiveVersion } from "@/lib/live-version-current";
-import { getUserRoles, isSuperAdmin } from "@/lib/permissions";
+import { getRequestUserRoles as getUserRoles, isRequestSuperAdmin as isSuperAdmin } from "@/lib/permissions";
 import {
   getProcurementPendingOrders,
   procurementPendingOrderHref,

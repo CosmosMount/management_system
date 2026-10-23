@@ -74,6 +74,7 @@ export function selectEffectiveBudgetPools<
 
 async function toTeamBudgetView(
   pools: StoredBudgetPool[],
+  measured?: { usedAmount: number; lastAlertThreshold: number },
 ): Promise<BudgetPoolView> {
   const sample = pools[0];
   if (!sample) throw new Error("预算池分组不能为空");
@@ -90,7 +91,7 @@ async function toTeamBudgetView(
     (sum, pool) => sum + pool.budgetAmount,
     0,
   );
-  const usedAmount = await getBudgetUsage(sample.team);
+  const usedAmount = measured?.usedAmount ?? await getBudgetUsage(sample.team);
 
   return {
     id: `${sample.team}:${sample.period}`,
@@ -102,7 +103,7 @@ async function toTeamBudgetView(
     budgetAmount,
     usedAmount,
     usagePercent: computeUsagePercent(usedAmount, budgetAmount),
-    lastAlertThreshold: await resolveBudgetGroupLastAlertThreshold(
+    lastAlertThreshold: measured?.lastAlertThreshold ?? await resolveBudgetGroupLastAlertThreshold(
       sample.team,
       sample.period,
       pools,
@@ -157,9 +158,48 @@ export async function listBudgetPoolViews(
     poolsByTeam.set(pool.team, teamPools);
   }
 
+  if (poolsByTeam.size === 0) return [];
+  const alertKeys = new Map<string, { team: string; threshold: number }>();
+  const thresholdsByTeam = new Map<string, number>();
+  for (const [team, teamPools] of poolsByTeam) {
+    if (teamPools.some((pool) => pool.techGroup.trim() !== "")) {
+      for (const threshold of BUDGET_ALERT_THRESHOLDS) {
+        alertKeys.set(`procurement:budget:${team}:${threshold}:${resolvedPeriod}`, {
+          team,
+          threshold,
+        });
+      }
+    } else {
+      thresholdsByTeam.set(team, Math.max(0, ...teamPools.map((pool) => pool.lastAlertThreshold)));
+    }
+  }
+  const [usageRows, alertRows] = await Promise.all([
+    prisma.purchaseOrder.groupBy({
+      by: ["team"],
+      where: { ...procurementSummaryWhere(), team: { in: [...poolsByTeam.keys()] } },
+      _sum: { totalPrice: true },
+    }),
+    alertKeys.size > 0
+      ? prisma.notificationOutbox.findMany({
+          where: { eventKey: { in: [...alertKeys.keys()] } },
+          select: { eventKey: true },
+        })
+      : [],
+  ]);
+  const usageByTeam = new Map(usageRows.map((row) => [row.team, row._sum.totalPrice ?? 0]));
+  for (const row of alertRows) {
+    const alert = alertKeys.get(row.eventKey);
+    if (alert) {
+      thresholdsByTeam.set(alert.team, Math.max(thresholdsByTeam.get(alert.team) ?? 0, alert.threshold));
+    }
+  }
+
   return Promise.all(
     [...poolsByTeam.values()].map((teamPools) =>
-      toTeamBudgetView(teamPools),
+      toTeamBudgetView(teamPools, {
+        usedAmount: usageByTeam.get(teamPools[0]!.team) ?? 0,
+        lastAlertThreshold: thresholdsByTeam.get(teamPools[0]!.team) ?? 0,
+      }),
     ),
   );
 }

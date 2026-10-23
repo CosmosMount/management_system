@@ -43,6 +43,60 @@ function identityMetadata(input: { unionId?: string | null }) {
   };
 }
 
+/**
+ * 已完整绑定的日常请求只读身份。任何缺项、身份升级/轮换或冲突都交回
+ * 原事务解析器，使首次绑定、冲突审计和登录同步保持同一套规则。
+ * 用户名/头像以登录、通讯录同步结果为准，不用旧 session 覆盖当前资料。
+ */
+export async function readEstablishedFeishuIdentityForUser(
+  input: ProjectManagementIdentityInput,
+): Promise<ResolvedProjectManagementIdentity | null> {
+  const openId = normalizeOptional(input.openId);
+  if (!openId) return null;
+  const unionId = normalizeOptional(input.unionId);
+  const identities = await prisma.accountIdentity.findMany({
+    where: {
+      provider: FEISHU_PROVIDER,
+      tenantId: DEFAULT_TENANT_ID,
+      OR: [
+        { providerSubject: projectManagementFeishuProviderSubject({ openId, unionId }) },
+        { openId },
+        ...(unionId ? [{ unionId }] : []),
+      ],
+    },
+    include: { account: { include: { person: true, reimbursementUser: true } } },
+  });
+  if (identities.length !== 1) return null;
+  const identity = identities[0]!;
+  const { account } = identity;
+  const { person, reimbursementUser } = account;
+  const effectiveUnionId = unionId ?? identity.unionId;
+  if (
+    !person ||
+    !reimbursementUser ||
+    identity.openId !== openId ||
+    identity.unionId !== effectiveUnionId ||
+    identity.providerSubject !== projectManagementFeishuProviderSubject({
+      openId,
+      unionId: effectiveUnionId,
+    }) ||
+    reimbursementUser.openId !== openId ||
+    reimbursementUser.unionId !== effectiveUnionId
+  ) {
+    return null;
+  }
+  // User 的 accountId/openId/unionId 均唯一；映射完全一致时不存在另一个
+  // 候选报销用户。停用 Person 仍返回，由 actor 显式移除权限，不重新激活。
+  return {
+    account,
+    identity,
+    person,
+    reimbursementUser,
+    created: false,
+    reimbursementUserCreated: false,
+  };
+}
+
 export async function resolveFeishuIdentityForUser(
   input: ProjectManagementIdentityInput,
 ): Promise<ResolvedProjectManagementIdentity> {

@@ -7,7 +7,7 @@ import { notificationCategoryLabels } from "@/lib/project-management/labels";
 import { toProjectManagementServiceError } from "@/lib/project-management/application/errors";
 import {
   getNotificationPreferences,
-  listInAppNotifications,
+  listRequestInAppNotifications as listInAppNotifications,
 } from "@/lib/project-management/queries/notification-queries";
 import {
   getProgressActorOrRedirect,

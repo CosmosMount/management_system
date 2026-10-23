@@ -44,8 +44,8 @@ import {
   canViewReimbursementAttachments,
   canWithdrawProcurementOrder,
   canNotifyProcurementApprover,
-  getUserRoles,
-  isSuperAdmin,
+  getRequestUserRoles as getUserRoles,
+  isRequestSuperAdmin as isSuperAdmin,
 } from "@/lib/permissions";
 import { canViewProcurementOrder } from "@/lib/procurement-visibility";
 import { resolveProcurementHandlerNames } from "@/lib/procurement-order-handlers";

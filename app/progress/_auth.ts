@@ -4,7 +4,7 @@ import {
   getCurrentProjectManagementActor,
   type ProjectManagementActor,
 } from "@/lib/project-management/identity";
-import { getUnreadInAppNotificationCount } from "@/lib/project-management/queries/notification-queries";
+import { getRequestUnreadInAppNotificationCount } from "@/lib/project-management/queries/notification-queries";
 
 async function loadProgressActorOrRedirect(): Promise<ProjectManagementActor> {
   const actor = await getCurrentProjectManagementActor().catch((error) => {
@@ -27,5 +27,5 @@ export const getProgressRequestTime = cache(() => Date.now());
 /** 未读数由模块 Shell 统一读取；通知页复用同一请求内结果。 */
 export const getProgressUnreadNotificationCount = cache(async () => {
   const actor = await getProgressActorOrRedirect();
-  return getUnreadInAppNotificationCount(actor);
+  return getRequestUnreadInAppNotificationCount(actor);
 });

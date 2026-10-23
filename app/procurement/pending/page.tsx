@@ -18,7 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getCurrentUserLiveVersion } from "@/lib/live-version-current";
-import { getUserRoles, statusLabels } from "@/lib/permissions";
+import { getRequestUserRoles as getUserRoles, statusLabels } from "@/lib/permissions";
 import {
   getProcurementPendingOrders,
   procurementPendingOrderHref,

@@ -1,4 +1,5 @@
 import type { Prisma, ProjectManagementNotificationCategory } from "@prisma/client";
+import { cache } from "react";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import {
@@ -59,13 +60,24 @@ export type InAppNotificationListResult = {
   nextCursor: string | null;
 };
 
-export async function listInAppNotifications({
-  actor,
-  input,
-}: {
+type NotificationListQuery = {
   actor: ProjectManagementActor;
   input?: unknown;
-}): Promise<InAppNotificationListResult> {
+};
+
+export function listInAppNotifications(query: NotificationListQuery) {
+  return listInAppNotificationsWithScope(query, getNotificationReadableWhere);
+}
+
+/** 页面只读查询复用同一 actor 的范围；标记已读仍走未缓存的权限读取。 */
+export function listRequestInAppNotifications(query: NotificationListQuery) {
+  return listInAppNotificationsWithScope(query, getRequestNotificationReadableWhere);
+}
+
+async function listInAppNotificationsWithScope({
+  actor,
+  input,
+}: NotificationListQuery, getReadableWhere: typeof getNotificationReadableWhere): Promise<InAppNotificationListResult> {
   const parsed = listInAppNotificationsInputSchema.parse(input ?? {});
   const cursorScope = JSON.stringify({
     accountId: actor.accountId,
@@ -80,7 +92,7 @@ export async function listInAppNotifications({
   );
   const where: Prisma.InAppNotificationWhereInput = {
     AND: [
-      await getNotificationReadableWhere(actor),
+      await getReadableWhere(actor),
       parsed.unreadOnly ? { readAt: null } : {},
       parsed.category ? { category: parsed.category } : {},
     ],
@@ -188,9 +200,19 @@ function parseStoredNotificationPayload(
 export async function getUnreadInAppNotificationCount(
   actor: ProjectManagementActor,
 ): Promise<number> {
+  return countUnreadNotifications(await getNotificationReadableWhere(actor));
+}
+
+export const getRequestUnreadInAppNotificationCount = cache(async (
+  actor: ProjectManagementActor,
+): Promise<number> => {
+  return countUnreadNotifications(await getRequestNotificationReadableWhere(actor));
+});
+
+function countUnreadNotifications(where: Prisma.InAppNotificationWhereInput) {
   return prisma.inAppNotification.count({
     where: {
-      AND: [await getNotificationReadableWhere(actor), { readAt: null }],
+      AND: [where, { readAt: null }],
     },
   });
 }
@@ -242,6 +264,8 @@ export async function getNotificationReadableWhere(
   });
   return notificationReadableWhere(actor, personalSummaries);
 }
+
+const getRequestNotificationReadableWhere = cache(getNotificationReadableWhere);
 
 export async function notificationReadWhere(
   actor: ProjectManagementActor,

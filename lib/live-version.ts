@@ -1,6 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getAccountAuthorizationContextForOpenId } from "@/lib/account-authorization";
+import {
+  getAccountAuthorizationContextForOpenId,
+  type AccountAuthorizationContext,
+} from "@/lib/account-authorization";
 import {
   canViewProcurementOrder,
   procurementListWhere,
@@ -47,8 +50,7 @@ function encodeVersion(parts: string[]): string {
   return parts.join("|");
 }
 
-async function userRoleVersion(openId: string): Promise<string> {
-  const authorization = await getAccountAuthorizationContextForOpenId(openId);
+function userRoleVersion(authorization: AccountAuthorizationContext | null): string {
   return `roles:${JSON.stringify({
     reimbursement: authorization?.reimbursementRoles ?? [],
     project: authorization?.projectRoles ?? [],
@@ -67,21 +69,23 @@ async function purchaseOrderUpdatedAtVersion(
   name: string,
   where?: Prisma.PurchaseOrderWhereInput,
 ): Promise<string> {
-  const [aggregate, count] = await Promise.all([
-    prisma.purchaseOrder.aggregate({ where, _max: { updatedAt: true } }),
-    prisma.purchaseOrder.count({ where }),
-  ]);
-  return encodePart(name, aggregate._max.updatedAt, count);
+  const aggregate = await prisma.purchaseOrder.aggregate({
+    where,
+    _max: { updatedAt: true },
+    _count: { _all: true },
+  });
+  return encodePart(name, aggregate._max.updatedAt, aggregate._count._all);
 }
 
 async function purchaseItemVersion(
   where?: Prisma.PurchaseItemWhereInput,
 ): Promise<string> {
-  const [aggregate, count] = await Promise.all([
-    prisma.purchaseItem.aggregate({ where, _max: { updatedAt: true } }),
-    prisma.purchaseItem.count({ where }),
-  ]);
-  return encodePart("items", aggregate._max.updatedAt, count);
+  const aggregate = await prisma.purchaseItem.aggregate({
+    where,
+    _max: { updatedAt: true },
+    _count: { _all: true },
+  });
+  return encodePart("items", aggregate._max.updatedAt, aggregate._count._all);
 }
 
 async function getFeedbackVersion({
@@ -102,25 +106,22 @@ async function getFeedbackVersion({
     feedbackUpdated,
     feedbackMessageCreated,
     feedbackAttachmentCreated,
-    feedbackCount,
-    messageCount,
-    attachmentCount,
   ] = await Promise.all([
     prisma.feedback.aggregate({
       where: feedbackWhere,
       _max: { updatedAt: true, lastMessageAt: true },
+      _count: { _all: true },
     }),
     prisma.feedbackMessage.aggregate({
       where: messageWhere,
       _max: { createdAt: true },
+      _count: { _all: true },
     }),
     prisma.feedbackAttachment.aggregate({
       where: attachmentWhere,
       _max: { createdAt: true },
+      _count: { _all: true },
     }),
-    prisma.feedback.count({ where: feedbackWhere }),
-    prisma.feedbackMessage.count({ where: messageWhere }),
-    prisma.feedbackAttachment.count({ where: attachmentWhere }),
   ]);
 
   return encodeVersion([
@@ -130,13 +131,13 @@ async function getFeedbackVersion({
         feedbackUpdated._max.updatedAt,
         feedbackUpdated._max.lastMessageAt,
       ),
-      feedbackCount,
+      feedbackUpdated._count._all,
     ),
-    encodePart("messages", feedbackMessageCreated._max.createdAt, messageCount),
+    encodePart("messages", feedbackMessageCreated._max.createdAt, feedbackMessageCreated._count._all),
     encodePart(
       "attachments",
       feedbackAttachmentCreated._max.createdAt,
-      attachmentCount,
+      feedbackAttachmentCreated._count._all,
     ),
   ]);
 }
@@ -211,7 +212,7 @@ async function getProfileVersion(userOpenId: string): Promise<string> {
 }
 
 async function getAdminVersion(): Promise<string> {
-  const [users, roles, systemRoles, accounts, budgetAggregate, budgetCount, markerAggregate, markerCount] = await Promise.all([
+  const [users, roles, systemRoles, accounts, budgetAggregate, markerAggregate, markerCount] = await Promise.all([
     prisma.user.findMany({
       orderBy: { openId: "asc" },
       select: {
@@ -245,8 +246,7 @@ async function getAdminVersion(): Promise<string> {
       orderBy: { id: "asc" },
       select: { id: true, updatedAt: true },
     }),
-    prisma.procurementBudgetPool.aggregate({ _max: { updatedAt: true } }),
-    prisma.procurementBudgetPool.count(),
+    prisma.procurementBudgetPool.aggregate({ _max: { updatedAt: true }, _count: { _all: true } }),
     prisma.globalTimeMarker.aggregate({ _max: { updatedAt: true } }),
     prisma.globalTimeMarker.count({ where: { deletedAt: null } }),
   ]);
@@ -261,15 +261,20 @@ async function getAdminVersion(): Promise<string> {
     `roles:${JSON.stringify(roles)}`,
     `systemRoles:${JSON.stringify(systemRoles)}`,
     `accounts:${JSON.stringify(accounts)}`,
-    encodePart("budgetPools", budgetAggregate._max.updatedAt, budgetCount),
+    encodePart("budgetPools", budgetAggregate._max.updatedAt, budgetAggregate._count._all),
     encodePart("globalTimeMarkers", markerAggregate._max.updatedAt, markerCount),
   ]);
 }
 
 export async function getLiveVersion(
   context: LiveVersionContext,
+  authorization?: AccountAuthorizationContext | null,
 ): Promise<string> {
-  const userVersion = await userRoleVersion(context.userOpenId);
+  const userVersion = userRoleVersion(
+    authorization === undefined
+      ? await getAccountAuthorizationContextForOpenId(context.userOpenId)
+      : authorization,
+  );
   const withUserVersion = (version: string) =>
     encodeVersion([version, userVersion]);
 

@@ -7,7 +7,7 @@ import { PageShell } from "@/components/page-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { auth } from "@/lib/auth";
 import { getCurrentUserLiveVersion } from "@/lib/live-version-current";
-import { isSuperAdmin } from "@/lib/permissions";
+import { isRequestSuperAdmin as isSuperAdmin } from "@/lib/permissions";
 
 export default async function AdminLayout({
   children,
