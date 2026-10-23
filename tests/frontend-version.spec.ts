@@ -21,6 +21,19 @@ test("前端版本公开只读、禁止缓存，清理入口仅允许本站请�
   await page.goto("/login");
   await expect(page.getByLabel("前端版本")).toContainText(`前端 v${payload.version}`);
   await expect(page.locator('meta[name="frontend-version"]')).toHaveAttribute("content", payload.version);
+  const assetUrls = await page.locator('script[src], link[rel="stylesheet"][href]').evaluateAll((elements) => elements
+    .map((element) => element.getAttribute("src") ?? element.getAttribute("href"))
+    .filter((value): value is string => Boolean(value)));
+  const nextAssets = assetUrls.map((value) => new URL(value, baseURL)).filter((url) => url.pathname.startsWith("/_next/static/"));
+  expect(nextAssets.length).toBeGreaterThan(0);
+  const urlsByPath = new Map<string, Set<string>>();
+  for (const url of nextAssets) {
+    expect(url.searchParams.get("dpl")).toBe(payload.version.replaceAll(".", "-"));
+    const urls = urlsByPath.get(url.pathname) ?? new Set<string>();
+    urls.add(url.href);
+    urlsByPath.set(url.pathname, urls);
+  }
+  for (const urls of urlsByPath.values()) expect(urls.size).toBe(1);
   await expectHealthyPage(page);
 });
 

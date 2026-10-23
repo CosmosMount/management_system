@@ -81,6 +81,24 @@ npm run test:e2e -- --list
 
 Task 手动催促回归使用 `npm run test:e2e -- tests/task-urge.spec.ts`，仅通过官方隔离数据库与受控服务执行。覆盖无编辑权限用户、桌面与窄屏表单、有效收件人及强制飞书偏好、纯文本卡片、共享冷却和并发幂等、待审批任务、非法状态，以及 outbox 受控失败后的事务回滚；测试不发送真实飞书消息。通知变更的完成门禁仍为 `npm run check` 和完整 `npm run test:e2e`。
 
+### 性能优化回归
+
+性能路径的定向回归统一走隔离数据库和受控服务：
+
+```bash
+npm run test:e2e -- tests/upload-thumbnails.spec.ts tests/procurement-summary-pagination.spec.ts tests/performance-read-paths.spec.ts tests/live-auto-refresh.spec.ts tests/procurement-dashboard-spend.spec.ts tests/project-management-project-list.spec.ts tests/project-management-ui-pagination.spec.ts tests/frontend-version.spec.ts
+```
+
+覆盖私有预览的授权、热缓存拒绝、替换/删除、原图按需加载与键盘操作；采购完整合计/跨页/完整 BOM；稳定身份无 GET 写入、首次绑定/冲突/停用/撤权、角色范围及预算告警历史；隐藏/离线轮询暂停和恢复；项目排序和后续页可达。图片及汇总 UI 在 `1440x1000`、`393x851`、`360px` 检查无页面横向溢出。缩略图转换边界、发布号跨进程一致性和并发轮询去重随 `npm run test:node` 执行。共享权限、附件和部署改动完成时仍需 `npm run check`、完整 `npm run test:e2e` 与 `npm run build`。
+
+画布横向浏览缓冲另由 `npm run test:e2e -- tests/project-management-s3-time-canvas.spec.ts` 回归：`393x851` 下键盘焦点须跨越未挂载边界并自动滚入视口，循环返回后继续正确裁剪；原创建/编辑交互与焦点集合不裁减。密集初始读取及屏内投入完整性由下述 S9 规模用例验证，不能仅凭 DOM 变少判定优化通过。
+
+`tests/project-management-ui-workbench.spec.ts` 的既有 Today 回归先取得并暂缓交付真实 RSC 响应，在定位请求未完成时切换季→月，再释放响应，核对当前时间窗口已加载且画布与 URL 保留最新月尺度；同时覆盖历史节点定位及浏览器前进/后退，防止旧响应覆盖最新导航意图。此处描述回归范围，完整门禁结果以实际运行记录为准。
+
+匿名性能采集默认关闭；开启分支使用 `PERFORMANCE_SAMPLE_RATE=1 npm run test:e2e -- tests/performance-metrics.spec.ts tests/frontend-version.spec.ts tests/next-image-config.spec.ts`。该定向运行验证只上报脱敏模板、无 Cookie/Referer、单指标去重和版本一致性；默认关闭、字段白名单、流式大小限制及速率限制另由 Node 套件覆盖。
+
+性能对照应使用独立的同一数据快照、同一角色及生产模式构建；保留工具版本和设备/网络参数，关键移动页面至少 3 次并报告中位数和范围。分别记录单 HTTP 的 SQL 与完整浏览器采集窗口，区分 Lighthouse 模拟指标和 observed 时序；TBT 不能替代 INP。公网只做低频只读探针，规模/阶梯负载只能运行在明确隔离的测试服务，通知禁发和出站保护必须保持开启。报告、截图、登录态、数据库快照和原始业务审计不提交仓库。
+
 ### 自动化门禁分层
 
 会议列表筛选定向回归使用 `npm run test:e2e -- tests/meeting-filters.spec.ts tests/meeting-filters-ui.spec.ts`，仅通过官方随机隔离数据库、受控服务和禁发保护运行。覆盖组合条件、停用参会人员、北京时间区间交集、最近 7/30/90 天、直接关联与未关联、创建人身份、稳定排序分页、URL 保留与重置、非法参数、加载状态及 Desktop `1440x1000`/窄窗口。同一变更的完成门禁仍需 `npm run check` 和完整 `npm run test:e2e`；筛选输入纯校验纳入受控 Node 套件。
@@ -559,7 +577,7 @@ Revision 候选结构回归会篡改后缀去复用基础 Plan 的未完成 Mile
 11. Canvas 安全回归按 `project-management-canvas-route-boundaries.spec.ts`、`project-management-canvas-option-safety.spec.ts`、`project-management-canvas-scope-permissions.spec.ts` 和 `project-management-canvas-adaptive-loading.spec.ts` 拆分；共享账号/Task/Segment factory 位于 `tests/helpers/project-management-canvas-security-fixtures.ts`。四组分别验证路由 session 绑定、选择器最小披露、scope 权限/半开区间和自适应块加载/对象预算。资源计划选择器领域回归必须验证默认/显式/空 Task 状态集合与 Project/Task 的交集、状态外 Task 成员不被派生、直接或 Project 选入人员仍展示状态外 Task 的完整投入，以及焦点 Task 不绕过状态筛选。
 12. `tests/project-management-s8.spec.ts` 覆盖 Action Inbox 权限/逾期排序、普通/强制通知偏好、停用人员保存偏好返回 `FORBIDDEN` 且零写入、Asia/Shanghai deadline event key、保留清理和完整性巡检；UI 的 S8 场景在 Desktop 验证驾驶舱、待办、可编辑偏好及停用后的只读开关。Tag 删除 migration 由迁移规格验证三张分类表消失且 append-only 审计不被改写。
 13. `tests/project-management-s9-cron.spec.ts` 覆盖保留的 PostgreSQL 跨实例 advisory lock、5 秒六字段调度表达式及 notification outbox 进程内防重入；新增 migration 必须在 runner 随机 target 数据库从空库执行。
-14. `tests/project-management-performance.spec.ts` 默认跳过。仅在受控 runner 中设置 `PM_RUN_SCALE_TESTS=true`，生成 10k Task、100k Segment、50×100 PlanNode 和 100k 站内通知，执行 p95、query plan、响应体积与浏览器 DOM 门禁。不得对开发、共享或生产数据库设置该变量。
+14. `tests/project-management-performance.spec.ts` 默认跳过。通过 `PM_RUN_SCALE_TESTS=true npm run test:e2e -- tests/project-management-performance.spec.ts` 在官方受控 runner 的随机隔离数据库执行，生成 10k Task、100k Segment、50×100 PlanNode 和 100k 站内通知，保留 p95、query plan、响应体积与浏览器 DOM 门禁；不得对开发、共享或生产数据库设置该变量。除原 14 天查询外，覆盖固定 10 人的 180 天 INITIAL 自适应读取：返回 Segment 数必须与数据库半开区间重叠计数完全一致、超过 5,000 且不超过 20,000、拆分为多个 leaf block 且无失败块；当前 fixture 对应 5,700 条、2 个 leaf，但不将这两个观测值硬编码为门槛。50 人初始读取仍须触发 `QUERY_LIMIT_EXCEEDED`。浏览器在初始周、切月、回周和滚动后核对屏内投入完整且不重复、10 个人员行挂载，并覆盖键盘打开详情、无错误/页面溢出及最终 Segment DOM <1,000、总 DOM <5,000；180 天初始查询另设 p95 <1,500ms 门槛。这些是覆盖和验收要求，不表示未运行或未完成的检查已通过。
 15. `tests/project-management-s10-release.spec.ts` 在 `node-db` project 执行一次运维规格：演练工具 fail-closed、空库 migration、两次共享快照、受保护表 row/hash、identity backfill dry-run/APPLY 幂等、整库/上传恢复和旧 contract/直接飞书发送静态扫描。工具只接受本机 `_test`/`_snapshot` 来源，要求 `PM_RELEASE_REHEARSAL_CONFIRM=LOCAL_ISOLATED_REHEARSAL` 与 `NOTIFICATION_DELIVERY_DISABLED=true`，并只创建/删除随机 `pmrel_*_test` 数据库；不得把生产 URL 伪装成允许名称。
 16. `tests/task-access-migration.spec.ts` 从完整前置 migration 链构造旧角色组合，覆盖零 Owner 阻断、多 Owner、重复有效成员、Owner 优先、Lead/Member 转 Participant、Reviewer/Viewer 结束、Segment Participant 回填、`GROUP_LEADER` 撤销、旧策略审计、历史成员保留、零通知副作用和后续全局审批人部署门禁。
 17. `tests/task-approval-notification-repair.spec.ts` 覆盖修复脚本 dry-run 零写入、旧 outbox 冻结、管理员账号去重、approval bot、版本化事件键、逐审批对象事务故障注入、管理员均无有效飞书 openId 时冻结前阻断和幂等重跑。

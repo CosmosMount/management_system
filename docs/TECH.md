@@ -60,11 +60,30 @@
 
 ## 前端版本与资源更新
 
-- `lib/frontend-version.ts` 是公开前端发布号的唯一来源，`next.config.ts` 将句点替换为连字符后设置合法的 `deploymentId`，根布局输出版本 meta 和 `FrontendVersionMonitor`。发布号不是业务数据版本，不替代既有 `/api/live-version` 的领域数据刷新。
+- `lib/frontend-version-build.ts` 在构建阶段生成发布号（或使用 `NEXT_PUBLIC_FRONTEND_VERSION`），生产启动读取同一构建的 `required-server-files.json` 并拒绝错配覆盖；`lib/frontend-version.ts` 向应用提供编译注入的公开发布号，`next.config.ts` 将句点替换为连字符后设置合法的 `deploymentId`，根布局输出版本 meta 和 `FrontendVersionMonitor`。发布号不是业务数据版本，不替代既有 `/api/live-version` 的领域数据刷新。
 - `GET /api/frontend-version` 无需登录，仅返回发布号，响应 `Cache-Control: no-store`。客户端额外使用 `cache: no-store` 和时间参数，首次加载、focus、pageshow、恢复可见及可见期间每 60 秒检查一次，单请求 8 秒超时。
 - 版本不同时，客户端通过同源 `POST /api/frontend-version` 请求 `Clear-Site-Data: "cache"`；服务端要求可信 Host 对应的 Origin 和专用请求头，跨站／缺少请求头时返回 403。此接口不访问数据库、不发送通知、不清 Cookie 或业务存储。清缓存头受浏览器安全上下文与实现支持限制，更新正确性同时依赖版本化静态资源地址。
 - 整页刷新仅追加 `__frontend_version` 参数，保留原路径、重复查询参数及 hash，成功加载对应版本后清除此参数。会话内时间戳限流和 URL 版本标记防止旧资源、滚动部署或存储不可用导致无限刷新；失败时保留页面并提供中文重试提示。
 - 输入、拖放、提交及指针／按钮操作会保守地暂停该页面的自动更新；弹窗、编辑焦点和已有 `data-live-refresh-lock` 也会阻止自动刷新。即便检查／清缓存请求期间才开始编辑或页面变为不可见，也不会自动跳转；手动更新须确认已保存当前操作，亦可选择稍后更新收起提示。不对 Local Storage、Session Storage 或 Service Worker 作全量删除。
+
+## 性能读取与资源边界
+
+- 采购汇总按车组、技术组在服务端筛选，每页 20 条。`lib/procurement-summary-query.ts` 在同一只读快照中计算完整筛选合计和记录数，再读取当前页；金额仍为数量乘单价之和，不以当前页代替全量。`GET /api/procurement/summary` 经登录验证后按需返回 BOM 数据并禁止缓存：车组导出包含该车组全部技术组，全部导出忽略表格筛选；草稿、驳回仍不进入汇总或 BOM。
+- 采购订单列表每页 20 条，状态筛选随翻页保留，自己的草稿和其他订单的可见性不变；只投影表格及当前操作所需字段。任务无关键词列表每页 20 条，模糊搜索仍保持最多 50 项。所有后续记录通过分页可达。
+- 采购看板在 PostgreSQL 中分组计算全部支出与状态统计，只装配拖延排行前 8 单的处理人。预算列表按车组批量聚合使用金额和已持久化告警历史；单组预算写路径及通知阈值规则不变。
+- `getRequestAccountAuthorizationContextForOpenId`、请求专用角色和通知读取使用 React 请求作用域复用，Route Handler 显式传授权上下文。普通权限函数和 mutation 校验继续实时读取；没有跨请求、跨账号的权限缓存。完整绑定的项目身份日常读取不更新登录时间或覆盖通讯录资料，登录同步、首次绑定、身份升级/轮换和冲突仍进入原事务解析器。
+- 项目列表保留逾期时长优先排序、501 个候选上限及既有游标语义。候选只装配排序所需的标识和进行中任务期限；所有者、完整任务展示和计数延后到选中的页面查询。该优化不宣称解除既有搜索/候选上限。
+- 人员时间线缺省人员时服务端直接渲染本人，客户端以 `history.replaceState` 补规范 URL，避免一次重复请求。非法、重复、不可见或停用人员参数仍由服务端恢复和校验。
+- `LiveAutoRefresh` 保留原 6/10 秒检查间隔，使用页面服务端初值避免挂载和刷新后立即重复查询。同 URL 仅共享尚未完成的请求，不缓存已返回版本；隐藏或离线暂停，恢复可见/在线立即检查。旧订阅返回不会覆盖新路由，编辑和弹窗保护仍生效。
+- 私有附件的小预览仍使用原 `/uploads/...` 鉴权链，只有固定 `?preview=240` 返回 240px 范围内的 WebP。服务端限制原图体积/像素、并发和等待队列；进程内派生缓存最多 8MiB、128 项、60 秒，到期删除，不产生磁盘副本。命中前仍核对会话、当前资产权限、原文件存在性、写入代次及文件版本。预览一律 `private, no-store`，原图保留现有缓存规则。
+- 图片单元格先惰性加载首图预览，展开后才挂载其他缩略图，点击/键盘操作再打开原图；转换失败保留查看原图入口，不自动下载大图。`sharp` 为服务端直接依赖（Apache-2.0，Next.js 原已间接使用），不进入浏览器包。
+- 版本查询和 BOM 数据接口通过 `Server-Timing` 返回授权、查询/版本计算、序列化及总耗时的固定名称毫秒值，不包含 SQL、参数或业务标识。这是接口诊断，不代表 RSC 完整渲染时间或真实用户分位数。
+
+### 可选真实用户性能采样
+
+`PERFORMANCE_SAMPLE_RATE` 默认为 `0`（关闭），可设置 `0..1`（例如 `0.05`）。开启后每次 document 加载或 BFCache 恢复独立采样，通过 `next/web-vitals` 收集 LCP、CLS、INP、FCP、TTFB；每项只记录首个有效回调，每个样本最多 5 条。事件 `performance.web_vital` 进入结构化日志，只含指标、白名单路由模板、narrow/wide、粗网络类型和构建版本，不记录身份、IP、真实对象路径、query、归因 entries、metric ID、Cookie 或 Referer。未知路径被丢弃，接口不访问数据库或通知。
+
+接收端校验同源、严格字段及数值范围，限制 1KiB/2 秒读取和每进程每分钟 120 次请求；多实例上限按进程数增加，饱和后样本可能偏差。按现有日志留存政策汇总页面模板/设备/网络/版本的分布，不将其宣称为完整用户总体。它是 document/BFCache 首个报告生命周期的采样：隐藏后恢复的后续 CLS/INP 更新不再记录，模板取文档开始时路由，不能解释为 SPA 软导航每页的最终 INP/CLS 或完整会话最终值。
 
 ## 表单字段错误契约
 
@@ -314,6 +333,10 @@ TimeCanvas 的键盘焦点、刷选与 Segment 变换数学、只读 Inspector�
 时间画布只查询未软删除的普通投入，不支持投入类型、状态和 includeActual 筛选；归档不进入业务查询。PERSONAL scope 的 Task universe 来自有效 TaskMember；`/progress` 通过 `getMyTimelinePageData` 只接受 `showAll`，服务端派生全部参与 Task，再把全部 Current Plan 与本人可见投入装配到同一画布和 Task 表，客户端没有注入 Task/Person ID 的入口。内容驱动画布在授权过滤后聚合 `min(startAt)/max(endAt)` 与 Current Plan 时间，向外对齐两个上海日历月；可导航范围额外并入今天两侧的上海日历月窗口，使“今天”始终可用，但无显式中心时仍优先定位内容。单次逻辑窗口最多显示三个上海日历年；兼容数据的 `plannedStartAt=null` 仍保留原值，只用 Task `createdAt` 作为只读 Start marker 和范围边界。查询按 180 天块读取，单块超过 5,000 对象时按上海自然日自动二分，并执行 20,000 对象/16 leaf block 双预算；计划锚点继续受总计 5,000 Node 预算约束。常规 DTO 返回稳定 `rowPageKey`；它用于识别结构版本，不代替每次查询的鉴权。Task 详情以全部有效 TaskMember 为人员范围并展示这些人员的全部投入；Project 详情以 ProjectMember 与全部所属 TaskMember 的并集为人员范围，人员投入不再按 Project Task 过滤，但计划锚点只取本 Project 全部 Task；资源计划完整展开 Project/Task/Person 集合，不做 Task/人员行分页。
 
 TimeCanvas 的显示尺度为 `WEEK/MONTH/QUARTER/YEAR`，密度分别为 40/12/4/1.5 px/day。所有 presentation 和业务模式默认 `WEEK`，URL 或调用方显式尺度优先；用户选择后 Resize、数据刷新和 Task 节点聚焦均不覆盖。工具栏只保留尺度选择与“今天”，不提供前后箭头；“今天”使用单次即时居中。视觉尺度不参与业务校验：Segment 与创建草稿变换固定吸附 30 分钟，Composer anchor 固定吸附一个上海自然日。只允许未保存虚线创建草稿横移、调整两端和跨当前可创建 Person 行；同时保留表单操作。详情 Dialog 使用完整上下文画布且只有目标 Segment 可编辑，变更历史返回中文安全 DTO 和游标分页。有效 Planned 创建或更新时间范围后，客户端在权威 `rowPageKey` 刷新后把目标及相邻块加入预加载集合。部分确认在事务锁行后强制覆盖起点等于权威 Planned 起点，要求实际内容和实际输出，Actual 与最多一条尾部 Planned 都继承原 Planned 的预期输出；既有审计、来源和 notification outbox 语义不变。
+
+TimeCanvas 浏览时将横向视口外渲染缓冲限制为 `min(视口宽度 / 2, 96px)`，减少密集投入的屏外 DOM；存在 `creationRange`、`onSegmentTransform`、`onAnchorMove` 或 `onGlobalMarkerMove` 任一创建/变换入口时，仍保留原半屏缓冲，避免指针捕获期间卸载交互对象。该策略只限制挂载范围，不裁减已加载数据、泳道计算或完整键盘焦点集合，也不改变垂直虚拟化、自适应数据块及对象预算。
+
+当“今天”等中心定位的 RSC 导航尚未完成时，切换尺度只更新本地尺度和 URL 中的最新意图，复用在途定位请求读取数据，不再为尺度重复发起 RSC 导航。定位数据返回后继续保留最后选择的尺度，避免排队响应把画布还原到旧时间窗口或旧尺度。
 
 `DomainAuditEvent` 由 append-only trigger 保护，应用代码只能追加审计事件，不能更新或删除既有审计行。
 
