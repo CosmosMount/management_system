@@ -917,6 +917,36 @@ test.describe("S3 TimeCanvas controlled browser fixtures", () => {
     await expectHealthyPage(page);
   });
 
+  test("keyboard navigation mounts targets beyond the narrow browsing window", async ({
+    context,
+    page,
+    baseURL,
+  }) => {
+    const identity = await createCanvasBrowserIdentity();
+    await loginAsTestUser(context, baseURL, identity);
+    await page.setViewportSize({ width: 393, height: 851 });
+    await page.goto("/progress/time-canvas-fixtures?mode=TASK_WORKBENCH");
+
+    const first = page.getByTestId("milestone-marker-workbench-node-0");
+    const distant = page.getByTestId("milestone-marker-workbench-node-2");
+    const scroll = page.getByTestId("time-canvas-scroll");
+    await expect(first).toBeVisible();
+    await expect(distant).toHaveCount(0);
+    await first.focus();
+    for (const index of [1, 2, 3]) {
+      await page.keyboard.press("ArrowRight");
+      const target = page.getByTestId(`milestone-marker-workbench-node-${index}`);
+      await expect(target).toBeFocused();
+      await expect(target).toBeInViewport();
+    }
+    expect(await scroll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await page.keyboard.press("ArrowRight");
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport();
+    await expect(distant).toHaveCount(0);
+    await expectHealthyPage(page);
+  });
+
   test("four modes render real dense, long, empty and virtualized states accessibly", async ({
     context,
     page,

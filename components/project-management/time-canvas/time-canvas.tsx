@@ -152,14 +152,23 @@ export function TimeCanvas({
       }),
     [model.range, scrollState.width, zoom],
   );
+  // Browsing needs a small physical buffer, not another viewport of dense DOM.
+  // Keep the existing editing buffer: capture state lives in the child objects.
+  const renderOverscanPx = interaction?.creationRange ||
+    interaction?.onSegmentTransform ||
+    interaction?.onAnchorMove ||
+    interaction?.onGlobalMarkerMove
+    ? scrollState.width / 2
+    : Math.min(scrollState.width / 2, 96);
   const visibleWindow = useMemo(
     () =>
       visibleTimeWindow({
         scale,
         scrollLeftPx: scrollState.left,
         viewportWidthPx: scrollState.width,
+        overscanPx: renderOverscanPx,
       }),
-    [scale, scrollState],
+    [renderOverscanPx, scale, scrollState],
   );
   const viewportWindow = useMemo(
     () =>

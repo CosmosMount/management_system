@@ -2532,8 +2532,40 @@ test.describe("project management UI project-management-ui-workbench", () => {
       await canvasRoot.getByRole("button", { name: "季", exact: true }).click();
       await expect(canvasRoot).toHaveAttribute("data-zoom", "QUARTER");
 
-      await canvasRoot.getByRole("button", { name: "今天", exact: true }).click();
-      await canvasRoot.getByRole("button", { name: "月", exact: true }).click();
+      let releaseNavigation: () => void = () => {};
+      const navigationGate = new Promise<void>((resolve) => {
+        releaseNavigation = resolve;
+      });
+      let todayResponseReady = false;
+      await page.route(`**/progress/tasks/${historicalTask.taskId}?**`, async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const center = Date.parse(url.searchParams.get("center") ?? "");
+        if (
+          request.method() !== "GET" ||
+          request.headers().rsc !== "1" ||
+          !Number.isFinite(center) ||
+          Math.abs(center - nowBeforeNavigation) > 12 * 60 * 60 * 1_000
+        ) {
+          await route.continue();
+          return;
+        }
+        const response = await route.fetch();
+        if (url.searchParams.get("scale") === "quarter") todayResponseReady = true;
+        await navigationGate;
+        await route.fulfill({ response });
+      });
+
+      // Change scale while the new time window is still in flight. The latest
+      // scale and the fetched model must both survive the pending navigation.
+      try {
+        await canvasRoot.getByRole("button", { name: "今天", exact: true }).click();
+        await expect.poll(() => todayResponseReady).toBe(true);
+        await canvasRoot.getByRole("button", { name: "月", exact: true }).click();
+        await expect(canvasRoot).toHaveAttribute("data-zoom", "MONTH");
+      } finally {
+        releaseNavigation();
+      }
       await expect.poll(() => {
         const center = Date.parse(new URL(page.url()).searchParams.get("center") ?? "");
         return Math.abs(center - Date.now());
