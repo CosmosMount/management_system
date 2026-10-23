@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import {
   Table,
@@ -33,28 +34,44 @@ export type { SummaryRow } from "@/lib/procurement-summary-types";
 
 type Props = {
   rows: SummaryRow[];
+  team: string;
+  techGroup: string;
+  count: number;
+  grandTotal: number;
+  page: number;
+  pageCount: number;
 };
 
 const ALL_TEAMS = "全部车组";
 const ALL_TECH_GROUPS = "全部技术组";
 
-export function ProcurementSummaryTable({ rows }: Props) {
-  const [teamFilter, setTeamFilter] = useState(ALL_TEAMS);
-  const [techGroupFilter, setTechGroupFilter] = useState(ALL_TECH_GROUPS);
+export function ProcurementSummaryTable({ rows, team, techGroup, count, grandTotal, page, pageCount }: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const teamFilter = team || ALL_TEAMS;
+  const techGroupFilter = techGroup || ALL_TECH_GROUPS;
   const [exporting, setExporting] = useState(false);
   const [teamExportError, setTeamExportError] = useState("");
 
-  const filteredRows = useMemo(() => {
-    return rows.filter((row) => {
-      if (teamFilter !== ALL_TEAMS && row.team !== teamFilter) return false;
-      if (techGroupFilter !== ALL_TECH_GROUPS && row.techGroup !== techGroupFilter) {
-        return false;
-      }
-      return true;
-    });
-  }, [rows, teamFilter, techGroupFilter]);
+  function navigate(nextTeam: string, nextGroup: string, nextPage = 1) {
+    const params = new URLSearchParams();
+    if (nextTeam && nextTeam !== ALL_TEAMS) params.set("team", nextTeam);
+    if (nextGroup && nextGroup !== ALL_TECH_GROUPS) params.set("techGroup", nextGroup);
+    if (nextPage > 1) params.set("page", String(nextPage));
+    startTransition(() => router.push(`/procurement/summary${params.size ? `?${params}` : ""}`, { scroll: false }));
+  }
 
-  const grandTotal = filteredRows.reduce((sum, row) => sum + row.lineTotal, 0);
+  async function loadExportRows(exportTeam = ""): Promise<SummaryRow[]> {
+    const params = new URLSearchParams();
+    if (exportTeam) params.set("team", exportTeam);
+    const response = await fetch(`/api/procurement/summary?${params}`, { cache: "no-store" });
+    if (!response.ok || response.redirected || !response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("采购明细加载失败，请稍后重试");
+    }
+    const result = await response.json() as { rows: SummaryRow[] };
+    return result.rows;
+  }
+
   const hasActiveFilter =
     teamFilter !== ALL_TEAMS || techGroupFilter !== ALL_TECH_GROUPS;
 
@@ -68,42 +85,35 @@ export function ProcurementSummaryTable({ rows }: Props) {
       requestAnimationFrame(() => document.getElementById("procurement-summary-team")?.focus());
       return;
     }
-    const teamRows = rows.filter((row) => row.team === teamFilter);
-    if (teamRows.length === 0) {
-      toast.error("该车组暂无采购明细");
-      return;
-    }
     setExporting(true);
     try {
-      const { exportTeamBomXlsx } = await import("@/lib/export-procurement-bom");
-      exportTeamBomXlsx(rows, teamFilter as TeamOption);
+      const [{ exportTeamBomXlsx }, exportRows] = await Promise.all([import("@/lib/export-procurement-bom"), loadExportRows(teamFilter)]);
+      if (!exportRows.length) { toast.error("该车组暂无采购明细"); return; }
+      exportTeamBomXlsx(exportRows, teamFilter as TeamOption);
       toast.success(`已导出 ${teamFilter} BOM`);
     } catch {
-      toast.error("BOM 导出组件加载失败，请稍后重试");
+      toast.error("BOM 导出失败，请稍后重试");
     } finally {
       setExporting(false);
     }
   }
 
   async function handleExportAllBom() {
-    if (rows.length === 0) {
-      toast.error("暂无采购明细可导出");
-      return;
-    }
     setExporting(true);
     try {
-      const { exportAllBomXlsx } = await import("@/lib/export-procurement-bom");
-      exportAllBomXlsx(rows);
+      const [{ exportAllBomXlsx }, exportRows] = await Promise.all([import("@/lib/export-procurement-bom"), loadExportRows()]);
+      if (!exportRows.length) { toast.error("暂无采购明细可导出"); return; }
+      exportAllBomXlsx(exportRows);
       toast.success("已导出全部 BOM");
     } catch {
-      toast.error("BOM 导出组件加载失败，请稍后重试");
+      toast.error("BOM 导出失败，请稍后重试");
     } finally {
       setExporting(false);
     }
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-busy={pending}>
       <div className="rounded-xl border bg-card px-4 py-3">
         <p className="text-sm text-muted-foreground">当前明细总价</p>
         <p className="text-2xl font-semibold tracking-tight">
@@ -114,7 +124,8 @@ export function ProcurementSummaryTable({ rows }: Props) {
         <span className="w-full text-sm text-muted-foreground sm:w-auto">按组别查看：</span>
         <Select
           value={teamFilter}
-          onValueChange={(value) => { if (value) { setTeamFilter(value); if (value !== ALL_TEAMS) setTeamExportError(""); } }}
+          disabled={pending}
+          onValueChange={(value) => { if (value) { navigate(value, techGroupFilter); if (value !== ALL_TEAMS) setTeamExportError(""); } }}
         >
           <SelectTrigger id="procurement-summary-team" aria-label="按车组筛选" className="w-[calc(50%-0.25rem)] sm:w-[140px]" aria-invalid={Boolean(teamExportError)} aria-describedby={teamExportError ? "procurement-summary-team-error" : undefined}>
             <SelectValue placeholder="全部车组" />
@@ -131,7 +142,8 @@ export function ProcurementSummaryTable({ rows }: Props) {
         <FieldError id="procurement-summary-team-error" messages={teamExportError} className="w-full sm:order-last" />
         <Select
           value={techGroupFilter}
-          onValueChange={(value) => value && setTechGroupFilter(value)}
+          disabled={pending}
+          onValueChange={(value) => value && navigate(teamFilter, value)}
         >
           <SelectTrigger aria-label="按技术组筛选" className="w-[calc(50%-0.25rem)] sm:w-[140px]">
             <SelectValue placeholder="全部技术组" />
@@ -151,8 +163,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
             variant="ghost"
             size="sm"
             onClick={() => {
-              setTeamFilter(ALL_TEAMS);
-              setTechGroupFilter(ALL_TECH_GROUPS);
+              navigate(ALL_TEAMS, ALL_TECH_GROUPS);
             }}
           >
             显示全部
@@ -160,7 +171,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
         )}
         {hasActiveFilter && (
           <span className="text-sm text-muted-foreground">
-            共 {filteredRows.length} 条
+            共 {count} 条
           </span>
         )}
         <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap">
@@ -168,7 +179,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
             type="button"
             variant="outline"
             size="sm"
-            disabled={rows.length === 0 || exporting}
+            disabled={exporting}
             onClick={() => void handleExportTeamBom()}
           >
             <Download className="mr-1 h-4 w-4" />
@@ -178,7 +189,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
             type="button"
             variant="outline"
             size="sm"
-            disabled={rows.length === 0 || exporting}
+            disabled={exporting}
             onClick={() => void handleExportAllBom()}
           >
             <Download className="mr-1 h-4 w-4" />
@@ -209,7 +220,7 @@ export function ProcurementSummaryTable({ rows }: Props) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredRows.length === 0 ? (
+            {rows.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={15}
@@ -219,11 +230,12 @@ export function ProcurementSummaryTable({ rows }: Props) {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredRows.map((row, index) => (
+              rows.map((row, index) => (
                 <TableRow key={`${row.orderId}-${index}`}>
                   <TableCell>
                     <Link
                       href={`${routes.procurement.detail(row.orderId)}`}
+                      prefetch={false}
                       className="font-medium text-primary hover:underline"
                     >
                       {row.orderNo}
@@ -268,7 +280,14 @@ export function ProcurementSummaryTable({ rows }: Props) {
           </TableBody>
         </Table>
       </div>
-      {filteredRows.length > 0 && (
+      <nav aria-label="采购明细分页" className="flex flex-wrap items-center justify-end gap-3">
+        <span role="status" className="text-sm text-muted-foreground">
+          {pending ? "正在加载…" : `共 ${count} 条 · 第 ${page} / ${pageCount} 页`}
+        </span>
+        <Button variant="outline" size="sm" disabled={pending || page <= 1} onClick={() => navigate(teamFilter, techGroupFilter, page - 1)}>上一页</Button>
+        <Button variant="outline" size="sm" disabled={pending || page >= pageCount} onClick={() => navigate(teamFilter, techGroupFilter, page + 1)}>下一页</Button>
+      </nav>
+      {rows.length > 0 && (
         <p className="text-right text-sm font-medium text-muted-foreground">
           明细合计（按行小计）：¥{grandTotal.toFixed(2)}
         </p>

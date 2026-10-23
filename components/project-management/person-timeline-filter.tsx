@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { UserSelect } from "@/components/project-management/user-picker";
 import type { PersonOptionDto } from "@/lib/project-management/types/time-canvas";
@@ -13,6 +13,15 @@ export function PersonTimelineFilter({
   const router = useRouter();
   const [selectedPersonId, setSelectedPersonId] = useState(selectedPerson.id);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("people")) return;
+    // The server already resolved the current person. Canonicalize the URL
+    // without repeating the same authenticated page query via a redirect.
+    url.searchParams.set("people", selectedPerson.id);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [selectedPerson.id]);
 
   return (
     <section

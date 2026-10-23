@@ -129,3 +129,17 @@ test("采购看板可切换仅已完成与全部支出", async ({ page, context,
     "已完成支出",
   );
 });
+
+test("数据库分组统计覆盖全部订单，拖延排行的八条限制不截断总数和金额", () => {
+  const orders = Array.from({ length: 25 }, (_, index) => ({
+    id: `rollup-${index}`, orderNo: `PW-ROLLUP-${index}`, initiatorName: index < 20 ? "甲" : "乙",
+    team: "英雄", techGroup: "电控", status: index < 20 ? "MANAGEMENT_REVIEW" as const : "COMPLETED" as const,
+    totalPrice: 7.5, statusEnteredAt: new Date(Date.UTC(2026, 0, index + 1)),
+  }));
+  const expected = buildDashboardChartsData(orders);
+  const grouped = buildDashboardChartsData(orders.slice(0, 8), [], "", new Map(), [
+    { team: "英雄", initiatorName: "甲", status: "MANAGEMENT_REVIEW", totalPrice: 150, count: 20 },
+    { team: "英雄", initiatorName: "乙", status: "COMPLETED", totalPrice: 37.5, count: 5 },
+  ]);
+  expect(grouped).toEqual(expected);
+});

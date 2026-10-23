@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { requestLiveVersion } from "@/lib/live-version-poller";
 import type { LiveVersionScope } from "@/lib/live-version";
 
 type LiveAutoRefreshProps = {
@@ -66,6 +67,7 @@ export function LiveAutoRefresh({
   const mountedRef = useRef(false);
 
   useEffect(() => {
+    let active = true;
     mountedRef.current = true;
     currentVersionRef.current = initialVersion ?? null;
     pendingVersionRef.current = null;
@@ -73,6 +75,7 @@ export function LiveAutoRefresh({
 
     if (disabled) {
       return () => {
+        active = false;
         mountedRef.current = false;
       };
     }
@@ -80,8 +83,8 @@ export function LiveAutoRefresh({
     const url = buildVersionUrl(scope, resourceId, mine);
 
     async function poll() {
-      if (!mountedRef.current || inFlightRef.current) return;
-      if (document.visibilityState !== "visible") return;
+      if (!active || !mountedRef.current || inFlightRef.current) return;
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
 
       if (
         pauseWhenEditing &&
@@ -101,18 +104,8 @@ export function LiveAutoRefresh({
 
       inFlightRef.current = true;
       try {
-        const response = await fetch(url, {
-          cache: "no-store",
-          credentials: "same-origin",
-        });
-        if (!response.ok) return;
-        if (response.redirected) return;
-        if (!response.headers.get("content-type")?.includes("application/json")) {
-          return;
-        }
-        const payload = (await response.json()) as { version?: string };
-        if (!mountedRef.current) return;
-        const nextVersion = payload.version;
+        const nextVersion = await requestLiveVersion(url);
+        if (!active || !mountedRef.current) return;
         if (!nextVersion) return;
 
         if (!currentVersionRef.current) {
@@ -143,11 +136,13 @@ export function LiveAutoRefresh({
           console.debug("[live-refresh] polling failed", error);
         }
       } finally {
-        inFlightRef.current = false;
+        if (active) inFlightRef.current = false;
       }
     }
 
-    void poll();
+    // The server supplied a fresh version with this render; avoid a duplicate
+    // authorization/query round trip immediately after every router.refresh().
+    if (!initialVersion) void poll();
     const interval = window.setInterval(() => {
       void poll();
     }, intervalMs);
@@ -157,11 +152,14 @@ export function LiveAutoRefresh({
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("online", onVisibilityChange);
 
     return () => {
+      active = false;
       mountedRef.current = false;
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("online", onVisibilityChange);
     };
   }, [
     disabled,

@@ -11,10 +11,10 @@ import { procurementSummaryWhere } from "@/lib/procurement-visibility";
 import { prisma } from "@/lib/prisma";
 
 export default async function DashboardPage() {
-  const [liveVersion, orders, budgetPools] = await Promise.all([
+  const [liveVersion, orders, budgetPools, rollups] = await Promise.all([
     getCurrentUserLiveVersion("procurement-dashboard"),
     prisma.purchaseOrder.findMany({
-      where: procurementSummaryWhere(),
+      where: { status: { notIn: ["DRAFT", "REJECTED", "COMPLETED", "REIMBURSEMENT_CLOSED"] } },
       select: {
         id: true,
         orderNo: true,
@@ -27,9 +27,18 @@ export default async function DashboardPage() {
         teamApproved: true,
         techGroupApproved: true,
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ statusEnteredAt: "asc" }, { createdAt: "desc" }, { id: "asc" }],
+      take: 8,
     }),
     listBudgetPoolViews(),
+    prisma.purchaseOrder.groupBy({
+      by: ["team", "initiatorName", "status"],
+      where: procurementSummaryWhere(),
+      _sum: { totalPrice: true },
+      _count: { _all: true },
+      _max: { createdAt: true },
+      orderBy: { _max: { createdAt: "desc" } },
+    }),
   ]);
 
   const budgetPeriod = currentBudgetPeriod();
@@ -67,6 +76,7 @@ export default async function DashboardPage() {
     budgetPools,
     budgetPeriod,
     handlerNamesByOrderId,
+    rollups.map((row) => ({ team: row.team, initiatorName: row.initiatorName, status: row.status, totalPrice: row._sum.totalPrice ?? 0, count: row._count._all })),
   );
 
   return (

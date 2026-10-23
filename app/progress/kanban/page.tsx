@@ -46,8 +46,10 @@ export default async function ProgressKanbanPage({
 
   if (
     hasDuplicatePersonParams ||
-    requestedPersonId.toLowerCase() !== selectedPerson.id ||
-    !isUuid(requestedPersonId)
+    (requestedPersonId && (
+      requestedPersonId.toLowerCase() !== selectedPerson.id ||
+      !isUuid(requestedPersonId)
+    ))
   ) {
     redirect(kanbanHref({
       personId: selectedPerson.id,
