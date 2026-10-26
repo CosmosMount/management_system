@@ -87,7 +87,7 @@ function daysSince(date: Date): number {
   );
 }
 
-function buildSpendSeries(orders: OrderForStats[]): SpendSeries {
+function buildSpendSeries(orders: Pick<OrderForStats, "team" | "initiatorName" | "totalPrice">[]): SpendSeries {
   const teamTotals = new Map<string, number>();
   const initiatorTotals = new Map<string, number>();
   let total = 0;
@@ -116,15 +116,25 @@ function buildSpendSeries(orders: OrderForStats[]): SpendSeries {
   };
 }
 
+export type DashboardOrderRollup = {
+  team: string;
+  initiatorName: string;
+  status: OrderStatus;
+  totalPrice: number;
+  count: number;
+};
+
 /** 支出可按已完成 / 全部已提交切换；活跃单计入状态与拖延统计 */
 export function buildDashboardChartsData(
   orders: OrderForStats[],
   poolViews: BudgetPoolView[] = [],
   budgetPeriod = "",
   handlerNamesByOrderId: ReadonlyMap<string, string> = new Map(),
+  rollups?: DashboardOrderRollup[],
 ): DashboardChartsData {
-  const completed = orders.filter((o) => o.status === "COMPLETED");
-  const submitted = orders.filter(
+  const spendOrders = rollups ?? orders;
+  const completed = spendOrders.filter((o) => o.status === "COMPLETED");
+  const submitted = spendOrders.filter(
     (o) => o.status !== "REJECTED" && o.status !== "DRAFT",
   );
   const active = orders.filter(
@@ -136,10 +146,11 @@ export function buildDashboardChartsData(
   );
 
   const statusCounts = new Map<string, number>();
-  for (const order of active) {
+  const activeCounts = rollups?.filter((order) => !["DRAFT", "REJECTED", "COMPLETED", "REIMBURSEMENT_CLOSED"].includes(order.status));
+  for (const order of activeCounts ?? active) {
     statusCounts.set(
       order.status,
-      (statusCounts.get(order.status) ?? 0) + 1,
+      (statusCounts.get(order.status) ?? 0) + ("count" in order ? order.count : 1),
     );
   }
 
@@ -190,7 +201,7 @@ export function buildDashboardChartsData(
     initiatorRanking: completedSpend.initiatorRanking,
     delayRanking,
     completedTotal: completedSpend.total,
-    activeOrderCount: active.length,
+    activeOrderCount: activeCounts ? activeCounts.reduce((sum, row) => sum + row.count, 0) : active.length,
     budgetPools,
     budgetPeriod,
     spendByScope: {

@@ -14,7 +14,7 @@ import { ParticipatingTaskPreview } from "@/components/project-management/partic
 import { DeadlineRules } from "@/components/project-management/deadline-rules";
 import { getActionInbox } from "@/lib/project-management/queries/action-inbox-queries";
 import { getMyWorkMetrics } from "@/lib/project-management/queries/dashboard-queries";
-import { listInAppNotifications } from "@/lib/project-management/queries/notification-queries";
+import { listRequestInAppNotifications as listInAppNotifications } from "@/lib/project-management/queries/notification-queries";
 import {
   getActorPersonOption,
   listMyTaskOptions,
@@ -25,7 +25,7 @@ import {
   getMyTimelinePageData,
 } from "@/lib/project-management/queries/time-canvas-queries";
 import { routes } from "@/lib/routes";
-import { getProgressActorOrRedirect } from "./_auth";
+import { getProgressActorOrRedirect, getProgressUnreadNotificationCount } from "./_auth";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -87,7 +87,7 @@ export default async function ProgressPage({
             message: mapped.message,
           };
         }),
-      getMyWorkMetrics(actor),
+      getMyWorkMetrics(actor, getProgressUnreadNotificationCount()),
       getActionInbox({ actor, input: { limit: 8 } }),
       listInAppNotifications({ actor, input: { limit: 5 } }),
     ]);

@@ -12,6 +12,7 @@ import {
 } from "@/lib/file-upload";
 import { storagePathToAbsolute } from "@/lib/upload-paths";
 import { uploadCacheControl } from "@/lib/upload-response-policy";
+import { getUploadThumbnail, UploadThumbnailError } from "@/lib/upload-thumbnail";
 
 const MIME_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -46,49 +47,77 @@ function contentDisposition(filename: string, attachment: boolean): string {
   return `${type}; filename="${encoded}"; filename*=UTF-8''${encoded}`;
 }
 
+function uploadError(message: string, status: number): NextResponse {
+  return new NextResponse(message, {
+    status,
+    headers: { "Cache-Control": "private, no-store, max-age=0" },
+  });
+}
+
 export async function serveUploadFile(
   segments: string[],
-  options?: { download?: boolean },
+  options?: { download?: boolean; preview?: boolean },
 ): Promise<NextResponse> {
   const session = await auth();
   const userOpenId = session?.user?.openId;
   if (!userOpenId) {
-    return new NextResponse("Unauthorized", { status: 401 });
+    return uploadError("请先登录", 401);
   }
 
   const publicPath = resolveUploadPublicPath(segments);
   if (!publicPath) {
-    return new NextResponse("Bad Request", { status: 400 });
+    return uploadError("附件路径无效", 400);
   }
 
   const asset = await prisma.fileAsset.findUnique({
     where: { publicPath },
   });
   if (!asset) {
-    return new NextResponse("Not Found", { status: 404 });
+    return uploadError("附件不存在或无权查看", 404);
   }
 
   const roles = await getUserRoles(userOpenId);
   if (!(await canViewFileAsset({ asset, userOpenId, roles }))) {
-    return new NextResponse("Not Found", { status: 404 });
+    return uploadError("附件不存在或无权查看", 404);
   }
 
   const storagePath =
     asset.storagePath || publicPathToStoragePath(asset.publicPath);
   if (!storagePath) {
-    return new NextResponse("Not Found", { status: 404 });
+    return uploadError("附件不存在或无权查看", 404);
   }
   const filePath = storagePathToAbsolute(storagePath);
+
+  if (options?.preview) {
+    try {
+      const body = await getUploadThumbnail(filePath, `${asset.id}:${asset.writeGeneration ?? "legacy"}`);
+      return new NextResponse(new Uint8Array(body), {
+        headers: {
+          "Content-Type": "image/webp",
+          "Content-Length": String(body.byteLength),
+          "Content-Disposition": contentDisposition(`${path.basename(filePath)}.webp`, false),
+          "Cache-Control": uploadCacheControl(asset.kind, true),
+          "Vary": "Cookie",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof UploadThumbnailError)) throw error;
+      const response = uploadError(error.message, error.status);
+      if (error.status === 503) response.headers.set("Retry-After", "2");
+      return response;
+    }
+  }
 
   let fileStat;
   try {
     fileStat = await stat(filePath);
   } catch {
-    return new NextResponse("Not Found", { status: 404 });
+    return uploadError("附件不存在或无权查看", 404);
   }
 
   if (!fileStat.isFile()) {
-    return new NextResponse("Not Found", { status: 404 });
+    return uploadError("附件不存在或无权查看", 404);
   }
 
   const ext = path.extname(filePath).toLowerCase();

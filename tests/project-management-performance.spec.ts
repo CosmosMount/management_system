@@ -7,6 +7,7 @@ import { prisma } from "../lib/prisma";
 import { updateWorkSegment } from "../lib/project-management/application/segment-service";
 import type { ProjectManagementActor } from "../lib/project-management/identity";
 import { getTimeCanvasData } from "../lib/project-management/queries/time-canvas-queries";
+import { getResourcePlanPageData } from "../lib/project-management/queries/time-canvas-page-queries";
 import {
   comparePlanVersions,
   getTaskWorkspace,
@@ -33,6 +34,21 @@ test.describe("project management S9 scale and performance", () => {
     const comparisonPlanId = "88000000-0000-4000-8000-000000000001";
     const rangeStart = new Date("2026-08-01T00:00:00.000Z");
     const rangeEnd = new Date(rangeStart.getTime() + 14 * 24 * 60 * 60_000);
+    const initialPeople = fixture.personIds.slice(0, 10);
+    const preferredCenterMs = Date.parse("2026-08-03T00:00:00.000Z");
+    const initialCanvasInput = {
+      all: false,
+      personIds: initialPeople,
+      projectIds: [],
+      taskIds: [],
+      taskStatuses: ["ACTIVE"],
+    };
+    const loadInitialCanvas = () => getResourcePlanPageData({
+      actor,
+      input: initialCanvasInput,
+      preferredCenterMs,
+      load: { mode: "INITIAL" },
+    });
 
     const taskListP95 = await measureP95(20, () =>
       listTasks({ actor, input: { limit: 50 } }),
@@ -57,6 +73,32 @@ test.describe("project management S9 scale and performance", () => {
       });
       return latestCanvas;
     });
+    // Keep the bounded 14-day microbenchmark, and separately exercise the
+    // current page's 180-day initial load with adaptive leaf splitting.
+    const initialCanvasP95 = await measureP95(10, loadInitialCanvas);
+    const initialCanvas = await loadInitialCanvas();
+    expect(initialCanvas.loadedRange.endMs - initialCanvas.loadedRange.startMs)
+      .toBe(180 * 24 * 60 * 60_000);
+    expect(initialCanvas.failedRanges).toEqual([]);
+    expect(initialCanvas.leafBlockCount).toBeGreaterThan(1);
+    const expectedInitialSegments = await prisma.workSegment.count({
+      where: {
+        deletedAt: null,
+        personId: { in: initialPeople },
+        startAt: { lt: new Date(initialCanvas.loadedRange.endMs) },
+        endAt: { gt: new Date(initialCanvas.loadedRange.startMs) },
+      },
+    });
+    expect(expectedInitialSegments).toBeGreaterThan(5_000);
+    expect(initialCanvas.data.segments).toHaveLength(expectedInitialSegments);
+    expect(initialCanvas.data.segments.length).toBeLessThanOrEqual(20_000);
+    // The unfiltered 50-person initial block must retain the cache safety gate.
+    await expect(getResourcePlanPageData({
+      actor,
+      input: { ...initialCanvasInput, personIds: fixture.personIds },
+      preferredCenterMs,
+      load: { mode: "INITIAL" },
+    })).rejects.toMatchObject({ code: "QUERY_LIMIT_EXCEEDED" });
     const versionCompareP95 = await measureP95(15, () =>
       comparePlanVersions({
         actor,
@@ -105,6 +147,12 @@ test.describe("project management S9 scale and performance", () => {
       taskListP95,
       workspaceP95,
       timelineP95,
+      timelineRangeDays: 14,
+      initialCanvasP95,
+      initialCanvasRangeDays: 180,
+      initialCanvasSegments: initialCanvas.data.segments.length,
+      initialCanvasLeafBlocks: initialCanvas.leafBlockCount,
+      initialCanvasBytes: Buffer.byteLength(JSON.stringify(initialCanvas), "utf8"),
       versionCompareP95,
       actionTransactionP95,
       responseBytes,
@@ -116,6 +164,7 @@ test.describe("project management S9 scale and performance", () => {
     expect(taskListP95).toBeLessThan(800);
     expect(workspaceP95).toBeLessThan(1_200);
     expect(timelineP95).toBeLessThan(1_500);
+    expect(initialCanvasP95).toBeLessThan(1_500);
     expect(versionCompareP95).toBeLessThan(1_000);
     expect(actionTransactionP95).toBeLessThan(500);
     expect(responseBytes).toBeLessThan(5 * 1024 * 1024);
@@ -127,21 +176,101 @@ test.describe("project management S9 scale and performance", () => {
       name: "S9 性能管理员",
     });
     const query = new URLSearchParams({
-      from: "2026-08-01",
-      to: "2026-08-15",
-      people: fixture.personIds.join(","),
-      group: "person",
-      zoom: "day",
+      all: "0",
+      people: initialPeople.join(","),
+      center: new Date(preferredCenterMs).toISOString(),
+      scale: "week",
     });
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.goto(`/progress/resources?${query}`);
     await expect(page.getByRole("heading", { name: "资源计划" })).toBeVisible();
-    await expect(page.getByTestId("time-canvas-root")).toBeVisible();
-    const domCount = await page.locator("body *").count();
-    const segmentDomCount = await page.locator('[data-testid^="segment-block-"]').count();
+    const canvas = page.getByTestId("time-canvas-root");
+    await expect(canvas).toBeVisible();
+    await expect(canvas).toHaveAttribute("data-zoom", "WEEK");
+    const segments = page.locator('[data-testid^="segment-block-"]');
+    const recordCanvasPhase = async (phase: string) => {
+      let previousSignature = "";
+      let stableSamples = 0;
+      await expect.poll(async () => {
+        const signature = await canvas.evaluate((element) => JSON.stringify({
+          start: element.dataset.viewportStartMs,
+          end: element.dataset.viewportEndMs,
+          zoom: element.dataset.zoom,
+          segments: element.querySelectorAll('[data-testid^="segment-block-"]').length,
+        }));
+        stableSamples = signature === previousSignature ? stableSamples + 1 : 0;
+        previousSignature = signature;
+        return stableSamples;
+      }).toBeGreaterThanOrEqual(2);
+      const snapshot = await canvas.evaluate((element) => ({
+        startMs: Number(element.dataset.viewportStartMs),
+        endMs: Number(element.dataset.viewportEndMs),
+        zoom: element.dataset.zoom,
+        renderedIds: Array.from(element.querySelectorAll('[data-testid^="segment-block-"]'))
+          .map((segment) => segment.getAttribute("data-testid")!.slice("segment-block-".length)),
+        mountedRows: element.querySelectorAll("[data-canvas-row]").length,
+        domCount: document.querySelectorAll("body *").length,
+      }));
+      const expectedVisible = await prisma.workSegment.findMany({
+        where: {
+          deletedAt: null,
+          personId: { in: initialPeople },
+          startAt: { lt: new Date(snapshot.endMs) },
+          endAt: { gt: new Date(snapshot.startMs) },
+        },
+        select: { id: true },
+      });
+      const renderedIds = new Set(snapshot.renderedIds);
+      expect(snapshot.mountedRows).toBe(initialPeople.length);
+      expect(renderedIds.size).toBe(snapshot.renderedIds.length);
+      expect(expectedVisible.length).toBeGreaterThan(0);
+      expect(expectedVisible.filter((segment) => !renderedIds.has(segment.id))).toEqual([]);
+      const evidence = {
+        phase,
+        zoom: snapshot.zoom,
+        viewportStart: new Date(snapshot.startMs).toISOString(),
+        viewportEnd: new Date(snapshot.endMs).toISOString(),
+        visibleSegments: expectedVisible.length,
+        renderedSegments: snapshot.renderedIds.length,
+        overscanSegments: snapshot.renderedIds.length - expectedVisible.length,
+        mountedRows: snapshot.mountedRows,
+        domCount: snapshot.domCount,
+      };
+      console.info(`S9_CANVAS_PHASE_EVIDENCE ${JSON.stringify(evidence)}`);
+      return evidence;
+    };
+    await expect(segments.first()).toBeVisible();
+    await recordCanvasPhase("initial-week");
+    await segments.first().click();
+    await expect(segments.first()).toHaveAttribute("aria-pressed", "true");
+    await segments.first().press("Enter");
+    const detailDialog = page.getByRole("dialog", { name: "投入详情" });
+    await expect(detailDialog).toBeVisible();
+    await expect(detailDialog.getByTestId("segment-inspector")).toBeVisible();
+    await detailDialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(detailDialog).toBeHidden();
+    await page.getByRole("button", { name: "月", exact: true }).click();
+    await expect(canvas).toHaveAttribute("data-zoom", "MONTH");
+    await recordCanvasPhase("month");
+    await page.getByRole("button", { name: "周", exact: true }).click();
+    await expect(canvas).toHaveAttribute("data-zoom", "WEEK");
+    await recordCanvasPhase("return-week");
+    const viewportStart = await canvas.getAttribute("data-viewport-start-ms");
+    await page.getByTestId("time-canvas-scroll").evaluate((element) => {
+      element.scrollLeft += 200;
+      element.dispatchEvent(new Event("scroll", { bubbles: true }));
+    });
+    await expect.poll(() => canvas.getAttribute("data-viewport-start-ms")).not.toBe(viewportStart);
+    await expect(segments.first()).toBeVisible();
+    const finalCanvas = await recordCanvasPhase("scrolled-week");
+    const domCount = finalCanvas.domCount;
+    const segmentDomCount = finalCanvas.renderedSegments;
     console.info(
       `S9_DOM_EVIDENCE ${JSON.stringify({ domCount, segmentDomCount })}`,
     );
     expect(domCount).toBeLessThan(5_000);
+    expect(segmentDomCount).toBeGreaterThan(0);
     expect(segmentDomCount).toBeLessThan(1_000);
     expect(
       await page.evaluate(
@@ -149,6 +278,7 @@ test.describe("project management S9 scale and performance", () => {
       ),
     ).toBe(true);
     await expectHealthyPage(page);
+    expect(pageErrors).toEqual([]);
   });
 });
 

@@ -1466,14 +1466,9 @@ export function ResourcePlannerCanvasClient({
               (viewportRangeRef.current.startMs + viewportRangeRef.current.endMs) / 2,
             zoom: nextZoom,
           });
-          if (pendingCenter !== null) {
-            const url = new URL(window.location.href);
-            startTransition(() => {
-              router.replace(`${url.pathname}?${url.searchParams.toString()}`, {
-                scroll: false,
-              });
-            });
-          }
+          // The pending center request already loads the required data; zoom is
+          // local. A second navigation can let queued reads restore the old page.
+          // Once the center arrives, URL synchronization keeps the latest zoom.
         },
         navigationRange: canvasModel.fullRange,
         onRequestCenter: adaptiveBlockQuery || presentationOverlay || fullyLoaded

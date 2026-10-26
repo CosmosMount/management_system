@@ -1,5 +1,5 @@
 import type { OrderStatus, UserRoleType } from "@prisma/client";
-import { getOpenIdsByRole } from "@/lib/permissions";
+import { getOpenIdsByRoleScopes } from "@/lib/permissions";
 import { roleLabels, statusApproverRole } from "@/lib/permissions-client";
 import { prisma } from "@/lib/prisma";
 
@@ -20,7 +20,7 @@ type RoleScope = {
 };
 
 function roleScopeKey(scope: RoleScope): string {
-  return `${scope.role}:${scope.team}:${scope.techGroup}`;
+  return JSON.stringify([scope.role, scope.team, scope.techGroup]);
 }
 
 function roleFallbackLabel(scope: RoleScope): string {
@@ -97,27 +97,20 @@ export async function resolveProcurementHandlerNames(
   }
 
   const namesByScope = new Map<string, string[]>();
-  await Promise.all(
-    [...uniqueScopes.values()].map(async (scope) => {
-      const openIds = await getOpenIdsByRole(scope.role, {
-        team: scope.team,
-        techGroup: scope.techGroup,
-      });
-      if (openIds.length === 0) {
-        namesByScope.set(roleScopeKey(scope), []);
-        return;
-      }
-      const users = await prisma.user.findMany({
-        where: { openId: { in: openIds } },
-        select: { name: true },
+  const scopes = [...uniqueScopes.values()];
+  const openIdsByScope = await getOpenIdsByRoleScopes(scopes);
+  const allOpenIds = [...new Set(openIdsByScope.flat())];
+  const users = allOpenIds.length > 0
+    ? await prisma.user.findMany({
+        where: { openId: { in: allOpenIds } },
+        select: { openId: true, name: true },
         orderBy: { name: "asc" },
-      });
-      namesByScope.set(
-        roleScopeKey(scope),
-        users.map((user) => user.name),
-      );
-    }),
-  );
+      })
+    : [];
+  scopes.forEach((scope, index) => {
+    const openIds = new Set(openIdsByScope[index]);
+    namesByScope.set(roleScopeKey(scope), users.filter((user) => openIds.has(user.openId)).map((user) => user.name));
+  });
 
   const result = new Map<string, string>();
   for (const order of orders) {
@@ -132,14 +125,15 @@ export async function resolveProcurementHandlerNames(
     const scopes = scopesByOrder.get(order.id) ?? [];
     result.set(order.id, formatHandlerNames(scopes, namesByScope));
   }
-  const managementOrders = await prisma.purchaseOrder.findMany({
-    where: { id: { in: orders.filter((order) => order.status === "MANAGEMENT_REVIEW").map((order) => order.id) } },
+  const managementOrderIds = orders.filter((order) => order.status === "MANAGEMENT_REVIEW").map((order) => order.id);
+  const managementOrders = managementOrderIds.length > 0 ? await prisma.purchaseOrder.findMany({
+    where: { id: { in: managementOrderIds } },
     select: {
       id: true,
       purchaseApprovalRound: true,
       purchaseApprovals: { select: { round: true, approvedAt: true, approverName: true } },
     },
-  });
+  }) : [];
   for (const order of managementOrders) {
     const pending = order.purchaseApprovals
       .filter((approval) => approval.round === order.purchaseApprovalRound && !approval.approvedAt)

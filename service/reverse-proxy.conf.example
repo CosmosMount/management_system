@@ -1,0 +1,58 @@
+# Review-only example for nginx >= 1.25.1 / a compatible OpenResty release.
+# Use your real certificate, domain and upstream; do not include this unchanged.
+# Nginx Proxy Manager users configure HTTP/2 in the SSL UI instead of adding
+# another server/listen block to its Custom Nginx Configuration field.
+
+# These directives belong in the http context.
+map $http_upgrade $pnx_connection_upgrade {
+    default upgrade;
+    '' '';
+}
+
+upstream pnx_staging {
+    server 127.0.0.1:3001;
+    keepalive 16;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name staging.example.com;
+    # Keep the existing application upload envelope; domain limits still apply.
+    client_max_body_size 100m;
+    ssl_certificate /etc/letsencrypt/live/staging.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/staging.example.com/privkey.pem;
+
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_proxied any;
+    gzip_types text/plain text/css text/javascript application/javascript
+        application/json application/xml image/svg+xml text/x-component;
+
+    # Enable only after verifying that ngx_brotli is installed and loaded.
+    # Brotli is optional; nginx -t must pass before any reload.
+    # brotli on;
+    # brotli_comp_level 5;
+    # brotli_types text/plain text/css text/javascript application/javascript
+    #     application/json application/xml image/svg+xml text/x-component;
+
+    location / {
+        proxy_pass http://pnx_staging;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $pnx_connection_upgrade;
+
+        # Let this edge choose gzip/Brotli rather than receiving gzip from Next.
+        proxy_set_header Accept-Encoding "";
+        # Preserve streamed Server Components and application cache/Vary headers.
+        proxy_buffering off;
+        proxy_read_timeout 60s;
+    }
+}

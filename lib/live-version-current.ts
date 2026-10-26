@@ -3,7 +3,7 @@ import {
   getLiveVersion,
   type LiveVersionScope,
 } from "@/lib/live-version";
-import { isSuperAdmin } from "@/lib/permissions";
+import { getRequestAccountAuthorizationContextForOpenId } from "@/lib/account-authorization";
 
 export async function getCurrentUserLiveVersion(
   scope: LiveVersionScope,
@@ -16,11 +16,12 @@ export async function getCurrentUserLiveVersion(
     return undefined;
   }
 
+  const authorization = await getRequestAccountAuthorizationContextForOpenId(userOpenId);
   return getLiveVersion({
     scope,
     resourceId,
     userOpenId,
-    isSuperAdmin: await isSuperAdmin(userOpenId),
+    isSuperAdmin: authorization?.isSuperAdministrator ?? false,
     mine: options?.mine ?? false,
-  });
+  }, authorization);
 }

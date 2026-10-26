@@ -71,7 +71,10 @@ export async function getMyWorkDashboard({
 
 export type MyWorkDashboard = Awaited<ReturnType<typeof getMyWorkDashboard>>;
 
-export async function getMyWorkMetrics(actor: ProjectManagementActor) {
+export async function getMyWorkMetrics(
+  actor: ProjectManagementActor,
+  unreadCount?: Promise<number>,
+) {
   const [activeTaskCount, unreadNotificationCount] = await Promise.all([
     prisma.task.count({
       where: {
@@ -86,7 +89,7 @@ export async function getMyWorkMetrics(actor: ProjectManagementActor) {
         ],
       },
     }),
-    getUnreadInAppNotificationCount(actor),
+    unreadCount ?? getUnreadInAppNotificationCount(actor),
   ]);
   return { activeTaskCount, unreadNotificationCount };
 }

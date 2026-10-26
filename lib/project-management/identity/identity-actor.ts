@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { resolveFeishuIdentityForUser } from "@/lib/project-management/identity/feishu-identity";
+import {
+  readEstablishedFeishuIdentityForUser,
+  resolveFeishuIdentityForUser,
+} from "@/lib/project-management/identity/feishu-identity";
 import {
   ProjectManagementIdentityError,
   type ProjectManagementActor,
@@ -26,7 +29,9 @@ export async function getCurrentProjectManagementActor(): Promise<ProjectManagem
 export async function getProjectManagementActorForFeishuUser(
   input: ProjectManagementIdentityInput,
 ): Promise<ProjectManagementActor> {
-  const resolved = await resolveFeishuIdentityForUser(input);
+  const resolved =
+    (await readEstablishedFeishuIdentityForUser(input)) ??
+    (await resolveFeishuIdentityForUser(input));
   const systemRoles =
     resolved.person.status === "ACTIVE"
       ? await prisma.systemRoleAssignment.findMany({

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { APP_NAME } from "@/lib/branding";
 import { brandLogoUrl } from "@/lib/brand-logo";
-import { isSuperAdmin } from "@/lib/permissions";
+import { isRequestSuperAdmin as isSuperAdmin } from "@/lib/permissions";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { LogOut, UserRound } from "lucide-react";

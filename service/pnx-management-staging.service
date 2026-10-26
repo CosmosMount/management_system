@@ -1,0 +1,26 @@
+# Optional template; service/install.sh does not install this service.
+# Render the placeholders for a separate staging checkout and database first.
+[Unit]
+Description=PnX Management Staging Web Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__SERVICE_USER__
+Group=__SERVICE_GROUP__
+WorkingDirectory=__STAGING_PROJECT_DIR__
+EnvironmentFile=__STAGING_ENV_FILE__
+Environment="NODE_ENV=production"
+Environment="PATH=__NODE_BIN_DIR__:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+ExecStart=__NPM_BIN__ start -- --hostname 127.0.0.1 --port __STAGING_PORT__
+KillSignal=SIGTERM
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=120
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pnx-management-staging
+
+[Install]
+WantedBy=multi-user.target

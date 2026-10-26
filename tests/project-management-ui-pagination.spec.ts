@@ -90,6 +90,9 @@ test("notification, Task, risk, and activity records beyond the first page remai
   expect(nextTaskHref).not.toBeNull();
   await page.getByRole("link", { name: "下一页任务" }).click();
   await expect(page).toHaveURL(/cursor=/);
+  await expect(page.locator('[data-testid^="task-list-item-"]')).toHaveCount(20);
+  await expect(page.getByText("UI 分页 Task 20", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "下一页任务" }).click();
   await expect(page.getByText("UI 分页 Task 50", { exact: true })).toBeVisible();
   await expectHealthyPage(page);
 

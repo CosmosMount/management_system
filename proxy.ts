@@ -86,6 +86,10 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
     return NextResponse.redirect(buildAppUrl(returnPath));
   }
 
+  // This exact anonymous endpoint validates its own same-origin POST. Avoid
+  // session decoding or identity synchronization for performance observations.
+  if (req.nextUrl.pathname === "/api/performance") return NextResponse.next();
+
   return authMiddleware(
     req,
     event as unknown as Parameters<typeof authMiddleware>[1],

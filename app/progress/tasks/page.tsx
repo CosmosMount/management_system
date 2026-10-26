@@ -56,7 +56,7 @@ export default async function ProgressTasksPage({
           : undefined,
         mine,
         query,
-        limit: 50,
+        limit: query ? 50 : 20,
         cursor,
       },
     });

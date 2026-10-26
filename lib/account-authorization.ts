@@ -3,6 +3,7 @@ import type {
   ProjectManagementSystemRole,
   UserRoleType,
 } from "@prisma/client";
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 
 const FEISHU_PROVIDER = "FEISHU" as const;
@@ -97,6 +98,11 @@ export async function getAccountAuthorizationContextForOpenId(
     reimbursementRoles: identity.account.reimbursementRoles,
   };
 }
+
+/** 仅供 RSC 读取共享；写入入口仍使用上面的实时读取或事务内授权。 */
+export const getRequestAccountAuthorizationContextForOpenId = cache(
+  getAccountAuthorizationContextForOpenId,
+);
 
 export async function isGlobalSuperAdministrator(
   openId: string,

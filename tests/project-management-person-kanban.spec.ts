@@ -26,7 +26,11 @@ test.describe("project management person kanban", { tag: "@smoke" }, () => {
       openId: fixture.outsider.openId,
       name: fixture.outsider.person.displayName,
     });
+    const direct = await context.request.get("/progress/kanban", { maxRedirects: 0 });
+    expect(direct.status()).toBe(200);
+    expect(direct.headers().location).toBeUndefined();
     await page.goto("/progress/kanban");
+    await expect.poll(() => new URL(page.url()).searchParams.get("people")).toBe(fixture.outsider.person.id);
     const personPicker = page.getByRole("combobox", { name: "查看人员", exact: true });
     await personPicker.click();
     await expect(page.getByRole("listbox")).toBeVisible();
