@@ -311,8 +311,10 @@ export async function assignReimbursementRole(
     await lockAccountMutations(tx, input.targetAccountId);
     const target = await loadSecurityTarget(tx, input.targetAccountId);
     assertSecurityTargetActive(target);
-    const openId = target.reimbursementUser?.openId;
-    if (!openId) throw new Error("该账号缺少报销用户资料，请先同步飞书通讯录");
+    const openId = target.reimbursementUser?.openId ??
+      target.identities.find((identity) => identity.openId?.trim())?.openId ??
+      null;
+    if (!openId) throw new Error("该账号未绑定有效飞书身份，无法配置角色");
     const existing = await tx.userRole.findFirst({
       where: {
         accountId: target.id,
