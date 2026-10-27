@@ -40,7 +40,7 @@ export async function enqueueProcurementSubmitNotificationTx(
       techGroup: order.techGroup,
       items: mapOrderItems(order.items),
       operatorName: order.initiatorName,
-      actionSummary: "提交采购申请，等待所有技术组组长审批",
+      actionSummary: "提交采购申请，等待所属技术组组长 1 人及队长、项目管理、运营经理中的 1 人审批",
     },
     context,
   );

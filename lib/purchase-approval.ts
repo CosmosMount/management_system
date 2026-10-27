@@ -9,6 +9,25 @@ import { getDefaultNotificationContext } from "@/lib/request-origin";
 import { stepTimerResetFields } from "@/lib/order-step-timer";
 import { requireApproverSignature } from "@/lib/user-signature";
 
+async function assertCurrentApprovalRole(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  kind: "TECH_GROUP_LEADER" | "MANAGEMENT",
+  techGroup: string,
+) {
+  const role = await tx.userRole.findFirst({
+    where: {
+      accountId, revokedAt: null,
+      account: { person: { is: { status: "ACTIVE" } } },
+      ...(kind === "TECH_GROUP_LEADER"
+        ? { role: "TECH_GROUP_ADMIN", techGroup }
+        : { role: { in: ["TEAM_CAPTAIN", "PROJECT_MANAGER", "OPERATIONS_MANAGER"] } }),
+    },
+    select: { id: true },
+  });
+  if (!role) throw new Error("当前账号已无此采购审批权限");
+}
+
 /** Fix the active technical leaders for one submission round. Old rounds remain auditable. */
 export async function createPurchaseApprovalSnapshotTx(
   tx: Prisma.TransactionClient,
@@ -27,11 +46,11 @@ export async function createPurchaseApprovalSnapshotTx(
     select: { id: true, person: { select: { displayName: true } }, identities: { where: { provider: "FEISHU", tenantId: "default", openId: { not: null } }, select: { openId: true } } },
   });
   const leaderRows = leaders.filter((r) => r.accountId && r.account?.person && r.account.identities.some((i) => i.openId?.trim()));
-  const managerRows = managers.filter((r) => r.person && r.identities.some((i) => i.openId?.trim()));
+  const managerRows = managers.filter((r) => !leaderRows.some((leader) => leader.accountId === r.id) && r.person && r.identities.some((i) => i.openId?.trim()));
   if (!leaderRows.length) throw new Error("该订单所属技术组尚未配置有效组长，无法提交采购申请");
   if (!managerRows.length) throw new Error("尚未配置有效的队长、项目管理或运营经理，无法提交采购申请");
   await tx.purchaseApproval.createMany({ data: [
-    ...leaderRows.map((r) => ({ orderId, round, approverId: r.accountId!, approverName: r.account!.person!.displayName, techGroups: orderTechGroup, kind: "TECH_GROUP_LEADER" as const })),
+    ...[...new Map(leaderRows.map((r) => [r.accountId, r])).values()].map((r) => ({ orderId, round, approverId: r.accountId!, approverName: r.account!.person!.displayName, techGroups: orderTechGroup, kind: "TECH_GROUP_LEADER" as const })),
     ...managerRows.map((r) => ({ orderId, round, approverId: r.id, approverName: r.person!.displayName, techGroups: "", kind: "MANAGEMENT" as const })),
   ] });
 }
@@ -39,20 +58,20 @@ export async function createPurchaseApprovalSnapshotTx(
 export async function collectPendingPurchaseApproverOpenIds(orderId: string) {
   const order = await prisma.purchaseOrder.findUnique({
     where: { id: orderId },
-    select: { status: true, purchaseApprovalRound: true },
+    select: { status: true, techGroup: true, purchaseApprovalRound: true },
   });
   if (!order || order.status !== "MANAGEMENT_REVIEW") return [];
   const approvals = await prisma.purchaseApproval.findMany({
-    where: { orderId, round: order.purchaseApprovalRound, approvedAt: null },
+    where: { orderId, round: order.purchaseApprovalRound },
     select: {
       kind: true,
+      approvedAt: true,
       approver: {
         select: {
           person: { select: { status: true } },
           reimbursementRoles: {
-            where: { role: "TECH_GROUP_ADMIN", revokedAt: null },
-            select: { id: true },
-            take: 1,
+            where: { revokedAt: null },
+            select: { role: true, techGroup: true },
           },
           identities: {
             where: { provider: "FEISHU", tenantId: "default", openId: { not: null } },
@@ -62,8 +81,8 @@ export async function collectPendingPurchaseApproverOpenIds(orderId: string) {
       },
     },
   });
-  return [...new Set(approvals.flatMap(({ kind, approver }) =>
-    approver.person?.status === "ACTIVE" && (kind === "MANAGEMENT" || approver.reimbursementRoles.length)
+  return [...new Set(approvals.filter((row) => !approvals.some((done) => done.kind === row.kind && done.approvedAt)).flatMap(({ kind, approver }) =>
+    approver.person?.status === "ACTIVE" && (approver.reimbursementRoles.some((role) => kind === "MANAGEMENT" ? ["TEAM_CAPTAIN", "PROJECT_MANAGER", "OPERATIONS_MANAGER"].includes(role.role) : role.role === "TECH_GROUP_ADMIN" && role.techGroup === order.techGroup))
       ? approver.identities.flatMap(({ openId }) => openId?.trim() ? [openId] : [])
       : [],
   ))];
@@ -77,7 +96,7 @@ export async function assertCanRejectCurrentPurchaseTx(
   await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "PurchaseOrder" WHERE "id" = ${orderId} FOR UPDATE`);
   const order = await tx.purchaseOrder.findUnique({
     where: { id: orderId },
-    select: { status: true, purchaseApprovalRound: true },
+    select: { status: true, techGroup: true, purchaseApprovalRound: true },
   });
   if (order?.status !== OrderStatus.MANAGEMENT_REVIEW) {
     throw new Error("订单状态已更新，请刷新后重试");
@@ -91,9 +110,12 @@ export async function assertCanRejectCurrentPurchaseTx(
   if (administrator) return;
   const approval = await tx.purchaseApproval.findUnique({
     where: { orderId_round_approverId: { orderId, round: order.purchaseApprovalRound, approverId: actor.accountId } },
-    select: { approvedAt: true },
+    select: { approvedAt: true, kind: true },
   });
   if (!approval || approval.approvedAt) throw new Error("无驳回权限");
+  await assertCurrentApprovalRole(tx, actor.accountId, approval.kind, order.techGroup);
+  const completed = await tx.purchaseApproval.count({ where: { orderId, round: order.purchaseApprovalRound, kind: approval.kind, approvedAt: { not: null } } });
+  if (completed) throw new Error("该类别已完成审批");
 }
 
 export async function approvePurchaseByOpenId(openId: string, orderId: string) {
@@ -117,6 +139,9 @@ export async function approvePurchaseByOpenId(openId: string, orderId: string) {
     const approvalRecord = await tx.purchaseApproval.findUnique({ where: { orderId_round_approverId: { orderId, round: order.purchaseApprovalRound, approverId: user.accountId } }, select: { kind: true, techGroups: true, approvedAt: true } });
     if (!approvalRecord) throw new Error("无采购审批权限");
     if (approvalRecord.kind === "TECH_GROUP_LEADER" && !approvalRecord.techGroups.split("、").includes(order.techGroup)) throw new Error("无该订单技术组审批权限");
+    await assertCurrentApprovalRole(tx, user.accountId, approvalRecord.kind, order.techGroup);
+    const completed = await tx.purchaseApproval.count({ where: { orderId, round: order.purchaseApprovalRound, kind: approvalRecord.kind, approvedAt: { not: null } } });
+    if (completed) throw new Error("该类别已完成审批");
     const approved = await tx.purchaseApproval.updateMany({
       where: {
         orderId,
@@ -127,22 +152,20 @@ export async function approvePurchaseByOpenId(openId: string, orderId: string) {
       data: { approvedAt: new Date(), approvedOpenId: openId },
     });
     if (approved.count !== 1) throw new Error("无操作权限或已审核");
-    const [leaderPending, managementPending] = await Promise.all([
-      tx.purchaseApproval.count({ where: { orderId, round: order.purchaseApprovalRound, kind: "TECH_GROUP_LEADER", techGroups: { contains: order.techGroup }, approvedAt: null } }),
-      tx.purchaseApproval.count({ where: { orderId, round: order.purchaseApprovalRound, kind: "MANAGEMENT", approvedAt: null } }),
-    ]);
-    if (leaderPending > 0 || managementPending > 0) return { advanced: false };
     const approvals = await tx.purchaseApproval.findMany({
       where: { orderId, round: order.purchaseApprovalRound },
       orderBy: { approvedAt: "asc" },
     });
-    const groupApprover = approvals.find((approval) => approval.kind === "TECH_GROUP_LEADER" && approval.techGroups.split("、").includes(order.techGroup));
+    const groupApprover = approvals.find((approval) => approval.approvedAt && approval.kind === "TECH_GROUP_LEADER" && approval.techGroups.split("、").includes(order.techGroup));
     const managementApprover = approvals.find((approval) => approval.kind === "MANAGEMENT" && approval.approvedAt);
-    if (!groupApprover?.approvedAt || !managementApprover) throw new Error("采购审批记录缺失，请联系管理员");
+    if (!groupApprover?.approvedAt || !managementApprover) return { advanced: false };
     const updated = await tx.purchaseOrder.update({
       where: { id: orderId },
       data: {
         status: OrderStatus.TEACHER_REVIEW,
+        teamApproved: true,
+        teamApproverAccountId: managementApprover.approverId,
+        teamApproverOpenId: managementApprover.approvedOpenId,
         techGroupApproved: true,
         techGroupApproverAccountId: groupApprover.approverId,
         techGroupApproverOpenId: groupApprover.approvedOpenId,

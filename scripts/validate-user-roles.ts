@@ -18,6 +18,9 @@ function hasValidScope(row: RoleScope): boolean {
       return row.team.length === 0 && row.techGroup.length > 0;
     case "SUPER_ADMIN":
     case "FINANCE":
+    case "TEAM_CAPTAIN":
+    case "PROJECT_MANAGER":
+    case "OPERATIONS_MANAGER":
       return row.team.length === 0 && row.techGroup.length === 0;
   }
 }
