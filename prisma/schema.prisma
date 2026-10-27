@@ -25,6 +25,9 @@ enum UserRoleType {
   TECH_GROUP_ADMIN
   TEACHER
   FINANCE
+  TEAM_CAPTAIN
+  PROJECT_MANAGER
+  OPERATIONS_MANAGER
 }
 
 enum FeedbackStatus {
@@ -488,6 +491,7 @@ model PurchaseApproval {
   approver       Account       @relation(fields: [approverId], references: [id], onDelete: Restrict)
   approverName   String
   techGroups     String
+  kind           PurchaseApprovalKind @default(TECH_GROUP_LEADER)
   approvedAt     DateTime?     @db.Timestamptz(6)
   approvedOpenId String?
   createdAt      DateTime      @default(now()) @db.Timestamptz(6)
@@ -504,6 +508,11 @@ model ProcurementFileSequence {
   lastNumber Int    @default(0)
 
   @@id([orderId, fileType])
+}
+
+enum PurchaseApprovalKind {
+  TECH_GROUP_LEADER
+  MANAGEMENT
 }
 
 enum PurchaseItemKind {

@@ -16,55 +16,24 @@ export async function createPurchaseApprovalSnapshotTx(
   round: number,
   orderTechGroup: string,
 ) {
-  const roles = await tx.userRole.findMany({
-    where: {
-      role: "TECH_GROUP_ADMIN",
-      revokedAt: null,
-      accountId: { not: null },
-      account: { person: { is: { status: "ACTIVE" } } },
-    },
-    select: {
-      accountId: true,
-      techGroup: true,
-      account: {
-        select: {
-          person: { select: { displayName: true } },
-          identities: {
-            where: { provider: "FEISHU", tenantId: "default", openId: { not: null } },
-            select: { openId: true },
-          },
-        },
-      },
-    },
+  const leaders = await tx.userRole.findMany({
+    where: { role: "TECH_GROUP_ADMIN", techGroup: orderTechGroup, revokedAt: null, accountId: { not: null }, account: { person: { is: { status: "ACTIVE" } } } },
+    select: { accountId: true, techGroup: true, account: { select: { person: { select: { displayName: true } }, identities: { where: { provider: "FEISHU", tenantId: "default", openId: { not: null } }, select: { openId: true } } } } },
   });
-  const leaders = new Map<string, { name: string; groups: Set<string> }>();
-  for (const role of roles) {
-    if (!role.accountId || !role.account?.person ||
-        !role.account.identities.some((identity) => identity.openId?.trim())) {
-      throw new Error("技术组组长缺少有效飞书身份，请联系管理员配置后提交");
-    }
-    const leader = leaders.get(role.accountId) ?? {
-      name: role.account.person.displayName,
-      groups: new Set<string>(),
-    };
-    leader.groups.add(role.techGroup);
-    leaders.set(role.accountId, leader);
-  }
-  if (leaders.size === 0) {
-    throw new Error("尚未配置有效的技术组组长，无法提交采购申请");
-  }
-  if (![...leaders.values()].some((leader) => leader.groups.has(orderTechGroup))) {
-    throw new Error("该订单所属技术组尚未配置有效组长，无法提交采购申请");
-  }
-  await tx.purchaseApproval.createMany({
-    data: [...leaders].map(([approverId, leader]) => ({
-      orderId,
-      round,
-      approverId,
-      approverName: leader.name,
-      techGroups: [...leader.groups].sort().join("、"),
-    })),
+  const managers = await tx.account.findMany({
+    where: { person: { status: "ACTIVE" }, OR: [
+      { reimbursementRoles: { some: { role: { in: ["TEAM_CAPTAIN", "PROJECT_MANAGER", "OPERATIONS_MANAGER"] }, revokedAt: null } } },
+    ] },
+    select: { id: true, person: { select: { displayName: true } }, identities: { where: { provider: "FEISHU", tenantId: "default", openId: { not: null } }, select: { openId: true } } },
   });
+  const leaderRows = leaders.filter((r) => r.accountId && r.account?.person && r.account.identities.some((i) => i.openId?.trim()));
+  const managerRows = managers.filter((r) => r.person && r.identities.some((i) => i.openId?.trim()));
+  if (!leaderRows.length) throw new Error("该订单所属技术组尚未配置有效组长，无法提交采购申请");
+  if (!managerRows.length) throw new Error("尚未配置有效的队长、项目管理或运营经理，无法提交采购申请");
+  await tx.purchaseApproval.createMany({ data: [
+    ...leaderRows.map((r) => ({ orderId, round, approverId: r.accountId!, approverName: r.account!.person!.displayName, techGroups: orderTechGroup, kind: "TECH_GROUP_LEADER" as const })),
+    ...managerRows.map((r) => ({ orderId, round, approverId: r.id, approverName: r.person!.displayName, techGroups: "", kind: "MANAGEMENT" as const })),
+  ] });
 }
 
 export async function collectPendingPurchaseApproverOpenIds(orderId: string) {
@@ -76,6 +45,7 @@ export async function collectPendingPurchaseApproverOpenIds(orderId: string) {
   const approvals = await prisma.purchaseApproval.findMany({
     where: { orderId, round: order.purchaseApprovalRound, approvedAt: null },
     select: {
+      kind: true,
       approver: {
         select: {
           person: { select: { status: true } },
@@ -92,8 +62,8 @@ export async function collectPendingPurchaseApproverOpenIds(orderId: string) {
       },
     },
   });
-  return [...new Set(approvals.flatMap(({ approver }) =>
-    approver.person?.status === "ACTIVE" && approver.reimbursementRoles.length
+  return [...new Set(approvals.flatMap(({ kind, approver }) =>
+    approver.person?.status === "ACTIVE" && (kind === "MANAGEMENT" || approver.reimbursementRoles.length)
       ? approver.identities.flatMap(({ openId }) => openId?.trim() ? [openId] : [])
       : [],
   ))];
@@ -123,11 +93,7 @@ export async function assertCanRejectCurrentPurchaseTx(
     where: { orderId_round_approverId: { orderId, round: order.purchaseApprovalRound, approverId: actor.accountId } },
     select: { approvedAt: true },
   });
-  const role = await tx.userRole.findFirst({
-    where: { accountId: actor.accountId, role: "TECH_GROUP_ADMIN", revokedAt: null },
-    select: { id: true },
-  });
-  if (!approval || approval.approvedAt || !role) throw new Error("无驳回权限");
+  if (!approval || approval.approvedAt) throw new Error("无驳回权限");
 }
 
 export async function approvePurchaseByOpenId(openId: string, orderId: string) {
@@ -148,16 +114,9 @@ export async function approvePurchaseByOpenId(openId: string, orderId: string) {
       where: { openId }, select: { accountId: true, name: true },
     });
     if (!user?.accountId) throw new Error("当前账号未关联统一账号，请重新登录后重试");
-    const role = await tx.userRole.findFirst({
-      where: {
-        accountId: user.accountId,
-        role: "TECH_GROUP_ADMIN",
-        revokedAt: null,
-        account: { person: { is: { status: "ACTIVE" } } },
-      },
-      select: { id: true },
-    });
-    if (!role) throw new Error("无技术组组长审批权限");
+    const approvalRecord = await tx.purchaseApproval.findUnique({ where: { orderId_round_approverId: { orderId, round: order.purchaseApprovalRound, approverId: user.accountId } }, select: { kind: true, techGroups: true, approvedAt: true } });
+    if (!approvalRecord) throw new Error("无采购审批权限");
+    if (approvalRecord.kind === "TECH_GROUP_LEADER" && !approvalRecord.techGroups.split("、").includes(order.techGroup)) throw new Error("无该订单技术组审批权限");
     const approved = await tx.purchaseApproval.updateMany({
       where: {
         orderId,
@@ -168,16 +127,18 @@ export async function approvePurchaseByOpenId(openId: string, orderId: string) {
       data: { approvedAt: new Date(), approvedOpenId: openId },
     });
     if (approved.count !== 1) throw new Error("无操作权限或已审核");
-    const remaining = await tx.purchaseApproval.count({
-      where: { orderId, round: order.purchaseApprovalRound, approvedAt: null },
-    });
-    if (remaining > 0) return { advanced: false };
+    const [leaderPending, managementPending] = await Promise.all([
+      tx.purchaseApproval.count({ where: { orderId, round: order.purchaseApprovalRound, kind: "TECH_GROUP_LEADER", techGroups: { contains: order.techGroup }, approvedAt: null } }),
+      tx.purchaseApproval.count({ where: { orderId, round: order.purchaseApprovalRound, kind: "MANAGEMENT", approvedAt: null } }),
+    ]);
+    if (leaderPending > 0 || managementPending > 0) return { advanced: false };
     const approvals = await tx.purchaseApproval.findMany({
       where: { orderId, round: order.purchaseApprovalRound },
       orderBy: { approvedAt: "asc" },
     });
-    const groupApprover = approvals.find((approval) => approval.techGroups.split("、").includes(order.techGroup));
-    if (!groupApprover?.approvedAt) throw new Error("订单所属技术组组长审批记录缺失，请联系管理员");
+    const groupApprover = approvals.find((approval) => approval.kind === "TECH_GROUP_LEADER" && approval.techGroups.split("、").includes(order.techGroup));
+    const managementApprover = approvals.find((approval) => approval.kind === "MANAGEMENT" && approval.approvedAt);
+    if (!groupApprover?.approvedAt || !managementApprover) throw new Error("采购审批记录缺失，请联系管理员");
     const updated = await tx.purchaseOrder.update({
       where: { id: orderId },
       data: {
@@ -202,17 +163,17 @@ export async function approvePurchaseByOpenId(openId: string, orderId: string) {
         techGroup: updated.techGroup,
         items: mapOrderItems(order.items),
         operatorName: user.name,
-        actionSummary: "本轮所有技术组组长已通过采购申请，提交所属技术组指导老师审批",
+        actionSummary: "技术组组长及管理审批均已通过，提交所属技术组指导老师审批",
       },
       getDefaultNotificationContext(),
     );
     return { advanced: true };
   });
   if (result.advanced) {
-    await refreshProcurementFeishuCards(orderId, "所有技术组组长已通过，已提交指导老师审批");
+    await refreshProcurementFeishuCards(orderId, "技术组组长及管理审批均已通过，已提交指导老师审批");
     drainNotificationOutboxSoon();
   }
   return {
-    message: result.advanced ? "所有技术组组长已通过，已提交指导老师审批" : "采购审批已通过，等待其他技术组组长",
+    message: result.advanced ? "技术组组长及管理审批均已通过，已提交指导老师审批" : "采购审批已通过，等待另一类审批人",
   };
 }

@@ -108,7 +108,6 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
     (approval) => approval.round === order.purchaseApprovalRound,
   );
   const canApproveManagement = order.status === "MANAGEMENT_REVIEW" &&
-    userRoles.some((role) => role.role === "TECH_GROUP_ADMIN") &&
     currentApprovals.some((approval) => approval.approverId === viewerAccountId && !approval.approvedAt);
   const attachments = groupOrderAttachments(order);
   const canViewAttachments = canViewReimbursementAttachments(

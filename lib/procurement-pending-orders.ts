@@ -112,7 +112,6 @@ export async function getProcurementPendingOrders({
           techGroupApproved: order.techGroupApproved,
           initiatorOpenId: order.initiator.openId,
           managementCanApprove: order.status === "MANAGEMENT_REVIEW" &&
-            roles.some((role) => role.role === "TECH_GROUP_ADMIN") &&
             order.purchaseApprovals.some((approval) =>
               approval.round === order.purchaseApprovalRound &&
               approval.approverId === viewerAccountId && !approval.approvedAt),

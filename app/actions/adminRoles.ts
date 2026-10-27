@@ -32,6 +32,9 @@ const compatibilityUserRoleInputSchema = z.object({
     "TECH_GROUP_ADMIN",
     "TEACHER",
     "FINANCE",
+    "TEAM_CAPTAIN",
+    "PROJECT_MANAGER",
+    "OPERATIONS_MANAGER",
   ]),
   team: z.string().trim().optional().default(""),
   techGroup: z.string().trim().optional().default(""),
@@ -73,7 +76,7 @@ export async function revokeProjectSystemRole(input: {
 
 export async function assignAccountReimbursementRole(input: {
   targetAccountId: string;
-  role: "TEAM_ADMIN" | "TECH_GROUP_ADMIN" | "TEACHER" | "FINANCE";
+  role: "TEAM_ADMIN" | "TECH_GROUP_ADMIN" | "TEACHER" | "FINANCE" | "TEAM_CAPTAIN" | "PROJECT_MANAGER" | "OPERATIONS_MANAGER";
   team?: string;
   techGroup?: string;
 }) {
