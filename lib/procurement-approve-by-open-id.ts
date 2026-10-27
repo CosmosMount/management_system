@@ -26,7 +26,7 @@ export async function approveProcurementByOpenId(
   if (!order) throw new Error("订单不存在");
 
   if (order.status === OrderStatus.MANAGEMENT_REVIEW) {
-    if (options.teacherOnly) throw new Error("当前为技术组组长审核，不能使用老师审核操作");
+    if (options.teacherOnly) throw new Error("当前为采购联合审核，不能使用老师审核操作");
     return approvePurchaseByOpenId(openId, orderId);
   }
   if (order.status !== OrderStatus.TEACHER_REVIEW) {

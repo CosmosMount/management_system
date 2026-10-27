@@ -30,7 +30,7 @@ const PROCUREMENT_NOTIFICATION_TITLES: Record<
   string
 > = {
   DRAFT: "采购申请草稿",
-  MANAGEMENT_REVIEW: "采购申请待技术组组长审核",
+  MANAGEMENT_REVIEW: "采购申请待采购联合审核",
   TEACHER_REVIEW: "采购申请待老师审核",
   PURCHASE_APPROVED: "采购申请已通过，请发起报销",
   PENDING_APPLICANT_DOCS: "请上传采购报销凭证",

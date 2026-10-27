@@ -82,7 +82,6 @@ export default async function OrdersPage({ searchParams }: Props) {
     teamApproved: order.teamApproved,
     techGroupApproved: order.techGroupApproved,
     canApproveManagement: order.status === "MANAGEMENT_REVIEW" &&
-      userRoles.some((role) => role.role === "TECH_GROUP_ADMIN") &&
       order.purchaseApprovals.some((approval) =>
         approval.round === order.purchaseApprovalRound &&
         approval.approverId === viewerAccountId && !approval.approvedAt),

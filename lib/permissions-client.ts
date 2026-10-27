@@ -46,7 +46,7 @@ export function canApproveOrder(
   if (status === "REJECTED" || status === "COMPLETED" || status === "DRAFT" || status === "REIMBURSEMENT_CLOSED") {
     return false;
   }
-  if (status === "MANAGEMENT_REVIEW") return userRoles.some((r) => r.role === "TECH_GROUP_ADMIN");
+  if (status === "MANAGEMENT_REVIEW") return userRoles.some((r) => ["TECH_GROUP_ADMIN", "TEAM_CAPTAIN", "PROJECT_MANAGER", "OPERATIONS_MANAGER"].includes(r.role));
 
   const transition = getStatusTransition(status);
   if (!transition) return false;
@@ -228,7 +228,7 @@ export function canRejectProcurement(
     return status === "MANAGEMENT_REVIEW" || status === "TEACHER_REVIEW";
   }
   if (status === "MANAGEMENT_REVIEW") {
-    return userRoles.some((r) => r.role === "TECH_GROUP_ADMIN");
+    return userRoles.some((r) => ["TECH_GROUP_ADMIN", "TEAM_CAPTAIN", "PROJECT_MANAGER", "OPERATIONS_MANAGER"].includes(r.role));
   }
   if (status === "TEACHER_REVIEW") {
     return userRoles.some(
@@ -266,7 +266,7 @@ export function canRequestApplicantResubmit(
 
 export const statusLabels: Record<OrderStatus, string> = {
   DRAFT: "草稿",
-  MANAGEMENT_REVIEW: "技术组组长审核",
+  MANAGEMENT_REVIEW: "采购联合审核",
   TEACHER_REVIEW: "老师审核",
   PURCHASE_APPROVED: "采购已通过·待发起报销",
   PENDING_APPLICANT_DOCS: "待申请人上传凭证",
