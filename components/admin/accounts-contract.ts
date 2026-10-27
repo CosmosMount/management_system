@@ -24,6 +24,9 @@ export const reimbursementRoleLabels: Record<string, string> = {
   TECH_GROUP_ADMIN: "报销技术组组长",
   TEACHER: "指导老师",
   FINANCE: "报销员",
+  TEAM_CAPTAIN: "队长",
+  PROJECT_MANAGER: "项目管理",
+  OPERATIONS_MANAGER: "运营经理",
   SUPER_ADMIN: "旧超级管理员",
 };
 
@@ -34,7 +37,10 @@ export type ReimbursementRole =
   | "TEAM_ADMIN"
   | "TECH_GROUP_ADMIN"
   | "TEACHER"
-  | "FINANCE";
+  | "FINANCE"
+  | "TEAM_CAPTAIN"
+  | "PROJECT_MANAGER"
+  | "OPERATIONS_MANAGER";
 export type AssignableRole = ProjectRole | ReimbursementRole;
 
 export type AccountFiltersValue = {

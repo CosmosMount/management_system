@@ -11,6 +11,9 @@ export const reimbursementRoleSchema = z.enum([
   "TECH_GROUP_ADMIN",
   "TEACHER",
   "FINANCE",
+  "TEAM_CAPTAIN",
+  "PROJECT_MANAGER",
+  "OPERATIONS_MANAGER",
 ]);
 
 const scopeFields = {
@@ -72,6 +75,7 @@ export const assignReimbursementRoleInputSchema = z
     const teamScoped = input.role === "TEAM_ADMIN" || input.role === "FINANCE";
     const techScoped =
       input.role === "TECH_GROUP_ADMIN" || input.role === "TEACHER";
+    if (!teamScoped && !techScoped && (input.team || input.techGroup)) { ctx.addIssue({ code: "custom", message: "该角色不能设置组织范围" }); }
     if (teamScoped) {
       if (!input.team || input.techGroup) {
         ctx.addIssue({ code: "custom", message: "该报销角色必须且只能指定车组" });

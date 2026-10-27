@@ -1,0 +1,2 @@
+CREATE TYPE "PurchaseApprovalKind" AS ENUM ('TECH_GROUP_LEADER', 'MANAGEMENT');
+ALTER TABLE "PurchaseApproval" ADD COLUMN "kind" "PurchaseApprovalKind" NOT NULL DEFAULT 'TECH_GROUP_LEADER';

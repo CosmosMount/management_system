@@ -16,6 +16,9 @@ const reimbursementRoleValues = [
   "TECH_GROUP_ADMIN",
   "TEACHER",
   "FINANCE",
+  "TEAM_CAPTAIN",
+  "PROJECT_MANAGER",
+  "OPERATIONS_MANAGER",
 ] as const;
 
 const accountRowSelect = {

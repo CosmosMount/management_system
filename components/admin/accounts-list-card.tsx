@@ -307,7 +307,10 @@ function GeneralRoleAssignmentForm({
               nextRole === "TEAM_ADMIN" ||
               nextRole === "FINANCE" ||
               nextRole === "TECH_GROUP_ADMIN" ||
-              nextRole === "TEACHER";
+              nextRole === "TEACHER" ||
+              nextRole === "TEAM_CAPTAIN" ||
+              nextRole === "PROJECT_MANAGER" ||
+              nextRole === "OPERATIONS_MANAGER";
             if (
               nextNeedsReimbursement &&
               selectedAccount &&
@@ -338,6 +341,9 @@ function GeneralRoleAssignmentForm({
             <SelectItem value="FINANCE">报销员</SelectItem>
             <SelectItem value="TECH_GROUP_ADMIN">报销技术组组长</SelectItem>
             <SelectItem value="TEACHER">指导老师</SelectItem>
+            <SelectItem value="TEAM_CAPTAIN">队长</SelectItem>
+            <SelectItem value="PROJECT_MANAGER">项目管理</SelectItem>
+            <SelectItem value="OPERATIONS_MANAGER">运营经理</SelectItem>
           </SelectContent>
         </Select>
         <FieldError id="general-role-role-error" messages={fieldErrors.role} />
@@ -515,6 +521,9 @@ function AccountFilters({ filters }: { filters: AccountFiltersValue }) {
         <option value="TECH_GROUP_ADMIN">报销技术组组长</option>
         <option value="TEACHER">指导老师</option>
         <option value="FINANCE">报销员</option>
+        <option value="TEAM_CAPTAIN">队长</option>
+        <option value="PROJECT_MANAGER">项目管理</option>
+        <option value="OPERATIONS_MANAGER">运营经理</option>
       </select>
       <select
         name="team"
