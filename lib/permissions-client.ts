@@ -315,11 +315,11 @@ export function formatRoleLabel(record: UserRoleRecord): string {
   const base = roleLabels[record.role];
   if (
     (record.role === "TECH_GROUP_ADMIN" || record.role === "TEACHER") &&
-    record.techGroup
+    record.techGroup?.trim()
   ) {
     return `${base}（${record.techGroup}）`;
   }
-  if (record.team) {
+  if (record.team?.trim()) {
     return `${base}（${record.team}）`;
   }
   return base;
