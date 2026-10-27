@@ -83,7 +83,7 @@ export function systemRoleLabel(assignment: {
   team: string;
   techGroup: string;
 }) {
-  const scope = assignment.team || assignment.techGroup;
+  const scope = (assignment.team || assignment.techGroup).trim();
   return `${projectRoleLabels[assignment.role] ?? assignment.role}${scope ? ` · ${scope}` : ""}`;
 }
 
@@ -92,7 +92,7 @@ export function reimbursementRoleLabel(assignment: {
   team: string;
   techGroup: string;
 }) {
-  const scope = assignment.team || assignment.techGroup;
+  const scope = (assignment.team || assignment.techGroup).trim();
   return `${reimbursementRoleLabels[assignment.role] ?? assignment.role}${scope ? ` · ${scope}` : ""}`;
 }
 

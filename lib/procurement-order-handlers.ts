@@ -27,11 +27,11 @@ function roleFallbackLabel(scope: RoleScope): string {
   const base = roleLabels[scope.role];
   if (
     (scope.role === "TECH_GROUP_ADMIN" || scope.role === "TEACHER") &&
-    scope.techGroup
+    scope.techGroup?.trim()
   ) {
     return `${base}（${scope.techGroup}）`;
   }
-  if (scope.team) {
+  if (scope.team?.trim()) {
     return `${base}（${scope.team}）`;
   }
   return base;
