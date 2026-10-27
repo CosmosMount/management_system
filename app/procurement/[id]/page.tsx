@@ -262,7 +262,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                   ) : (
                     <CircleDashed className="h-4 w-4 shrink-0 text-muted-foreground" />
                   )}
-                  {approval.approverName}（{approval.techGroups}）：{approval.approvedAt ? "已通过" : "待审核"}
+                  {approval.approverName}{approval.techGroups ? `（${approval.techGroups}）` : ""}：{approval.approvedAt ? "已通过" : "待审核"}
                 </span>
               ))}
               {currentApprovals.length === 0 && <span>本轮暂无有效组长，请联系管理员退回后重新提交。</span>}
