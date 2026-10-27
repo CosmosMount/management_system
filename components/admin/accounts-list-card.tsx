@@ -307,10 +307,7 @@ function GeneralRoleAssignmentForm({
               nextRole === "TEAM_ADMIN" ||
               nextRole === "FINANCE" ||
               nextRole === "TECH_GROUP_ADMIN" ||
-              nextRole === "TEACHER" ||
-              nextRole === "TEAM_CAPTAIN" ||
-              nextRole === "PROJECT_MANAGER" ||
-              nextRole === "OPERATIONS_MANAGER";
+              nextRole === "TEACHER";
             if (
               nextNeedsReimbursement &&
               selectedAccount &&
