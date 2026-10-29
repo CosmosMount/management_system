@@ -93,6 +93,8 @@ npm run test:e2e -- tests/upload-thumbnails.spec.ts tests/procurement-summary-pa
 
 画布横向浏览缓冲另由 `npm run test:e2e -- tests/project-management-s3-time-canvas.spec.ts` 回归：`393x851` 下键盘焦点须跨越未挂载边界并自动滚入视口，循环返回后继续正确裁剪；原创建/编辑交互与焦点集合不裁减。密集初始读取及屏内投入完整性由下述 S9 规模用例验证，不能仅凭 DOM 变少判定优化通过。
 
+计划编辑器视图稳定性使用 `npm run test:e2e -- tests/project-management-composer-viewport.spec.ts`，通过官方隔离数据库、受控服务和通知禁发保护运行。在 `1440x1000`、`393x851`、`360x851` 下覆盖新建与修订的日期输入、开始／结束节点和普通里程碑拖动、松开后的日期与位置、撤销／重做；逐帧检查视图不跳回计划中点，向内移动起止节点不因可浏览范围缩短而挤回视图。另覆盖只读修订开始节点、范围内及超过三年的节点主动定位、“今天”、缩放、恢复本地草稿后按恢复计划定位、无页面横向溢出和浏览器异常。该定向回归不能替代合并／发布要求的完整 E2E。
+
 `tests/project-management-ui-workbench.spec.ts` 的既有 Today 回归先取得并暂缓交付真实 RSC 响应，在定位请求未完成时切换季→月，再释放响应，核对当前时间窗口已加载且画布与 URL 保留最新月尺度；同时覆盖历史节点定位及浏览器前进/后退，防止旧响应覆盖最新导航意图。此处描述回归范围，完整门禁结果以实际运行记录为准。
 
 匿名性能采集默认关闭；开启分支使用 `PERFORMANCE_SAMPLE_RATE=1 npm run test:e2e -- tests/performance-metrics.spec.ts tests/frontend-version.spec.ts tests/next-image-config.spec.ts`。该定向运行验证只上报脱敏模板、无 Cookie/Referer、单指标去重和版本一致性；默认关闭、字段白名单、流式大小限制及速率限制另由 Node 套件覆盖。

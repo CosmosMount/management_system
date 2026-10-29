@@ -642,6 +642,8 @@ test.describe("project management UI project-management-ui-composer", () => {
         const markerM3 = canvas.getByRole("button", {
           name: /^计划节点 多选节点 M3/,
         });
+        // Date edits preserve the viewport; navigate to the historical plan explicitly.
+        await navigator.getByRole("button", { name: /多选节点 M2/ }).click();
         await markerM1.click();
         await markerM2.click({ modifiers: ["Shift"] });
         await expect(multiSelection).toContainText("已选 2 个可编辑节点");

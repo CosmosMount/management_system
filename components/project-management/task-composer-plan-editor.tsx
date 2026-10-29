@@ -24,6 +24,7 @@ import type {
   TimeCanvasAnchorMoveRequest,
   TimeCanvasAnchorMoveResolution,
   TimeCanvasModel,
+  TimeCanvasRange,
   TimeCanvasTone,
 } from "@/components/project-management/time-canvas/types";
 import type { GlobalTimeMarkerDto } from "@/lib/project-management/types/time-canvas";
@@ -140,7 +141,6 @@ export function TaskComposerPlanEditor({
     });
     return () => { cancelled = true; };
   }, [initialProject?.id, state.projectId]);
-  const canvasContainerRef = useRef<HTMLDivElement>(null);
   const inspectorRef = useRef<HTMLElement>(null);
   const [moveDays, setMoveDays] = useState("1");
   const [moveMessage, setMoveMessage] = useState("");
@@ -157,7 +157,8 @@ export function TaskComposerPlanEditor({
     atMs: number;
     revision: number;
   } | null>(null);
-  const planCenterMs = useMemo(() => {
+  // Plan edits must not become new navigation requests after the first render.
+  const [initialPlanCenterMs] = useState(() => {
     const times = [
       renderAtMs(state, TASK_COMPOSER_START_ID),
       ...state.milestones.map((milestone) => renderAtMs(state, milestone.id)),
@@ -172,19 +173,30 @@ export function TaskComposerPlanEditor({
       renderAtMs(state, state.termination.id),
     ];
     return (Math.min(...times) + Math.max(...times)) / 2;
-  }, [state]);
+  });
+  const [navigationRange, setNavigationRange] = useState<TimeCanvasRange | null>(null);
   const canvasModel = useMemo(
     () =>
       buildComposerCanvasModel(
         state,
         issues,
         globalMarkers,
-        requestedCanvasCenter?.atMs ?? planCenterMs,
+        requestedCanvasCenter?.atMs ?? initialPlanCenterMs,
         project,
         taskId,
+        navigationRange,
       ),
-    [globalMarkers, issues, planCenterMs, requestedCanvasCenter?.atMs, state, project, taskId],
+    [globalMarkers, initialPlanCenterMs, issues, navigationRange, requestedCanvasCenter?.atMs, state, project, taskId],
   );
+  const nextNavigationRange = canvasModel.fullRange ?? canvasModel.range;
+  // Retain expanded bounds so moving an endpoint inward cannot clamp the viewport.
+  if (
+    !navigationRange ||
+    navigationRange.startMs !== nextNavigationRange.startMs ||
+    navigationRange.endMs !== nextNavigationRange.endMs
+  ) {
+    setNavigationRange(nextNavigationRange);
+  }
   const navigatorNodes = useMemo(
     () => buildComposerNavigatorNodes(state, issues),
     [issues, state],
@@ -278,40 +290,11 @@ export function TaskComposerPlanEditor({
   const selectNavigatorNode = (nodeId: string) => {
     selectOnly(nodeId);
     const anchor = canvasModel.anchors.find((item) => item.id === nodeId);
-    const scroller = canvasContainerRef.current?.querySelector<HTMLElement>(
-      "[data-testid='time-canvas-scroll']",
-    );
-    if (!anchor || !scroller) return;
-    if (
-      anchor.atMs < canvasModel.range.startMs ||
-      anchor.atMs >= canvasModel.range.endMs
-    ) {
-      setRequestedCanvasCenter((current) => ({
-        atMs: anchor.atMs,
-        revision: (current?.revision ?? 0) + 1,
-      }));
-      return;
-    }
-    const timelineRow = scroller.querySelector<HTMLElement>(
-      "[data-testid^='timeline-row-']",
-    );
-    const rowHeaderWidth =
-      timelineRow?.firstElementChild instanceof HTMLElement
-        ? timelineRow.firstElementChild.offsetWidth
-        : 0;
-    const rangeDuration = canvasModel.range.endMs - canvasModel.range.startMs;
-    if (rangeDuration <= 0) return;
-    const ratio = Math.max(
-      0,
-      Math.min(1, (anchor.atMs - canvasModel.range.startMs) / rangeDuration),
-    );
-    const timelineWidth = Math.max(0, scroller.scrollWidth - rowHeaderWidth);
-    const targetX = rowHeaderWidth + ratio * timelineWidth;
-    const maximumLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-    scroller.scrollTo({
-      left: Math.max(0, Math.min(maximumLeft, targetX - scroller.clientWidth / 2)),
-      behavior: "smooth",
-    });
+    if (!anchor) return;
+    setRequestedCanvasCenter((current) => ({
+      atMs: anchor.atMs,
+      revision: (current?.revision ?? 0) + 1,
+    }));
   };
 
   const submitBatchDelay = () => {
@@ -429,13 +412,12 @@ export function TaskComposerPlanEditor({
           </details>
 
           <div
-            ref={canvasContainerRef}
             className="mt-4 min-w-0 overflow-hidden rounded-lg border border-border"
           >
             <TimeCanvas
               mode="TASK_COMPOSER"
               model={canvasModel}
-              initialCenterMs={requestedCanvasCenter?.atMs ?? planCenterMs}
+              initialCenterMs={requestedCanvasCenter?.atMs ?? initialPlanCenterMs}
               initialCenterRevision={requestedCanvasCenter?.revision ?? 0}
               navigationRange={canvasModel.fullRange}
               onRequestCenter={(atMs) =>
@@ -635,6 +617,7 @@ function buildComposerCanvasModel(
   preferredCenterMs: number,
   project: { id: string; name: string } | null | undefined,
   taskId?: string,
+  navigationRange?: TimeCanvasRange | null,
 ): TimeCanvasModel {
   const sortedMilestones = sortMilestonesByRenderTime(state);
   const hasIssue = (entityId: string) => issues.some((issue) => issue.entityId === entityId);
@@ -743,8 +726,8 @@ function buildComposerCanvasModel(
     ? padShanghaiCalendarRange(markerBounds, 2, preferredCenterMs)
     : planRange;
   const fullRange = {
-    startMs: Math.min(planRange.startMs, markerRange.startMs),
-    endMs: Math.max(planRange.endMs, markerRange.endMs),
+    startMs: Math.min(planRange.startMs, markerRange.startMs, navigationRange?.startMs ?? Infinity),
+    endMs: Math.max(planRange.endMs, markerRange.endMs, navigationRange?.endMs ?? -Infinity),
   };
   const logical = clampLogicalRangeToThreeYears(fullRange, preferredCenterMs);
   const phaseBands = buildPlanPhaseBands(anchors, PLAN_ROW_ID).map((band) => ({
