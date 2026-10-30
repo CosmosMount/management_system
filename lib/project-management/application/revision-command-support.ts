@@ -1,3 +1,4 @@
+import { completedTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
 import type { Prisma, RevisionStatus } from "@prisma/client";
 import { assertAuthorized } from "@/lib/project-management/authorization";
 import { createDomainAuditEventTx } from "@/lib/project-management/audit";
@@ -455,7 +456,7 @@ async function assertRevisionTargetValidTx(
     terminalAt,
     completedMilestoneTimes: targetPlan.nodes.flatMap((entry) =>
       entry.node.milestone && entry.node.status === "COMPLETED"
-        ? [entry.node.milestone.expectedCompletedAt]
+        ? [completedTimelineAt(entry.node.milestone.expectedCompletedAt, entry.node.milestone.completedAt, true)]
         : [],
     ),
   });

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { nodeTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
 import type {
   TaskComposerRevisionAnchor,
   TaskComposerSeed,
@@ -66,6 +67,7 @@ export function buildResubmitRevisionComposerSeed({
             reason: entry.revision.reason,
             description: entry.businessDescription,
             revisionAt: isoToShanghaiDateTimeLocal(entry.revision.revisionAt),
+            revisionAtInstant: entry.revision.revisionAt,
             status: entry.revision.status,
           },
         ]
@@ -154,8 +156,17 @@ function baseSeed({
       reason,
       description,
       revisionAt: isoToShanghaiDateTimeLocal(revisionAt),
+      revisionAtInstant: revisionAt,
       reviewRound,
       lockedMilestoneIds,
+      lockedMilestoneTimes: Object.fromEntries(plan.nodes.flatMap((entry) =>
+        entry.milestone && lockedMilestoneIds.includes(entry.nodeId)
+          ? [[entry.nodeId, {
+              timelineAt: nodeTimelineAt(entry) ?? entry.milestone.expectedCompletedAt,
+              completedAt: entry.milestone.completedAt,
+            }]]
+          : [],
+      )),
       carriedAnchors,
     },
   };
@@ -170,6 +181,7 @@ function effectiveRevisionAnchors(plan: PlanVersionSummary) {
             reason: entry.revision.reason,
             description: entry.businessDescription,
             revisionAt: isoToShanghaiDateTimeLocal(entry.revision.revisionAt),
+            revisionAtInstant: entry.revision.revisionAt,
             status: entry.revision.status,
           },
         ]

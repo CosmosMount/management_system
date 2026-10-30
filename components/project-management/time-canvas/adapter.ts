@@ -192,7 +192,8 @@ function adaptTaskAnchors(
     versionToken: task.versionToken,
   });
   for (const node of task.nodes) {
-    if (!node.plannedAt) continue;
+    const timelineAt = node.timelineAt ?? node.plannedAt;
+    if (!timelineAt) continue;
     anchors.push({
       id: node.id,
       currentNodeDeadline: task.currentNodeDeadline?.nodeId === node.id ? task.currentNodeDeadline : null,
@@ -201,7 +202,7 @@ function adaptTaskAnchors(
       kind: node.type,
       status: node.status,
       label: node.label,
-      atMs: parseMs(node.plannedAt),
+      atMs: parseMs(timelineAt),
       sequence: node.sequence,
       editable: node.capabilities.canEditDraft,
       versionToken: node.versionToken,

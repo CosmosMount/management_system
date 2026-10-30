@@ -1,3 +1,4 @@
+import { nodeTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
 import type { TaskStatus } from "@prisma/client";
 import { resolveCurrentNodeDeadline } from "@/lib/project-management/current-node-deadline";
 import { authorize } from "@/lib/project-management/authorization";
@@ -91,6 +92,7 @@ function toNodeAnchorDto(
     sequence,
     label: nodeLabel(node),
     plannedAt: nodePlannedAt(node)?.toISOString() ?? null,
+    timelineAt: nodeTimelineAt(node)?.toISOString() ?? null,
     capabilities: {
       canView: true,
       canEditDraft: isDraftEditable,

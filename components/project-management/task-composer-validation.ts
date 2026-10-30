@@ -6,6 +6,7 @@ import {
 } from "@/lib/project-management/composer-contract";
 import {
   comparisonAtMs,
+  hasRecordedCompletion,
   isLockedRevisionMilestone,
   localMs,
   nodeMetaFor,
@@ -32,12 +33,14 @@ export function validateComposer(
   const milestoneTimeCounts = new Map<number, number>();
   for (const milestone of state.milestones) {
     if (!validLocalDateTime(milestone.expectedCompletedAt)) continue;
-    const at = localMs(milestone.expectedCompletedAt);
+    const at = comparisonAtMs(state, milestone.id);
     milestoneTimeCounts.set(at, (milestoneTimeCounts.get(at) ?? 0) + 1);
   }
   const hasMilestoneAtOrBeforeStart =
     startValid &&
-    [...milestoneTimeCounts.keys()].some((milestoneAt) => milestoneAt <= startAt);
+    state.milestones.some((milestone) =>
+      !hasRecordedCompletion(state, milestone.id) && comparisonAtMs(state, milestone.id) <= startAt,
+    );
   const hasMilestoneAtOrAfterTermination =
     terminationValid &&
     [...milestoneTimeCounts.keys()].some(
@@ -104,7 +107,8 @@ export function validateComposer(
         message: `请填写「${milestone.goal || "未命名里程碑"}」的验收要求。`,
       });
     }
-    const at = localMs(milestone.expectedCompletedAt);
+    const at = comparisonAtMs(state, milestone.id);
+    const completed = hasRecordedCompletion(state, milestone.id);
     if (!validLocalDateTime(milestone.expectedCompletedAt)) {
       issues.push({
         key: `expected-${milestone.id}`,
@@ -112,7 +116,7 @@ export function validateComposer(
         message: "请选择有效的里程碑完成时间。",
       });
     } else if (
-      (startValid && at <= startAt) ||
+      (!completed && startValid && at <= startAt) ||
       (terminationValid && at >= terminationAt)
     ) {
       issues.push({
@@ -120,11 +124,18 @@ export function validateComposer(
         entityId: milestone.id,
         message: "里程碑必须严格位于开始节点与结束节点之间。",
       });
-    } else if ((milestoneTimeCounts.get(at) ?? 0) > 1) {
+    } else if (!completed && (milestoneTimeCounts.get(at) ?? 0) > 1) {
       issues.push({
         key: `expected-${milestone.id}`,
         entityId: milestone.id,
         message: "里程碑不能与其他节点处于同一时刻。",
+      });
+    } else if (!isLockedRevisionMilestone(state, milestone.id) && state.revision &&
+      state.revision.lockedMilestoneIds.some((id) => at <= comparisonAtMs(state, id))) {
+      issues.push({
+        key: `expected-${milestone.id}`,
+        entityId: milestone.id,
+        message: "后续里程碑必须晚于已完成里程碑。",
       });
     }
   }
@@ -199,11 +210,11 @@ export function validateComposer(
         message: "计划修订时间无效，请刷新页面后重试。",
       });
     } else if (startValid && terminationValid) {
-      const revisionAt = localMs(state.revision.revisionAt);
+      const revisionAt = comparisonAtMs(state, state.revision.markerId);
       const lowerBoundary = Math.max(
         startAt,
         ...state.revision.lockedMilestoneIds.map((id) => comparisonAtMs(state, id)),
-        ...state.revision.carriedAnchors.map((anchor) => localMs(anchor.revisionAt)),
+        ...state.revision.carriedAnchors.map((anchor) => comparisonAtMs(state, anchor.id)),
       );
       if (revisionAt < lowerBoundary) {
         issues.push({

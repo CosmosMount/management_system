@@ -129,6 +129,7 @@ export function TaskComposerClient({
     reset: resetHistory,
     undo: undoHistory,
   } = useTaskComposerHistory(normalizedInitialSeed);
+  const [planEditorRevision, setPlanEditorRevision] = useState(0);
   const [baselineFingerprint, setBaselineFingerprint] = useState(() =>
     composerSubmissionFingerprint(normalizedInitialSeed),
   );
@@ -851,6 +852,7 @@ export function TaskComposerClient({
                     canManageMembers,
                   });
                   resetHistory(recoveredTask);
+                  setPlanEditorRevision((current) => current + 1);
                   setRecovery(null);
                   setStorageReady(true);
                   setStatusMessage("已恢复本地草稿。");
@@ -1114,6 +1116,7 @@ export function TaskComposerClient({
         </aside>
 
         <TaskComposerPlanEditor
+          key={planEditorRevision}
           state={state}
           revisionTimePending={mode.kind === "CREATE_REVISION"}
           taskId={mode.kind === "CREATE" ? undefined : mode.taskId}

@@ -142,7 +142,8 @@ export async function getContentDrivenTimeCanvasData({
   for (const task of anchors) {
     businessTimestamps.push(Date.parse(task.plannedStartAt ?? task.createdAt));
     for (const node of task.nodes) {
-      if (node.plannedAt) businessTimestamps.push(Date.parse(node.plannedAt));
+      const timelineAt = node.timelineAt ?? node.plannedAt;
+      if (timelineAt) businessTimestamps.push(Date.parse(timelineAt));
     }
   }
   const businessContentRange = contentTimeBounds(businessTimestamps);

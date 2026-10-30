@@ -437,6 +437,8 @@ export function serializePlanVersion(plan: PlanVersionWithNodes): PlanVersionSum
       type: entry.node.type,
       isCarryForward: entry.isCarryForward,
       expectedCompletedAt: entry.node.milestone?.expectedCompletedAt ?? null,
+      status: entry.node.status,
+      completedAt: entry.node.milestone?.completedAt ?? null,
       plannedAt: entry.node.termination?.plannedAt ?? null,
     })),
   });

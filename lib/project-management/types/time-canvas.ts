@@ -163,6 +163,7 @@ export const timeCanvasNodeAnchorDtoSchema = z
     sequence: z.number().int().min(0),
     label: z.string().trim().min(1),
     plannedAt: dtoAbsoluteDateTimeSchema.nullable(),
+    timelineAt: dtoAbsoluteDateTimeSchema.nullable().optional(),
     capabilities: nodeCapabilitiesDtoSchema,
     updatedAt: dtoAbsoluteDateTimeSchema,
     versionToken: dtoAbsoluteDateTimeSchema,

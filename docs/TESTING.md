@@ -93,6 +93,8 @@ npm run test:e2e -- tests/upload-thumbnails.spec.ts tests/procurement-summary-pa
 
 画布横向浏览缓冲另由 `npm run test:e2e -- tests/project-management-s3-time-canvas.spec.ts` 回归：`393x851` 下键盘焦点须跨越未挂载边界并自动滚入视口，循环返回后继续正确裁剪；原创建/编辑交互与焦点集合不裁减。密集初始读取及屏内投入完整性由下述 S9 规模用例验证，不能仅凭 DOM 变少判定优化通过。
 
+计划编辑器视图稳定性使用 `npm run test:e2e -- tests/project-management-composer-viewport.spec.ts`，通过官方隔离数据库、受控服务和通知禁发保护运行。在 `1440x1000`、`393x851`、`360x851` 下覆盖新建与修订的日期输入、开始／结束节点和普通里程碑拖动、松开后的日期与位置、撤销／重做；逐帧检查视图不跳回计划中点，向内移动起止节点不因可浏览范围缩短而挤回视图。另覆盖只读修订开始节点、范围内及超过三年的节点主动定位、“今天”、缩放、恢复本地草稿后按恢复计划定位、无页面横向溢出和浏览器异常。该定向回归不能替代合并／发布要求的完整 E2E。
+
 `tests/project-management-ui-workbench.spec.ts` 的既有 Today 回归先取得并暂缓交付真实 RSC 响应，在定位请求未完成时切换季→月，再释放响应，核对当前时间窗口已加载且画布与 URL 保留最新月尺度；同时覆盖历史节点定位及浏览器前进/后退，防止旧响应覆盖最新导航意图。此处描述回归范围，完整门禁结果以实际运行记录为准。
 
 匿名性能采集默认关闭；开启分支使用 `PERFORMANCE_SAMPLE_RATE=1 npm run test:e2e -- tests/performance-metrics.spec.ts tests/frontend-version.spec.ts tests/next-image-config.spec.ts`。该定向运行验证只上报脱敏模板、无 Cookie/Referer、单指标去重和版本一致性；默认关闭、字段白名单、流式大小限制及速率限制另由 Node 套件覆盖。
@@ -495,6 +497,12 @@ npm run test:node
 6. 未修改时桌面和移动主保存按钮均禁用；选择节点不应被视为内容修改。客户端和服务端字段错误定位相应区域，无法映射的业务错误显示中文提示。保存成功清理该 Task 编辑草稿并返回新版 Task 工作台，展示权威最新数据。
 7. 编辑草稿按环境、账号和 Task ID 隔离；刷新仅在 Task、Plan Version 和基础 lockVersion 全匹配时允许恢复。失去成员管理权后，恢复必须以服务端标准成员覆盖本地成员改动，同时保留其他可编辑内容。服务端版本变化后旧草稿不能恢复或覆盖，只能导出或“放弃并加载最新版本”；`STALE_TASK` 保留当前输入，不隐式刷新或合并。
 8. 领域测试覆盖并发相同 lockVersion 只有一次成功、错误 Plan Version、非初始 v1 Current Plan、非 DRAFT、权限拒绝、关联/成员/计划晚失败回滚和完整审计。UI 在 Desktop 另覆盖长 Task、节点、成员、长错误、零/200 Milestone 和窄屏无横向溢出、Next.js overlay 或未捕获浏览器错误。
+
+### 提前完成节点与 Revision 回归
+
+定向入口：`npm run test:e2e -- tests/project-management-early-completion.spec.ts tests/project-management-early-completion-ui.spec.ts`；纯时间规则、同刻历史、毫秒边界、移动及草稿恢复用例纳入 `npm run test:node`。全部数据库/浏览器用例通过官方隔离 runner，保持飞书禁发保护。
+
+验证 A 已完成、B 计划时间在未来时提前验收 B，立即发起 Revision，把 C 和 Terminal 调整到 B 原计划时间之前，经过驳回重提和批准后正确生效。核对原计划时间、实际完成时间与历史快照保留，幂等请求及审批不重复写审计/outbox，非法后缀、过期版本和无权限操作零写入。Task、Project、人员/资源画布及 focus 定位一致；正常 Terminal 提前完成前移，延期、缺失时间及异常结束不前移。桌面 `1440x1000`、窄屏 `393x851`、`360px` 验证只读承接时间、可编辑后缀送审、候选轨道、无横向溢出及浏览器异常。跨模块完成门禁为 `npm run check` 和完整 `npm run test:e2e`。
 
 ### Revision 通用 Composer 专项测试
 

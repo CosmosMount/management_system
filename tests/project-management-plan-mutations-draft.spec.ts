@@ -997,6 +997,8 @@ test.describe("project management plan mutations project-management-plan-mutatio
         idempotencyKey: `s2-review-${randomUUID()}`,
         evidences: [{ kind: "TEXT", note: "完成首个阶段" }],
       });
+      // Complete early, then place the revision before that actual completion.
+      mock.timers.setTime(new Date(iso(2026, 8, 1)).getTime() + 3_600_000);
       await reviewMilestone(actor(admin), {
         reviewId: review.reviewId,
         result: "APPROVED",
@@ -1009,6 +1011,7 @@ test.describe("project management plan mutations project-management-plan-mutatio
       );
       if (!activeEntry) throw new Error("缺少 Active 计划节点");
 
+      mock.timers.setTime(new Date(iso(2026, 8, 1)).getTime());
       const planCountBefore = await prisma.taskPlanVersion.count({
         where: { taskId: fixture.taskId },
       });

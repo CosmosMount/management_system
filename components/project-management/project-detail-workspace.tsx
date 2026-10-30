@@ -54,6 +54,7 @@ type ProjectTimelineTask = {
       id: string;
       sequence: number;
       status: TaskNodeStatus;
+      timelineAt: string | null;
       milestone: { goal: string; expectedCompletedAt: string } | null;
       revision: { reason: string; revisionAt: string; status: string } | null;
       termination: { name: string; plannedAt: string } | null;
@@ -703,6 +704,7 @@ function taskAnchors(task: ProjectTimelineTask): TimeCanvasAnchor[] {
     },
     ...task.currentPlan.nodes.map((entry, index): TimeCanvasAnchor => {
       const at =
+        entry.timelineAt ??
         entry.milestone?.expectedCompletedAt ??
         entry.revision?.revisionAt ??
         entry.termination?.plannedAt ??

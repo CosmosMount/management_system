@@ -87,6 +87,7 @@ export const anchorTaskSelect = {
                 select: {
                   goal: true,
                   expectedCompletedAt: true,
+                  completedAt: true,
                 },
               },
               revision: {
@@ -100,6 +101,8 @@ export const anchorTaskSelect = {
                   name: true,
                   plannedOutcomeCriteria: true,
                   plannedAt: true,
+                  confirmedAt: true,
+                  outcome: true,
                   reviews: {
                     where: { result: "PENDING" },
                     select: { id: true },

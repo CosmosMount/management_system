@@ -116,6 +116,7 @@ export function validateInspector(
   draft: TaskComposerInspectorDraft,
   state: TaskComposerSeed,
 ): ValidationIssue[] {
+  if (isReadOnlyRevisionEntity(state, draft.entityId)) return [];
   if (draft.kind === "REVISION") {
     if (!draft.isCurrent) return [];
     const issues: ValidationIssue[] = [];
@@ -228,11 +229,32 @@ export function nodeMetaFor(
 }
 
 export function renderAtLocal(state: TaskComposerSeed, entityId: string) {
+  const instant = fixedNodeInstant(state, entityId);
+  if (instant) return isoToShanghaiDateTimeLocal(instant);
   return revisionAnchorAt(state, entityId) ?? nodeMetaFor(state, entityId).lastValidAt;
 }
 
 export function renderAtMs(state: TaskComposerSeed, entityId: string) {
+  const instant = fixedNodeInstant(state, entityId);
+  if (instant) return Date.parse(instant);
   return localMs(renderAtLocal(state, entityId));
+}
+
+function fixedNodeInstant(state: TaskComposerSeed, entityId: string) {
+  const revision = state.revision;
+  if (!revision) return null;
+  const instant = revision.markerId === entityId
+    ? revision.revisionAtInstant
+    : revision.lockedMilestoneIds.includes(entityId)
+      ? revision.lockedMilestoneTimes?.[entityId]?.timelineAt
+      : revision.carriedAnchors.find((anchor) => anchor.id === entityId)?.revisionAtInstant;
+  return instant && Number.isFinite(Date.parse(instant)) ? instant : null;
+}
+
+export function hasRecordedCompletion(state: TaskComposerSeed, entityId: string) {
+  const completedAt = state.revision?.lockedMilestoneTimes?.[entityId]?.completedAt;
+  return isLockedRevisionMilestone(state, entityId) &&
+    Boolean(completedAt && Number.isFinite(Date.parse(completedAt)));
 }
 
 export function updateLastValidAt(
@@ -278,6 +300,8 @@ export function isNodeTimeStrictlyLegal(
   return (
     at > localMs(state.plannedStartAt) &&
     at < localMs(state.termination.plannedAt) &&
+    (isLockedRevisionMilestone(state, entityId) ||
+      (state.revision?.lockedMilestoneIds ?? []).every((id) => at > comparisonAtMs(state, id))) &&
     !state.milestones.some(
       (milestone) =>
         milestone.id !== entityId && comparisonAtMs(state, milestone.id) === at,
@@ -294,6 +318,8 @@ export function nodeInputAtLocal(state: TaskComposerSeed, entityId: string) {
 }
 
 export function comparisonAtMs(state: TaskComposerSeed, entityId: string) {
+  const instant = fixedNodeInstant(state, entityId);
+  if (instant) return Date.parse(instant);
   const inputAt = nodeInputAtLocal(state, entityId);
   return validLocalDateTime(inputAt) ? localMs(inputAt) : renderAtMs(state, entityId);
 }
@@ -313,9 +339,18 @@ export function isMilestoneTimeAvailable(
 
 export function sortMilestonesByRenderTime(state: TaskComposerSeed) {
   return [...state.milestones].sort(
-    (left, right) =>
-      renderAtMs(state, left.id) - renderAtMs(state, right.id) ||
-      left.id.localeCompare(right.id),
+    (left, right) => {
+      const lockedIds = state.revision?.lockedMilestoneIds ?? [];
+      const leftIndex = lockedIds.indexOf(left.id);
+      const rightIndex = lockedIds.indexOf(right.id);
+      if (leftIndex >= 0 || rightIndex >= 0) {
+        if (leftIndex < 0) return 1;
+        if (rightIndex < 0) return -1;
+        return leftIndex - rightIndex;
+      }
+      return renderAtMs(state, left.id) - renderAtMs(state, right.id) ||
+        left.id.localeCompare(right.id);
+    },
   );
 }
 
@@ -329,13 +364,18 @@ export function reconcileStrictlyLegalTimes(state: TaskComposerSeed) {
   ) {
     return state;
   }
-  const milestones = sortMilestones(state.milestones);
-  const times = [
-    state.plannedStartAt,
-    ...milestones.map((milestone) => milestone.expectedCompletedAt),
-    state.termination.plannedAt,
-  ];
-  if (times.some((at, index) => index > 0 && localMs(at) <= localMs(times[index - 1]!))) {
+  const milestones = sortMilestonesByRenderTime(state);
+  const times = milestones.map((milestone) => comparisonAtMs(state, milestone.id));
+  const editableTimes = milestones.filter((milestone) => !hasRecordedCompletion(state, milestone.id))
+    .map((milestone) => comparisonAtMs(state, milestone.id));
+  if (localMs(state.termination.plannedAt) <= localMs(state.plannedStartAt) ||
+      editableTimes.some((at) => at <= localMs(state.plannedStartAt)) ||
+      times.some((at) => at >= localMs(state.termination.plannedAt)) ||
+      editableTimes.some((at) => times.filter((other) => other === at).length > 1) ||
+      milestones.some((milestone) => !isLockedRevisionMilestone(state, milestone.id) &&
+        state.revision?.lockedMilestoneIds.some((id) =>
+          comparisonAtMs(state, milestone.id) <= comparisonAtMs(state, id),
+        ))) {
     return state;
   }
   const nodeMeta = { ...state.nodeMeta };
@@ -749,23 +789,9 @@ function applyEntityTimeDelta(
 }
 
 function hasLegalRenderedPlanTimes(state: TaskComposerSeed) {
+  if (!hasStrictRenderChronology(state)) return false;
   const startAt = renderAtMs(state, TASK_COMPOSER_START_ID);
   const terminalAt = renderAtMs(state, state.termination.id);
-  const milestoneTimes = state.milestones.map((milestone) =>
-    renderAtMs(state, milestone.id),
-  );
-  if (
-    !Number.isFinite(startAt) ||
-    !Number.isFinite(terminalAt) ||
-    startAt >= terminalAt ||
-    milestoneTimes.some(
-      (atMs) =>
-        !Number.isFinite(atMs) || atMs <= startAt || atMs >= terminalAt,
-    ) ||
-    new Set(milestoneTimes).size !== milestoneTimes.length
-  ) {
-    return false;
-  }
   if (!state.revision) return true;
   const lockedMilestoneBoundary = Math.max(
     startAt,
@@ -785,7 +811,7 @@ function hasLegalRenderedPlanTimes(state: TaskComposerSeed) {
   const lowerBoundary = Math.max(
     startAt,
     ...state.revision.lockedMilestoneIds.map((id) => renderAtMs(state, id)),
-    ...state.revision.carriedAnchors.map((anchor) => localMs(anchor.revisionAt)),
+    ...state.revision.carriedAnchors.map((anchor) => comparisonAtMs(state, anchor.id)),
   );
   return (
     Number.isFinite(revisionAt) &&
@@ -975,18 +1001,14 @@ export function normalizeComposerSeed(seed: TaskComposerSeed): TaskComposerSeed 
 }
 
 export function hasStrictRenderChronology(state: TaskComposerSeed) {
-  const renderTimes = [
-    renderAtMs(state, TASK_COMPOSER_START_ID),
-    ...sortMilestonesByRenderTime(state).map((milestone) =>
-      renderAtMs(state, milestone.id),
-    ),
-    renderAtMs(state, state.termination.id),
-  ];
-  return renderTimes.every(
-    (at, index) =>
-      Number.isFinite(at) &&
-      (index === 0 || at > renderTimes[index - 1]!),
-  );
+  let boundary = renderAtMs(state, TASK_COMPOSER_START_ID);
+  if (!Number.isFinite(boundary)) return false;
+  for (const milestone of sortMilestonesByRenderTime(state)) {
+    const at = renderAtMs(state, milestone.id);
+    if (!Number.isFinite(at) || (!hasRecordedCompletion(state, milestone.id) && at <= boundary)) return false;
+    boundary = Math.max(boundary, at);
+  }
+  return renderAtMs(state, state.termination.id) > boundary;
 }
 
 export function createFallbackRenderChronology(state: TaskComposerSeed) {
@@ -1028,8 +1050,8 @@ export function revisionAnchorAt(state: TaskComposerSeed, entityId: string) {
 export function revisionAnchorTimes(state: TaskComposerSeed) {
   if (!state.revision) return [];
   return [
-    localMs(state.revision.revisionAt),
-    ...state.revision.carriedAnchors.map((anchor) => localMs(anchor.revisionAt)),
+    comparisonAtMs(state, state.revision.markerId),
+    ...state.revision.carriedAnchors.map((anchor) => comparisonAtMs(state, anchor.id)),
   ].filter(Number.isFinite);
 }
 

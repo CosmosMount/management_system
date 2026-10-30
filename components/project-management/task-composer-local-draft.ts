@@ -381,6 +381,10 @@ function isStoredNodeMetaMap(value: unknown) {
   );
 }
 
+function isStoredInstant(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 32 && Number.isFinite(Date.parse(value));
+}
+
 function isStoredRevisionContext(value: unknown): value is TaskComposerRevisionContext {
   if (!isRecord(value)) return false;
   return (
@@ -392,8 +396,15 @@ function isStoredRevisionContext(value: unknown): value is TaskComposerRevisionC
       (typeof value.description === "string" && value.description.length <= 2_000)) &&
     typeof value.revisionAt === "string" &&
     value.revisionAt.length <= 32 &&
+    (value.revisionAtInstant === undefined || isStoredInstant(value.revisionAtInstant)) &&
     Number.isInteger(value.reviewRound) &&
     Number(value.reviewRound) >= 1 &&
+    (value.lockedMilestoneTimes === undefined ||
+      (isRecord(value.lockedMilestoneTimes) && Object.entries(value.lockedMilestoneTimes).length <= 200 &&
+        Object.entries(value.lockedMilestoneTimes).every(([id, time]) =>
+          id.length <= 160 && isRecord(time) && isStoredInstant(time.timelineAt) &&
+          (time.completedAt === null || isStoredInstant(time.completedAt)),
+        ))) &&
     Array.isArray(value.lockedMilestoneIds) &&
     value.lockedMilestoneIds.length <= 200 &&
     value.lockedMilestoneIds.every(
@@ -416,6 +427,7 @@ function isStoredRevisionAnchor(value: unknown): value is TaskComposerRevisionAn
       (typeof value.description === "string" && value.description.length <= 2_000)) &&
     typeof value.revisionAt === "string" &&
     value.revisionAt.length <= 32 &&
+    (value.revisionAtInstant === undefined || isStoredInstant(value.revisionAtInstant)) &&
     typeof value.status === "string" &&
     value.status.length <= 80
   );
