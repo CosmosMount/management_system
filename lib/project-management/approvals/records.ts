@@ -1,9 +1,10 @@
 import type { Prisma, ProjectApprovalCard } from "@prisma/client";
+import { buildRevisionTimelineTx } from "./timeline-snapshot";
 import { buildAppUrl } from "@/lib/app-origin";
 import { enqueueNotificationTx } from "@/lib/notification-outbox/enqueue-retry";
 import { terminationOutcomeLabel } from "@/lib/project-management/notifications/user-facing-copy";
 import {
-  APPROVAL_CARD_SYNC_CHANNEL, approvalReferenceSchema, approvalResultSchema,
+  APPROVAL_CARD_SYNC_CHANNEL, APPROVAL_TIMELINE_CHANNEL, approvalReferenceSchema, approvalResultSchema,
   type ApprovalReference, type ApprovalResult, type ApprovalSnapshot,
 } from "@/lib/project-management/approvals/contract";
 
@@ -27,6 +28,7 @@ export async function buildApprovalSnapshotTx(tx: Tx, ref: ApprovalReference, ta
   let submitterAccountId: string | null = null;
   let submittedAt = new Date();
   let title = "";
+  let timeline: ApprovalSnapshot["timeline"];
   if (ref.kind === "MILESTONE") {
     const review = await tx.milestoneReview.findUniqueOrThrow({ where: { id: ref.approvalId }, include: { milestoneNode: true, evidences: { orderBy: { sortOrder: "asc" } } } });
     submitterAccountId = review.submittedByAccountId;
@@ -45,6 +47,7 @@ export async function buildApprovalSnapshotTx(tx: Tx, ref: ApprovalReference, ta
       { label: "申请原因", value: review.reason }, { label: "总结", value: review.summary },
       { label: "影响", value: `通过后任务将结束，${unfinished} 个尚未完成的计划节点将取消。` });
   } else {
+    timeline = await buildRevisionTimelineTx(tx, taskId, ref.approvalId);
     const revision = await tx.revisionNode.findUniqueOrThrow({ where: { id: ref.approvalId }, include: { node: true, targetPlanVersion: true } });
     submitterAccountId = actorAccountId;
     title = revision.reason;
@@ -60,7 +63,7 @@ export async function buildApprovalSnapshotTx(tx: Tx, ref: ApprovalReference, ta
   const submitter = submitterAccountId ? await tx.person.findUnique({ where: { accountId: submitterAccountId }, select: { displayName: true } }) : null;
   return { title, projectName: task.project?.name ?? "", taskTitle: task.title,
     submitterName: submitter?.displayName ?? "系统用户", submittedAt: formatApprovalTime(submittedAt),
-    url: buildAppUrl(`/progress/tasks/${taskId}`), details };
+    url: buildAppUrl(`/progress/tasks/${taskId}`), details, ...(timeline ? { timeline } : {}) };
 }
 
 export async function loadApprovalStateTx(tx: Tx, ref: ApprovalReference): Promise<{ taskId: string; reviewerAccountId: string | null; result: ApprovalResult | null }> {
@@ -112,6 +115,12 @@ export async function enqueueApprovalCardSyncTx(tx: Tx, card: Pick<ProjectApprov
     // Persist the operator's feedback priority without changing the card-row lock order.
     priority: prioritizeOperator ? 20 : 10,
     payload: { version: 1, cardRef: card.id, recipientOpenId: card.recipientOpenId } });
+}
+
+export async function enqueueTimelinePreparationTx(tx: Tx, card: Pick<ProjectApprovalCard, "id" | "timelineViewVersion" | "timelinePage" | "recipientOpenId" | "botKind">) {
+  await enqueueNotificationTx(tx, { eventKey: `pm:approval-timeline:${card.id}:${card.timelineViewVersion}`, channel: APPROVAL_TIMELINE_CHANNEL,
+    botKind: card.botKind === "approval" ? "approval" : "notification", type: "approval_timeline", priority: 10,
+    payload: { version: 1, cardRef: card.id, recipientOpenId: card.recipientOpenId, page: card.timelinePage, viewVersion: card.timelineViewVersion } });
 }
 
 export async function closeApprovalCardsTx(tx: Tx, ref: ApprovalReference) {

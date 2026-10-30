@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { revisionTimelineSchema } from "./timeline-contract";
 
 export const approvalReferenceSchema = z.object({
   version: z.literal(1),
@@ -25,6 +26,7 @@ export const approvalSnapshotSchema = z.object({
   submittedAt: z.string(),
   url: z.string().url(),
   details: z.array(z.object({ label: z.string(), value: z.string() })),
+  timeline: revisionTimelineSchema.optional(),
 });
 export type ApprovalSnapshot = z.infer<typeof approvalSnapshotSchema>;
 export const approvalResultSchema = z.object({
@@ -36,6 +38,7 @@ export const approvalResultSchema = z.object({
 export type ApprovalResult = z.infer<typeof approvalResultSchema>;
 export type ApprovalExecutionContext = { source: "WEB" | "FEISHU"; requestId?: string };
 
+export const APPROVAL_TIMELINE_CHANNEL = "project-management-timeline";
 export const APPROVAL_CARD_SYNC_CHANNEL = "project-management-card-sync";
 export const approvalKindLabels = { MILESTONE: "里程碑验收", REVISION: "计划修订", TERMINATION: "任务结束" };
 export const approvalDecisionLabels = { APPROVED: "通过", REJECTED: "驳回", REVISION_REQUIRED: "要求修订", CANCELLED: "已取消", EXPIRED: "已失效" };

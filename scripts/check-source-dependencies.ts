@@ -326,6 +326,7 @@ const OUTBOX_REGISTRY_ALLOWED_DEPENDENCIES = new Set([
   "lib/notification-channels/procurement.ts",
   "lib/notification-channels/project-management.ts",
   "lib/notification-channels/project-management-approval.ts",
+  "lib/notification-channels/project-management-timeline.ts",
 ]);
 
 function isOutboxCoreModule(repositoryPath: string): boolean {

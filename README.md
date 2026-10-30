@@ -677,7 +677,8 @@ pm2 start npm --name procurement-cron -- run cron
 - 人员与 Task 选择统一使用异步模糊选择器，支持 NFKC、拼音首字母、顺序匹配和已选项安全恢复；搜索建议继续按最多 50 条分页，资源计划中的 Task/人员已选集合不设 50 项上限。Task 列表与账号后台使用相同的有界排序规则。
 - 当前项目管理行为以 [`docs/TECH.md`](docs/TECH.md)、[`docs/TESTING.md`](docs/TESTING.md)、ADR、Prisma schema 和实现为准；历史实施计划及截图已归档移除，避免与现行规范冲突。
 - `npm run pm:release-rehearsal` 仅用于本机隔离 `_test`/`_snapshot` 数据库；必须显式设置 `PM_RELEASE_REHEARSAL_CONFIRM=LOCAL_ISOLATED_REHEARSAL` 和 `NOTIFICATION_DELIVERY_DISABLED=true`。它不会执行生产维护窗口，生产发布仍需另行授权与 BO/TL/QA/DBA 签字。
-- 项目管理飞书通知只允许写入 `channel=project-management` 的 notification outbox；adapter 已构造普通交互卡并经统一私信传输层投递。Project 立项、Milestone 验收、Revision 和 Terminal 待审批事件使用审批机器人用途，其他项目管理事件使用通知机器人。
+- 项目管理领域通知写入 `channel=project-management` 的 notification outbox，审批卡片更新与时间线图片准备使用各自的 outbox 通道；adapter 已构造普通交互卡并经统一私信传输层投递。Project 立项、Milestone 验收、Revision 和 Terminal 待审批事件使用审批机器人用途，其他项目管理事件使用通知机器人。
+- 新提交的 Revision 审批卡片直接展示修订前后完整时间线，可放大图片、逐页查看所有节点；翻页保留审批意见，处理后的卡片保留本轮快照。旧卡片继续沿用原有展示，不批量补发。图片加载失败时仍可阅读本页完整文字和审批，后台重试不阻塞审批结果更新。部署须先执行新增迁移 `20261031030000_revision_approval_timeline`，再更新 Web／cron／审批回调进程；Docker 已包含中文字体，非容器环境需安装 `fonts-noto-cjk`（Noto Sans CJK SC）。
 - 资源冲突和投入比例能力已完整下线：`/progress/resources/conflicts` 返回 404，Segment 允许时间重叠，系统不再检测、提示、阻止或通知冲突，也没有替代容量模型。
 
 现行成员、可见性和审批决策见 [Task 全员可见、双成员角色与全局管理员审批 ADR](docs/adr/2026-08-03-task-global-visibility-participants-admin-approval.md)，Revision 节点与送审状态机见 [Revision 时间标记 ADR](docs/adr/2026-08-04-revision-time-marker.md)。已有数据的受控发布顺序为：

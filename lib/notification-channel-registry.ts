@@ -1,3 +1,4 @@
+import { projectApprovalTimelineChannel } from "@/lib/notification-channels/project-management-timeline";
 import { projectApprovalCardSyncChannel } from "@/lib/notification-channels/project-management-approval";
 import { feedbackNotificationChannel } from "@/lib/notification-channels/feedback";
 import { projectManagementNotificationChannel } from "@/lib/notification-channels/project-management";
@@ -9,6 +10,7 @@ import {
 } from "@/lib/notification-channel-adapter";
 
 const adapters = new Map<string, NotificationChannelAdapter>([
+  [projectApprovalTimelineChannel.channel, projectApprovalTimelineChannel],
   [projectApprovalCardSyncChannel.channel, projectApprovalCardSyncChannel],
   [emailNotificationChannel.channel, emailNotificationChannel],
   [procurementNotificationChannel.channel, procurementNotificationChannel],

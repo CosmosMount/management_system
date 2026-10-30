@@ -84,14 +84,27 @@ export async function uploadFeishuMessageImage(
   const local = await readLocalUpload(publicPath);
   if (!local) return null;
 
+  return uploadImageBuffer(local.buffer, local.fileName, mimeTypeForImagePath(publicPath), botKind, publicPath);
+}
+
+/** Server-generated PNGs stay in memory and never become public upload paths. */
+export async function uploadFeishuGeneratedPng(buffer: Buffer, botKind: FeishuBotKind): Promise<string | null> {
+  if (isNotificationDeliveryDisabled()) return null;
+  if (buffer.length > 8 * 1024 * 1024 || !buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    throw new Error("时间线图片格式或大小不符合要求");
+  }
+  return uploadImageBuffer(buffer, "revision-timeline.png", "image/png", botKind, "generated:revision-timeline");
+}
+
+async function uploadImageBuffer(buffer: Buffer, fileName: string, mimeType: string, botKind: FeishuBotKind, publicPath: string): Promise<string | null> {
   const form = new FormData();
   form.append("image_type", "message");
   form.append(
     "image",
-    new Blob([Uint8Array.from(local.buffer)], {
-      type: mimeTypeForImagePath(publicPath),
+    new Blob([Uint8Array.from(buffer)], {
+      type: mimeType,
     }),
-    local.fileName,
+    fileName,
   );
 
   const token = await getFeishuTenantAccessTokenByBotKind(botKind);

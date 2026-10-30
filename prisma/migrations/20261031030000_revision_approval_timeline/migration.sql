@@ -1,0 +1,17 @@
+ALTER TABLE "ProjectApprovalCard"
+  ADD COLUMN "timelinePage" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "timelineViewVersion" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "commentDraft" TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE "ProjectApprovalTimelineAsset" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "appId" TEXT NOT NULL,
+  "imageKey" TEXT NOT NULL DEFAULT '',
+  "attempts" INTEGER NOT NULL DEFAULT 0,
+  "claimToken" TEXT,
+  "lockedUntil" TIMESTAMPTZ(6),
+  "nextRunAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "lastError" TEXT NOT NULL DEFAULT '',
+  "createdAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMPTZ(6) NOT NULL
+);
