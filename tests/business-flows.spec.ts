@@ -16,6 +16,7 @@ import {
   formatPrismaError,
   loginAsAdminUser,
   loginAsNormalUser,
+  loginAsTestUser,
   prepareFunctionalFixtures,
   resolveNormalAuthMaterial,
   type FunctionalFixtureIds,
@@ -25,14 +26,28 @@ test.describe.configure({ mode: "serial" });
 
 let fixtures: FunctionalFixtureIds;
 let normalAuth: Awaited<ReturnType<typeof resolveNormalAuthMaterial>>;
+let managementApprover: { accountId: string; openId: string; name: string };
 
 test.beforeAll(async () => {
   normalAuth = await resolveNormalAuthMaterial();
   try {
     fixtures = await prepareFunctionalFixtures(normalAuth);
+    const openId = `ou_pw_management_${Date.now()}`;
+    const name = "PW采购管理审批人";
+    const identity = await resolveFeishuIdentityForUser({ openId, name });
+    managementApprover = { accountId: identity.account.id, openId, name };
+    await prisma.user.update({ where: { openId }, data: { signaturePath: "/uploads/playwright/signature-admin.png" } });
+    await prisma.userRole.create({ data: { accountId: identity.account.id, openId, role: "TEAM_CAPTAIN" } });
+    await prisma.purchaseApproval.createMany({ data: [fixtures.reviewOrderId, fixtures.managementRejectOrderId].map((orderId) => ({
+      orderId, round: 1, approverId: identity.account.id, approverName: name, techGroups: "", kind: "MANAGEMENT" as const,
+    })) });
   } catch (error) {
     throw new Error(`Playwright fixture 准备失败：${formatPrismaError(error)}`);
   }
+});
+
+test.afterAll(async () => {
+  if (managementApprover) await prisma.userRole.updateMany({ where: { accountId: managementApprover.accountId, role: "TEAM_CAPTAIN" }, data: { revokedAt: new Date() } });
 });
 
 test("采购管理审核和老师审核能通过 UI 推进状态", async ({
@@ -50,6 +65,14 @@ test("采购管理审核和老师审核能通过 UI 推进状态", async ({
     .getByRole("button", { name: /车组组长通过|技术组组长通过/ })
     .first()
     .click();
+
+  await expect.poll(async () => (await prisma.purchaseApproval.findFirstOrThrow({
+    where: { orderId: fixtures.reviewOrderId, kind: "TECH_GROUP_LEADER" },
+  })).approvedAt).not.toBeNull();
+  expect((await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: fixtures.reviewOrderId } })).status).toBe("MANAGEMENT_REVIEW");
+  await loginAsTestUser(context, baseURL, managementApprover);
+  await page.goto(`/procurement/${fixtures.reviewOrderId}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "技术组组长通过", exact: true }).click();
 
   await expect
     .poll(async () => {
@@ -69,15 +92,16 @@ test("采购管理审核和老师审核能通过 UI 推进状态", async ({
     })
     .toMatchObject({
       status: "TEACHER_REVIEW",
-      teamApproved: false,
+      teamApproved: true,
       techGroupApproved: true,
-      teamApproverAccountId: null,
-      teamApproverOpenId: null,
+      teamApproverAccountId: managementApprover.accountId,
+      teamApproverOpenId: managementApprover.openId,
       techGroupApproverAccountId: expect.any(String),
       techGroupApproverOpenId: fixtures.adminOpenId,
     });
 
-  await page.reload({ waitUntil: "networkidle" });
+  await loginAsAdminUser(context, baseURL);
+  await page.goto(`/procurement/${fixtures.reviewOrderId}`, { waitUntil: "networkidle" });
   await expect(page.getByText("老师审核")).toBeVisible();
   await page.getByRole("button", { name: "指导老师通过" }).click();
 
@@ -123,8 +147,7 @@ test("采购管理审核部分通过不刷新审批轮次时间", async () => {
     data: {
       accountId: identity.account.id,
       openId: teamOnlyOpenId,
-      role: UserRoleType.TECH_GROUP_ADMIN,
-      techGroup: "机械",
+      role: UserRoleType.TEAM_CAPTAIN,
     },
   });
 
@@ -134,10 +157,14 @@ test("采购管理审核部分通过不刷新审批轮次时间", async () => {
     totalPrice: 166,
     status: "MANAGEMENT_REVIEW",
   });
-  await expect(prisma.purchaseApproval.count({ where: { orderId: order.id, round: 1 } })).resolves.toBe(2);
+  expect(await prisma.purchaseApproval.findMany({ where: { orderId: order.id, round: 1 }, select: { approverId: true, kind: true } })).toEqual(expect.arrayContaining([
+    { approverId: identity.account.id, kind: "MANAGEMENT" },
+    { approverId: managementApprover.accountId, kind: "MANAGEMENT" },
+  ]));
+  await expect(prisma.purchaseApproval.count({ where: { orderId: order.id, round: 1, kind: "TECH_GROUP_LEADER" } })).resolves.toBeGreaterThan(0);
   const applicant = await prisma.user.findUniqueOrThrow({ where: { openId: normalAuth.openId } });
   const lateRole = await prisma.userRole.create({
-    data: { accountId: applicant.accountId, openId: normalAuth.openId, role: UserRoleType.TECH_GROUP_ADMIN, techGroup: "机械" },
+    data: { accountId: applicant.accountId, openId: normalAuth.openId, role: UserRoleType.TECH_GROUP_ADMIN, techGroup: "电控" },
   });
   try {
     const pendingRecipients = await collectReminderRecipientOpenIds(order);
@@ -193,6 +220,7 @@ test("采购管理审核部分通过不刷新审批轮次时间", async () => {
   })).resolves.toMatchObject({ approvedAt: expect.any(Date) });
   const remainingRecipients = await collectReminderRecipientOpenIds(partiallyApproved);
   expect(remainingRecipients).not.toContain(teamOnlyOpenId);
+  expect(remainingRecipients).not.toContain(managementApprover.openId);
   expect(remainingRecipients).toContain(fixtures.adminOpenId);
   expect(partiallyApproved.statusEnteredAt.toISOString()).toBe(
     original.statusEnteredAt.toISOString(),
@@ -235,7 +263,7 @@ test("采购管理审核部分通过不刷新审批轮次时间", async () => {
   await expect(
     prisma.notificationOutbox.count({ where: { eventKey: teacherReviewKey } }),
   ).resolves.toBe(1);
-  await prisma.userRole.deleteMany({ where: { accountId: identity.account.id, role: UserRoleType.TECH_GROUP_ADMIN } });
+  await prisma.userRole.deleteMany({ where: { accountId: identity.account.id, role: UserRoleType.TEAM_CAPTAIN } });
 });
 
 test("采购草稿可从详情页直接提交到管理审核", async ({
@@ -535,6 +563,7 @@ test("飞书过期管理审核卡片不能推进老师审核", async () => {
     },
   };
 
+  await approveProcurementByOpenId(managementApprover.openId, order.id);
   await handleFeishuCardAction(payload);
   await expect
     .poll(async () => {
@@ -572,6 +601,7 @@ test("独立审批机器人卡片回调用 union_id 映射系统审批人", asyn
     where: { openId: fixtures.adminOpenId },
     data: { unionId },
   });
+  await approveProcurementByOpenId(managementApprover.openId, order.id);
 
   const result = await handleFeishuCardAction(
     {
