@@ -1,3 +1,5 @@
+import type { ApprovalExecutionContext } from "@/lib/project-management/approvals/contract";
+import { closeApprovalCardsTx } from "@/lib/project-management/approvals/records";
 import type { MilestoneReviewResult, Prisma, TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertAuthorized } from "@/lib/project-management/authorization";
@@ -156,148 +158,154 @@ export async function submitMilestoneForReview(
   });
 }
 
-export async function reviewMilestone(
+export async function reviewMilestone(actor: ProjectManagementActor, input: unknown): Promise<MilestoneReviewMutationResult> {
+  return prisma.$transaction((tx) => reviewMilestoneTx(tx, actor, input), { timeout: 30_000 });
+}
+
+export async function reviewMilestoneTx(
+  tx: Prisma.TransactionClient,
   actor: ProjectManagementActor,
   input: unknown,
+  context: ApprovalExecutionContext = { source: "WEB" },
 ): Promise<MilestoneReviewMutationResult> {
   const parsed = reviewMilestoneDecisionInputSchema.parse(input);
-  return prisma.$transaction(async (tx) => {
-    const reviewTaskId = await loadMilestoneReviewTaskIdTx(tx, parsed.reviewId);
-    await lockTaskTx(tx, reviewTaskId);
-    const review = await loadMilestoneReviewForMutationTx(tx, parsed.reviewId);
-    const refreshedActor = await refreshProjectManagementActorTx(tx, actor);
-    const task = await loadTaskForAuthorizationTx(tx, reviewTaskId);
-    assertTaskVisible(refreshedActor, task);
-    assertAuthorized({
-      actor: refreshedActor,
-      action: "milestone.review",
-      resource: taskAuthorizationResource(task),
+  const reviewTaskId = await loadMilestoneReviewTaskIdTx(tx, parsed.reviewId);
+  await lockTaskTx(tx, reviewTaskId);
+  const review = await loadMilestoneReviewForMutationTx(tx, parsed.reviewId);
+  const refreshedActor = await refreshProjectManagementActorTx(tx, actor);
+  const task = await loadTaskForAuthorizationTx(tx, reviewTaskId);
+  assertTaskVisible(refreshedActor, task);
+  assertAuthorized({
+    actor: refreshedActor,
+    action: "milestone.review",
+    resource: taskAuthorizationResource(task),
+  });
+  const newerReview = await tx.milestoneReview.findFirst({
+    where: {
+      milestoneNodeId: review.milestoneNodeId,
+      revokedAt: null,
+      OR: [{ createdAt: { gt: review.createdAt } }, { createdAt: review.createdAt, id: { gt: review.id } }],
+    },
+    select: { id: true },
+    orderBy: { createdAt: "desc" },
+  });
+  if (newerReview) {
+    throw stateConflictError("只能处理最新的 Milestone 验收记录");
+  }
+  if (review.result !== "PENDING" || review.revokedAt) {
+    if (!review.revokedAt && review.result === parsed.result) {
+      return {
+        taskId: task.id,
+        reviewId: review.id,
+        milestoneNodeId: review.milestoneNode.nodeId,
+        result: review.result,
+        taskStatus: task.status,
+        activeMilestoneNodeId: task.activeMilestoneNodeId,
+        lockVersion: task.lockVersion,
+      };
+    }
+    throw stateConflictError("该验收记录已处理");
+  }
+  if (
+    task.status !== "ACTIVE" ||
+    review.milestoneNode.node.status !== "ACTIVE" ||
+    task.activeMilestoneNodeId !== review.milestoneNode.nodeId
+  ) {
+    throw stateConflictError("只有当前 Active Milestone 的验收记录可以处理");
+  }
+  await assertNodeInCurrentPlanTx(
+    tx,
+    task,
+    review.milestoneNode.nodeId,
+    "MILESTONE",
+  );
+
+  let nextActiveMilestoneNodeId: string | null = task.activeMilestoneNodeId;
+  let taskStatus: TaskStatus = task.status;
+  let lockVersion = task.lockVersion;
+  const now = new Date();
+  const updatedReview = await tx.milestoneReview.updateMany({
+    where: { id: review.id, result: "PENDING", revokedAt: null },
+    data: {
+      result: parsed.result,
+      reviewerAccountId: refreshedActor.accountId,
+      reviewedAt: now,
+      comment: parsed.comment,
+    },
+  });
+  if (updatedReview.count !== 1) {
+    throw stateConflictError("该验收记录已处理");
+  }
+  if (parsed.result === "APPROVED") {
+    await tx.milestoneNode.update({
+      where: { id: review.milestoneNode.id },
+      data: { completedAt: now },
     });
-    const newerReview = await tx.milestoneReview.findFirst({
-      where: {
-        milestoneNodeId: review.milestoneNodeId,
-        revokedAt: null,
-        createdAt: { gt: review.createdAt },
-      },
-      select: { id: true },
-      orderBy: { createdAt: "desc" },
+    await tx.taskNode.update({
+      where: { id: review.milestoneNode.nodeId },
+      data: { status: "COMPLETED" },
     });
-    if (newerReview) {
-      throw stateConflictError("只能处理最新的 Milestone 验收记录");
-    }
-    if (review.result !== "PENDING" || review.revokedAt) {
-      if (review.result === parsed.result) {
-        return {
-          taskId: task.id,
-          reviewId: review.id,
-          milestoneNodeId: review.milestoneNode.nodeId,
-          result: review.result,
-          taskStatus: task.status,
-          activeMilestoneNodeId: task.activeMilestoneNodeId,
-          lockVersion: task.lockVersion,
-        };
-      }
-      throw stateConflictError("该验收记录已处理");
-    }
-    if (
-      task.status !== "ACTIVE" ||
-      review.milestoneNode.node.status !== "ACTIVE" ||
-      task.activeMilestoneNodeId !== review.milestoneNode.nodeId
-    ) {
-      throw stateConflictError("只有当前 Active Milestone 的验收记录可以处理");
-    }
-    await assertNodeInCurrentPlanTx(
+    const advanced = await advanceCurrentPlanAfterNodeTx(
       tx,
       task,
       review.milestoneNode.nodeId,
-      "MILESTONE",
     );
-
-    let nextActiveMilestoneNodeId: string | null = task.activeMilestoneNodeId;
-    let taskStatus: TaskStatus = task.status;
-    let lockVersion = task.lockVersion;
-    const now = new Date();
-    const updatedReview = await tx.milestoneReview.updateMany({
-      where: { id: review.id, result: "PENDING", revokedAt: null },
+    nextActiveMilestoneNodeId = advanced.activeMilestoneNodeId;
+    const updatedTask = await tx.task.update({
+      where: { id: task.id },
       data: {
-        result: parsed.result,
-        reviewerAccountId: refreshedActor.accountId,
-        reviewedAt: now,
-        comment: parsed.comment,
+        activeMilestoneNodeId: nextActiveMilestoneNodeId,
+        lockVersion: { increment: 1 },
+      },
+      select: {
+        status: true,
+        activeMilestoneNodeId: true,
+        lockVersion: true,
       },
     });
-    if (updatedReview.count !== 1) {
-      throw stateConflictError("该验收记录已处理");
-    }
-    if (parsed.result === "APPROVED") {
-      await tx.milestoneNode.update({
-        where: { id: review.milestoneNode.id },
-        data: { completedAt: now },
-      });
-      await tx.taskNode.update({
-        where: { id: review.milestoneNode.nodeId },
-        data: { status: "COMPLETED" },
-      });
-      const advanced = await advanceCurrentPlanAfterNodeTx(
-        tx,
-        task,
-        review.milestoneNode.nodeId,
-      );
-      nextActiveMilestoneNodeId = advanced.activeMilestoneNodeId;
-      const updatedTask = await tx.task.update({
-        where: { id: task.id },
-        data: {
-          activeMilestoneNodeId: nextActiveMilestoneNodeId,
-          lockVersion: { increment: 1 },
-        },
-        select: {
-          status: true,
-          activeMilestoneNodeId: true,
-          lockVersion: true,
-        },
-      });
-      taskStatus = updatedTask.status;
-      lockVersion = updatedTask.lockVersion;
-    }
-    await createDomainAuditEventTx(tx, {
-      actorAccountId: refreshedActor.accountId,
-      actorPersonId: refreshedActor.personId,
-      action: "pm.milestone.review",
-      entityType: "MilestoneReview",
-      entityId: review.id,
-      taskId: task.id,
-      before: jsonValue({
-        result: review.result,
-        activeMilestoneNodeId: task.activeMilestoneNodeId,
-        lockVersion: task.lockVersion,
-      }),
-      after: jsonValue({
-        result: parsed.result,
-        activeMilestoneNodeId: nextActiveMilestoneNodeId,
-        lockVersion,
-      }),
-      reason: parsed.comment,
-    });
-    await notifyMilestoneReviewResultTx(tx, {
-      actor: refreshedActor,
-      task,
-      reviewId: review.id,
+    taskStatus = updatedTask.status;
+    lockVersion = updatedTask.lockVersion;
+  }
+  await createDomainAuditEventTx(tx, {
+    ...context,
+    actorAccountId: refreshedActor.accountId,
+    actorPersonId: refreshedActor.personId,
+    action: "pm.milestone.review",
+    entityType: "MilestoneReview",
+    entityId: review.id,
+    taskId: task.id,
+    before: jsonValue({
+      result: review.result,
+      activeMilestoneNodeId: task.activeMilestoneNodeId,
+      lockVersion: task.lockVersion,
+    }),
+    after: jsonValue({
       result: parsed.result,
-      summary:
-        parsed.comment || `验收结果：${milestoneReviewResultLabel(parsed.result)}`,
-      systemGeneratedSummary: !parsed.comment,
-      recipients: await reviewSubmitterAndOwnersTx(tx, task, review),
-    });
-    return {
-      taskId: task.id,
-      reviewId: review.id,
-      milestoneNodeId: review.milestoneNode.nodeId,
-      result: parsed.result,
-      taskStatus,
       activeMilestoneNodeId: nextActiveMilestoneNodeId,
       lockVersion,
-    };
+    }),
+    reason: parsed.comment,
   });
+  await notifyMilestoneReviewResultTx(tx, {
+    actor: refreshedActor,
+    task,
+    reviewId: review.id,
+    result: parsed.result,
+    summary:
+      parsed.comment || `验收结果：${milestoneReviewResultLabel(parsed.result)}`,
+    systemGeneratedSummary: !parsed.comment,
+    recipients: await reviewSubmitterAndOwnersTx(tx, task, review),
+  });
+  await closeApprovalCardsTx(tx, { version: 1, kind: "MILESTONE", approvalId: review.id, reviewRound: 1 });
+  return {
+    taskId: task.id,
+    reviewId: review.id,
+    milestoneNodeId: review.milestoneNode.nodeId,
+    result: parsed.result,
+    taskStatus,
+    activeMilestoneNodeId: nextActiveMilestoneNodeId,
+    lockVersion,
+  };
 }
 
 async function loadMilestoneWithTaskTx(

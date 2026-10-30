@@ -1875,7 +1875,7 @@ test.describe("project management P2/P3 task lifecycle services", () => {
       }),
     ).resolves.toMatchObject({
       status: "CANCELED",
-      lastError: expect.stringContaining("原审批请求不再有效"),
+      lastError: expect.stringContaining("审批已处理或失效"),
     });
     const staleApprovalPlan =
       await projectManagementNotificationChannel.resolveRecipientPlan(
@@ -1901,7 +1901,7 @@ test.describe("project management P2/P3 task lifecycle services", () => {
       }),
     ).resolves.toMatchObject({
       status: "CANCELED",
-      lastError: expect.stringContaining("原审批请求不再有效"),
+      lastError: expect.stringContaining("审批已处理或失效"),
     });
     expect(
       await prisma.inAppNotification.count({

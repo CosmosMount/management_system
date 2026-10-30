@@ -9,6 +9,8 @@ import { approveProcurementByOpenId } from "@/lib/procurement-approve-by-open-id
 import { confirmProcurementByOpenId } from "@/lib/procurement-confirm-by-open-id";
 import { rejectProcurementByOpenId } from "@/lib/procurement-reject-by-open-id";
 import { logger } from "@/lib/logger";
+import { decodeCardValue } from "@/lib/project-management/approvals/contract";
+import { handleProjectApprovalCardAction } from "@/lib/feishu-project-approval-handler";
 
 type CardActionPayload = {
   operator?: {
@@ -166,6 +168,10 @@ export async function handleFeishuCardAction(
   data: CardActionPayload,
   options?: { botKind?: FeishuBotKind },
 ) {
+  const value = decodeCardValue(data.action?.value);
+  if (value && typeof value === "object" && "domain" in value && value.domain === "project-management") {
+    return handleProjectApprovalCardAction(data, options?.botKind ?? "notification");
+  }
   const operatorOpenId = data.operator?.open_id;
   if (!operatorOpenId) {
     return cardToast("error", "无法识别操作人");

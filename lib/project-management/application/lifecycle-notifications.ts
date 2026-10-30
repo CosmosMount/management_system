@@ -1,3 +1,4 @@
+import { buildApprovalSnapshotTx } from "@/lib/project-management/approvals/records";
 import type {
   MilestoneReviewResult,
   Prisma,
@@ -56,7 +57,14 @@ export async function notifyGlobalAdministratorsTx(
   },
 ) {
   const recipients = await globalAdministratorRecipientsTx(tx);
-  await createLifecycleNotificationsTx(tx, { ...input, recipients });
+  const reference = {
+    version: 1 as const,
+    kind: input.kind === "milestone_review_submitted" ? "MILESTONE" as const : input.kind === "revision_pending_review" ? "REVISION" as const : "TERMINATION" as const,
+    approvalId: input.entityId,
+    reviewRound: typeof input.context?.round === "number" ? input.context.round : 1,
+  };
+  const snapshot = await buildApprovalSnapshotTx(tx, reference, input.task.id, input.actor.accountId);
+  await createLifecycleNotificationsTx(tx, { ...input, recipients, approval: { reference, snapshot } });
 }
 
 export async function notifyRevisionResultTx(
@@ -185,6 +193,7 @@ export async function createLifecycleNotificationsTx(
     mandatory: input.mandatory,
     recipients: input.recipients,
     context: input.context,
+    approval: input.approval,
   });
 }
 
@@ -259,4 +268,5 @@ type NotificationInput = {
   linkPath?: string;
   mandatory: boolean;
   context?: Record<string, unknown>;
+  approval?: ProjectManagementNotificationPayload["approval"];
 };

@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { drainProjectApprovalCommands } from "../lib/project-management/approvals/commands";
 import cron from "node-cron";
 import { OrderStatus } from "@prisma/client";
 import {
@@ -224,8 +225,11 @@ async function runProjectManagementScheduledReminders() {
   }
 }
 
+const runProjectApprovalCommands = createNonOverlappingCronRunner(async () => { await drainProjectApprovalCommands(); }, () => undefined);
+
 const cronJobs = createCronJobDefinitions(
   {
+    runProjectApprovalCommands,
     runFeishuContactSync,
     runNotificationOutboxDrainWithoutOverlap,
     runUploadCleanupDrain,

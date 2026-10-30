@@ -269,6 +269,7 @@ export const reviewMilestoneDecisionInputSchema = z
 export const revisionDecisionInputSchema = z
   .object({
     revisionNodeId: idSchema,
+    expectedReviewRound: z.number().int().positive("审批轮次不正确").default(1),
     comment: optionalText(2_000),
   });
 
@@ -284,7 +285,7 @@ export const rejectRevisionInputSchema = revisionDecisionInputSchema.superRefine
   },
 );
 
-export const cancelRevisionInputSchema = revisionDecisionInputSchema;
+export const cancelRevisionInputSchema = revisionDecisionInputSchema.omit({ expectedReviewRound: true });
 
 export const submitTerminationReviewInputSchema = z
   .object({

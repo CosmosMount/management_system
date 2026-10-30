@@ -441,6 +441,21 @@ NOTIFICATION_DELIVERY_DISABLED=true DATABASE_URL="<isolated-test-url>" npm run p
 3. 混合数据流使用小页循环加载，断言全局顺序、无重复、无缺口且 `generatedAt` 跨页保持不变；格式错误、字段注入、校验被破坏和跨 actor 游标均返回中文 `VALIDATION_ERROR` 与安全字段错误。只有带非空 `fieldErrors.cursor` 的 `VALIDATION_ERROR` 才表示游标失效；其他校验错误不得误导用户重新加载队列。游标锚点离开当前队列后应拒绝；客户端保留已加载内容，但不再重放失效游标，而是通过“重新加载队列”无游标获取并整体替换为新的权威首屏。普通网络失败仍保留原游标供重试。
 4. `tests/project-management-ui-routes-responsive.spec.ts` 在 Desktop `1440x1000` 验证完整行包含类型、严重度、标题、摘要、Project/Task、Node 类型/状态、相关时间和明确操作按钮；空列表、超长内容和无页面级横向溢出均受覆盖。创建 55 条待办时首屏只展示 50 条；已加载的非锚点退出队列时，游标仍有效且 APPEND 必须保持首屏统计与 `generatedAt` 快照，只追加 items 和更新 `nextCursor`。已消费锚点退出队列后，加载更多必须显示结构化中文错误并保留 50 条旧内容，“重新加载队列”恢复为无该锚点的新首屏，随后网络失败仍可用原游标重试并无重复、无缺口地加载全部剩余项；返回 `/progress` 只预览 8 条。
 
+### 机器人审批卡片专项测试
+
+使用官方 runner 创建隔离 PostgreSQL 并启动受控服务，不得传入日常开发或生产数据库：
+
+```bash
+npm run test:e2e -- tests/project-approval-cards.spec.ts tests/project-approval-cards-ui.spec.ts tests/project-approval-cards-migration.spec.ts
+```
+
+- Node 卡片契约测试随 `npm run check` 执行，验证三类操作、纯文本、长度限制、只读结果及旧 payload 兼容。
+- 数据库测试全程 mock 飞书 HTTP，覆盖全部审批决定、重复回调、收件人/应用伪造、停用与撤权、网页抢先审批、修订轮次隔离、租约恢复、事务末尾失败回滚、更新重试、CardKit/UUID 复用及实际 fallback 机器人。测试仅在 mock 范围内解除禁发，退出时恢复环境；禁止真实外发。
+- UI 测试在 `1440x1000` 和 `393x851` 验证第二轮修订的网页批准、数据库终态、卡片同步任务、无页面错误与横向溢出。
+- 迁移测试由 runner 在其本机隔离实例中另建具备所有权标记的 target/shadow 数据库，对旧 schema 写历史哨兵后两次执行 `npm run db:deploy`，核对历史保留、无通知补发及 schema drift；仅清理本次拥有的数据库。
+
+本功能涉及权限、状态、数据库和通知，完成门禁为 `npm run check`、完整 `npm run test:e2e` 和 `npm run build`；专项通过不能代替全量回归。真实飞书客户端交互仍需在授权的测试账号上验收，自动化不得联系真实收件人。
+
 ### Project 立项专项测试
 
 1. `/progress/projects` 无参数时默认“只看我参与 + 进行中”，显式 `mine=0&status=` 可取消默认；Desktop无横向滚动。

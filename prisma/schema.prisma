@@ -206,9 +206,70 @@ enum ProjectManagementReminderKind {
 
 enum AuditSource {
   WEB
+  FEISHU
   CRON
   MIGRATION
   SYSTEM
+}
+
+enum ProjectApprovalCommandStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  REJECTED
+  FAILED
+}
+
+model ProjectApprovalCard {
+  id                 String   @id @default(uuid())
+  outboxId           String
+  recipientAccountId String
+  recipientOpenId    String
+  botKind            String
+  kind               String
+  approvalId         String
+  reviewRound        Int
+  taskId             String
+  snapshot           Json
+  cardId             String?  @unique
+  messageId          String?
+  receiveId          String   @default("")
+  receiveIdType      String   @default("")
+  sequence           Int      @default(1)
+  revision           Int      @default(0)
+  result             Json?
+  notice             String   @default("")
+  sentAt             DateTime? @db.Timestamptz(6)
+  sendStartedAt      DateTime? @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+  commands           ProjectApprovalCommand[]
+
+  @@unique([outboxId, recipientAccountId, botKind])
+  @@index([kind, approvalId, reviewRound])
+}
+
+model ProjectApprovalCommand {
+  id                String @id @default(uuid())
+  requestKey        String @unique
+  requestHash       String
+  cardRef           String
+  card              ProjectApprovalCard @relation(fields: [cardRef], references: [id], onDelete: Restrict)
+  actorAccountId    String
+  decision          String
+  comment           String @default("")
+  status            ProjectApprovalCommandStatus @default(PENDING)
+  attempts          Int @default(0)
+  nextRunAt         DateTime @default(now()) @db.Timestamptz(6)
+  lockedUntil       DateTime? @db.Timestamptz(6)
+  claimToken        String?
+  lastError         String @default("")
+  completedAt       DateTime? @db.Timestamptz(6)
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([status, nextRunAt])
+  @@index([cardRef])
 }
 
 model Account {

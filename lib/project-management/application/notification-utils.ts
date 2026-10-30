@@ -86,6 +86,7 @@ export async function createProjectManagementEventNotificationsTx(
     mandatory: boolean;
     recipients: ProjectManagementNotificationRecipient[];
     context?: Record<string, unknown>;
+    approval?: ProjectManagementNotificationPayload["approval"];
   },
 ) {
   const includesSuperAdministrators = SUPER_ADMINISTRATOR_NOTIFICATION_KINDS.has(input.kind);
@@ -167,6 +168,7 @@ export async function createProjectManagementEventNotificationsTx(
     projectId: input.project?.id,
   });
   const payload: ProjectManagementNotificationPayload = {
+    ...(input.approval ? { approval: input.approval } : {}),
     kind: input.kind,
     payloadVersion: PROJECT_MANAGEMENT_NOTIFICATION_PAYLOAD_VERSION,
     purpose:

@@ -544,9 +544,9 @@ export function OpenRevisionPanel({
       return;
     }
     const action = decision === "APPROVE"
-      ? () => approveRevision({ revisionNodeId: revision.id, comment })
+      ? () => approveRevision({ revisionNodeId: revision.id, expectedReviewRound: revision.reviewRound, comment })
       : decision === "REJECT"
-        ? () => rejectRevision({ revisionNodeId: revision.id, comment })
+        ? () => rejectRevision({ revisionNodeId: revision.id, expectedReviewRound: revision.reviewRound, comment })
         : () => cancelRevision({ revisionNodeId: revision.id, comment });
     void runAction(
       action,
