@@ -134,7 +134,17 @@ npm run test:e2e:nightly
 
 `tests/` 不使用 `page.waitForTimeout`。普通加载、导航、保存、竞态完成和数据库传播必须使用可观察状态、受控 fixture 事件、`expect.poll`、URL/locator 或持久化状态同步；“完整时间窗内没有迟到副作用”改用 Playwright 虚拟时钟，“连续渲染帧内不漂移”改用 animation-frame 采样，避免真实时间睡眠造成慢测和偶发失败。
 
-仍使用 `serial` 的 8 个 suite 都依赖进程级或跨用例共享状态，不能在未隔离这些依赖前机械并行：`business-flows` 与 `functional-panels` 复用 `beforeAll` 创建的业务主体和连续状态；`feishu-message` 复用全局网络 mock；`notification-outbox-adapters` 复用 adapter/时钟 mock 与 outbox 清理；`feishu-user-sync`、`account-management`、`inactive-person-procurement-safety` 验证并发锁、停用和权限状态；`procurement-upload-atomicity` 验证共享文件存储及补偿清理。后续解除 `serial` 时，必须先把对应全局 mock、数据库状态或文件目录改为逐用例隔离。
+下列 `serial` suite 依赖进程级或跨用例共享状态，不能在未隔离这些依赖前机械并行：`business-flows` 与 `functional-panels` 复用 `beforeAll` 创建的业务主体和连续状态；`feishu-message` 复用全局网络 mock；`notification-outbox-adapters` 复用 adapter/时钟 mock 与 outbox 清理；`feishu-user-sync`、`account-management`、`inactive-person-procurement-safety` 验证并发锁、停用和权限状态；`procurement-upload-atomicity` 验证共享文件存储及补偿清理；`agent-isolation` 复用独立 Agent 数据库、只读测试角色与账号权限夹具。后续解除 `serial` 时，必须先把对应全局 mock、数据库状态或文件目录改为逐用例隔离。
+
+## 独立 Agent 验证
+
+`npm run test:e2e -- tests/agent-isolation.spec.ts tests/agent-admin-ui.spec.ts tests/feishu-message.spec.ts tests/feishu-boundaries.spec.ts` 覆盖独立迁移、数据库只读账号、真实业务零写入、所有有效账号开放、身份绑定、权限范围、跨账号草稿、重复消息、角色撤销、来源删除、执行过期、投递租约与不确定结果。node-db 还验证配置加密、密钥不回显、更换地址重填密钥、并发编辑冲突、连接测试失败、配置切换隔离历史及暂停后的事务提交拒绝。
+
+管理员配置页在 desktop project 检查 1440×1000、393×851 和 360px 下的保存、测试、助手/模型切换、暂停、密钥留空与删除，以及服务故障重试、字段定位和页面溢出。UI 操作用例 mock 独立配置服务的 HTTP 返回；真实 API 的登录/超级管理员/同源鉴权另行请求实际 Next.js 路由，真实存储和模型契约由 node-db 和受控 Node 用例验证。不会用浏览器模拟外部飞书 UI，也不会在自动化测试中调用真实模型网关。
+
+测试仅从官方 runner 的本机隔离库取得测试集群连接，再创建随机命名的独立 Agent 测试库和只读测试角色，并在结束时清理；不连接正常开发/生产数据库。模型使用协议 mock，飞书发送保持禁用或显式 mock。Node 契约、签名、接入熔断和模型协议测试随 `npm run test:node` 执行。Node/Playwright runner 清除继承的 `AGENT_*` 并设置 `AGENT_ENABLED=false`；同时将 `AGENT_ADMIN_URL` 和 `AGENT_ADMIN_SECRET` 显式置空，防止 Next.js/dotenv 从根 `.env` 恢复 dev 的管理连接。测试仅显式注入合成配置。
+
+完成门禁为 `npm run check`、完整 `npm run test:e2e`、`npm run build`；本次 runner 环境保护变更还需 `npm run test:playwright-db-lifecycle` 和 `npm run test:playwright-db-safety`。Agent 独立迁移在专项测试中执行两次验证幂等和业务库拒绝；正式发布前需按 [AGENT.md](AGENT.md) 使用真实目标网关的批准配置做隔离契约与容量演练，不向真实收件人发送自动化测试消息。
 
 ## 测试前准备
 
@@ -772,3 +782,5 @@ Playwright 结果：
 - 必须运行 `npm run check`、`npm run test:e2e`、`npm run build`；`npm run db:deploy` 的迁移验证必须显式指向隔离测试库。测试保持禁发开关和官方飞书出站 guard，不访问正常开发/生产数据库或真实收件人。
 
 - `tests/project-management-creation-drag-ui.spec.ts` 在 `1440x1000`、`393x851` 和 `360x851` 验证投入草稿跨行移动：默认一小时窄草稿可从中间跨行移动且起止时间不变；松手前预览的实际纵向位置跟随指针、人员仍保持原值；非法人员行和取消拖动恢复原值并清理高亮；有效落点更新表单与最终入库人员；边缘调整不产生跨行预览。继续运行既有 `project-management-ui-routes-responsive.spec.ts` 检查键盘跨行和快速创建流程。
+
+Agent 接收提示与 Markdown 回归：`npm run test:node` 验证卡片内容、模型推理字段不透传、慢身份校验不误触熔断及两条后台转发上限；`npm run test:e2e -- tests/agent-isolation.spec.ts` 在官方隔离数据库中验证旧版回复保留迁移、慢模型完成前创建卡片、重启后使用同一消息 ID 更新 Markdown、重复回调、目标签名与事务回滚、禁发/收件限制/停用、创建缺失 ID 和更新失败不补发、失败答复原位替换、撤权和配置 epoch。自动化使用模拟模型/投递或禁发路径，不联系真实飞书或模型 API。完成门禁仍为 `npm run check`、完整 `npm run test:e2e` 和部署构建；飞书客户端实际排版需在 dev 手动发送消息验收。

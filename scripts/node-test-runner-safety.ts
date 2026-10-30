@@ -27,6 +27,7 @@ const UNTRUSTED_ENVIRONMENT_PREFIXES = [
   "PLAYWRIGHT_",
   "DOTENV_CONFIG",
   "SMTP",
+  "AGENT_",
 ];
 
 export function controlledNodeTestEnvironment(
@@ -58,6 +59,10 @@ export function controlledNodeTestEnvironment(
   env.CHECKPOINT_DISABLE = "1";
   env.CONFIRM_SEND_FEISHU = "";
   env.NOTIFICATION_DELIVERY_DISABLED = "true";
+  env.AGENT_ENABLED = "false";
+  // dotenv must not restore a developer's live admin connection after sanitizing.
+  env.AGENT_ADMIN_URL = "";
+  env.AGENT_ADMIN_SECRET = "";
   env.EMAIL_DELIVERY_ALLOWED_ADDRESSES = "";
   env[PLAYWRIGHT_FEISHU_EGRESS_GUARD_ENV] = "true";
   env[PLAYWRIGHT_FEISHU_EGRESS_GUARD_PATH_ENV] = guardPath;

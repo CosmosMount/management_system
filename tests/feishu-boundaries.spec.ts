@@ -9,6 +9,7 @@ const PROJECT_MANAGEMENT_FEISHU_TRANSPORT_MODULES = [
   "lib/feishu-webhook",
   "lib/feishu-cardkit",
   "lib/feishu-procurement-card-sync",
+  "lib/agent/reply-update",
 ] as const;
 
 const PROJECT_MANAGEMENT_FEISHU_TRANSPORT_SYMBOLS = [
@@ -17,6 +18,7 @@ const PROJECT_MANAGEMENT_FEISHU_TRANSPORT_SYMBOLS = [
   "sendTrackedProcurementCardKitDm",
   "createCardKitInstance",
   "updateCardKitInstanceResilient",
+  "updateAgentReply",
 ] as const;
 
 test("飞书 API 调用保持在各自传输边界内", async () => {
@@ -34,6 +36,7 @@ test("飞书 API 调用保持在各自传输边界内", async () => {
   );
 
   expect(filesContaining(sources, "/open-apis/im/v1/messages")).toEqual([
+    "lib/agent/reply-update.ts",
     "lib/feishu-message.ts",
   ]);
   expect(filesContaining(sources, "/open-apis/cardkit/v1/cards")).toEqual([

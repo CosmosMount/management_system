@@ -1,5 +1,14 @@
 node_modules
 .next
+.next-playwright
+.tmp
+.tmp*
+test-results
+playwright-report
+.codegraph
+.codex
+.claude
+storage/uploads
 .git
 .gitignore
 .env

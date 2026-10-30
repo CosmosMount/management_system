@@ -617,3 +617,11 @@ docker compose up -d --build
 ## 环境变量
 
 完整列表见 [`.env.example`](../.env.example)。局域网调试可设置 `LAN_HOST` 或 `ALLOWED_DEV_ORIGINS`。
+
+## 独立 Agent
+
+`lib/agent/` 提供独立 runtime、受限业务 gateway、签名消息契约、模型适配器及 PostgreSQL 队列/草稿存储；进程分别由 `scripts/agent-runtime.ts` 和 `scripts/agent-gateway.ts` 启动。内部版本化 POST 接口为 `/internal/agent/v1/events` 和 `/internal/agent/v1/gateway`，后者仅允许 authorize/read/validate/reply，需服务鉴权和原始消息签名。模型只获得查询与本人草稿工具，不获得凭据、授权主体或通用执行能力。
+
+业务 gateway 在导入现有 Prisma 查询模块前配置专用只读连接，并检查数据库角色没有写权限；身份解析只读已有 AccountIdentity，复用项目 readableWhere 和采购可见性/待办权限。runtime 使用现有 `pg` 依赖连接完全独立的 PostgreSQL；Agent SQL 迁移位于 `prisma/agent-migrations/`，按校验和记录，独立命令部署，不加入主 Prisma 迁移链。事件/回复去重、草稿乐观版本、账号串行与全局执行上限在该数据库实现。接收卡片创建和最终更新分别记录为 `agent_reply` 的 `RECEIPT`/`FINAL`；`agent_event.reply_target` 保存 gateway 签名的消息目标，与接收卡片成功状态同事务提交。最终答复仅更新该目标，无目标或更新失败不会创建新消息。完整部署和保留策略见 [AGENT.md](AGENT.md)。
+
+`/admin/agent` 与 `/api/agent/settings` 通过现有超级管理员鉴权连接独立的 `/internal/agent/v1/admin` 管理服务（3013）。主应用仅持有管理服务地址及专用密钥，不持有 Agent 数据库或模型凭据；管理密钥与消息服务密钥分离。`agent_settings` 保存多套助手配置、模型列表、全局选择及乐观版本；API 密钥使用 AES-256-GCM 加密并绑定助手 ID。新增或修改配置会清除连接测试状态，修改当前助手还会暂停聊天；改变 API 地址必须重填密钥，防止旧密钥被带到另一个服务。切换或暂停递增配置 epoch，隔离历史、失效旧队列和待发送回复，草稿完成事务也检查 epoch。

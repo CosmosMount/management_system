@@ -3,6 +3,7 @@ export const routes = {
   admin: {
     root: "/admin",
     system: "/admin/system",
+    agent: "/admin/agent",
     accounts: "/admin/accounts",
     roles: "/admin/accounts",
     budgetPools: "/admin/budget-pools",

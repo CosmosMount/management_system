@@ -3,6 +3,7 @@ import * as Lark from "@larksuiteoapi/node-sdk";
 import { createFeishuEventDispatcher } from "../lib/feishu-event-handlers";
 import {
   getFeishuCredentialsByBotKind,
+  getNotificationFeishuCredentials,
   type FeishuBotKind,
 } from "../lib/feishu-app-config";
 import { logger, withScriptLogging } from "../lib/logger";
@@ -37,6 +38,20 @@ async function main() {
   const botKind = resolveWsBotKind();
   const credentials = getFeishuCredentialsByBotKind(botKind);
   const eventConfig = resolveEventConfig(botKind);
+  let handleMessage: ((data: unknown) => Promise<void>) | undefined;
+  try {
+    if (process.env.AGENT_ENABLED === "true" && credentials.appId === getNotificationFeishuCredentials().appId) {
+      const { forwardAgentMessage } = await import("../lib/agent/ingress");
+      handleMessage = (data) => forwardAgentMessage(data, credentials.appId);
+    }
+  } catch {
+    // Optional Agent configuration must never prevent the existing card worker from starting.
+    logger.warn("agent.ws.bridge_disabled", { module: "agent", result: "skipped" });
+  }
+  if (process.env.AGENT_DEDICATED_NOTIFICATION_WS === "true" && botKind === "notification" && credentials.appId === getFeishuCredentialsByBotKind("approval").appId) {
+    logger.info("agent.ws.shared_app_reuses_approval_worker", { module: "agent" });
+    return;
+  }
 
   const wsClient = new Lark.WSClient({
     appId: credentials.appId,
@@ -62,6 +77,7 @@ async function main() {
     eventDispatcher: createFeishuEventDispatcher({
       ...eventConfig,
       botKind,
+      handleMessage,
     }),
   });
 
