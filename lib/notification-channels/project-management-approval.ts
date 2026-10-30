@@ -11,7 +11,8 @@ import { CanceledNotificationError, NonRetryableNotificationError, type Notifica
 import type { ProjectManagementNotificationPayload } from "@/lib/project-management/notifications/contract";
 import { APPROVAL_CARD_SYNC_CHANNEL, approvalResultSchema, approvalSnapshotSchema } from "@/lib/project-management/approvals/contract";
 import { buildProjectApprovalCard } from "@/lib/project-management/approvals/card";
-import { cardReference, enqueueApprovalCardSyncTx, loadApprovalStateTx } from "@/lib/project-management/approvals/records";
+import { cardReference, enqueueApprovalCardSyncTx, enqueueTimelinePreparationTx, loadApprovalStateTx } from "@/lib/project-management/approvals/records";
+import { cachedTimelineImage, prepareTimelineImage } from "@/lib/project-management/approvals/timeline-assets";
 
 export async function eligibleProjectApprovalRecipients(openIds: string[]) {
   const identities = await prisma.accountIdentity.findMany({ where: {
@@ -50,7 +51,11 @@ export async function sendProjectApprovalCard(row: NotificationOutbox, payload: 
         // an uncertain delivery after that window, even on a manual outbox retry.
         if (card.sendStartedAt && Date.now() - card.sendStartedAt.getTime() > 50 * 60_000) throw new NonRetryableNotificationError("审批卡片发送结果待核查，请检查飞书送达记录后处理");
         await prisma.projectApprovalCard.update({ where: { id: card.id }, data: { sendStartedAt: card.sendStartedAt ?? new Date() } });
-        return { cardId: card.cardId ?? undefined, card: buildProjectApprovalCard({ id: card.id, reference: approval.reference, snapshot }) };
+        const storedSnapshot = approvalSnapshotSchema.parse(card.snapshot);
+        await prepareTimelineImage(storedSnapshot.timeline, card.timelinePage, botKind, recipientOpenId);
+        const imageKey = await cachedTimelineImage(prisma, storedSnapshot.timeline, card.timelinePage, botKind);
+        return { cardId: card.cardId ?? undefined, card: buildProjectApprovalCard({ id: card.id, reference: approval.reference, snapshot: storedSnapshot,
+          timelineView: { imageKey, page: card.timelinePage, viewVersion: card.timelineViewVersion }, commentDraft: card.commentDraft }) };
       },
       async created(botKind, cardId) { await prisma.projectApprovalCard.update({ where: unique(botKind), data: { cardId } }); },
     } },
@@ -64,6 +69,7 @@ export async function sendProjectApprovalCard(row: NotificationOutbox, payload: 
       ...(state.result ? { result: state.result } : {}), revision: { increment: 1 },
     } });
     await enqueueApprovalCardSyncTx(tx, card);
+    if (approval.snapshot.timeline) await enqueueTimelinePreparationTx(tx, card);
   });
   return sent;
 }
@@ -99,7 +105,10 @@ export const projectApprovalCardSyncChannel: NotificationChannelAdapter = {
       const ref = cardReference(card);
       const stored = approvalResultSchema.safeParse(card.result);
       const result = stored.success ? stored.data : (await loadApprovalStateTx(tx, ref)).result;
-      const rendered = buildProjectApprovalCard({ id: card.id, reference: ref, snapshot: approvalSnapshotSchema.parse(card.snapshot), result, notice: result ? "" : card.notice });
+      const snapshot = approvalSnapshotSchema.parse(card.snapshot);
+      const imageKey = await cachedTimelineImage(tx, snapshot.timeline, card.timelinePage, card.botKind === "approval" ? "approval" : "notification");
+      const rendered = buildProjectApprovalCard({ id: card.id, reference: ref, snapshot, result, notice: result ? "" : card.notice,
+        timelineView: { imageKey, page: card.timelinePage, viewVersion: card.timelineViewVersion }, commentDraft: card.commentDraft });
       const sequence = await updateCardKitInstanceResilient(card.cardId, rendered, card.sequence + 1, card.botKind === "approval" ? "approval" : "notification");
       await tx.projectApprovalCard.update({ where: { id: card.id }, data: { sequence } });
       // A decision committed during the request owns the final result. Its

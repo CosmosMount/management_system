@@ -25,6 +25,9 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 851
       botKind: "approval", kind: "REVISION", approvalId: created.revisionNodeId, reviewRound: 2,
       taskId: fixture.taskId, snapshot: payload.approval!.snapshot, sentAt: new Date(),
     } });
+    const frozen = payload.approval!.snapshot.timeline;
+    expect(frozen?.before.nodes.some((node) => node.completedAt)).toBe(true);
+    expect(frozen?.after.nodes.some((node) => node.kind === "REVISION")).toBe(true);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize(viewport);
@@ -38,6 +41,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 851
     await panel.getByRole("button", { name: "批准", exact: true }).click();
     await expect.poll(async () => (await prisma.revisionNode.findUniqueOrThrow({ where: { id: created.revisionNodeId } })).status).toBe("EFFECTIVE");
     expect(await prisma.projectApprovalCard.findUniqueOrThrow({ where: { id: card.id } })).toMatchObject({ result: { status: "APPROVED", comment: "网页批准第二轮计划" } });
+    expect((await prisma.projectApprovalCard.findUniqueOrThrow({ where: { id: card.id } })).snapshot).toEqual(payload.approval!.snapshot);
     expect(await prisma.notificationOutbox.count({ where: { channel: "project-management-card-sync", payload: { contains: card.id } } })).toBe(1);
     expect(await prisma.domainAuditEvent.findFirstOrThrow({ where: { entityId: created.revisionNodeId, action: "pm.revision.apply" } })).toMatchObject({ source: "WEB" });
     await expect(page.getByRole("heading", { name: "当前计划修订候选", exact: true })).toHaveCount(0);

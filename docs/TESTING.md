@@ -466,6 +466,14 @@ npm run test:e2e -- tests/project-approval-cards.spec.ts tests/project-approval-
 
 本功能涉及权限、状态、数据库和通知，完成门禁为 `npm run check`、完整 `npm run test:e2e` 和 `npm run build`；专项通过不能代替全量回归。真实飞书客户端交互仍需在授权的测试账号上验收，自动化不得联系真实收件人。
 
+#### 修订审批卡片完整时间线
+
+定向入口：`npm run test:e2e -- tests/project-approval-cards.spec.ts tests/project-approval-cards-ui.spec.ts tests/notification-outbox-priority.spec.ts tests/revision-approval-timeline-migration.spec.ts`，必须通过官方 runner 的隔离 PostgreSQL、受控服务和飞书出站保护。图片上传、CardKit 创建与更新全部 mock；不得发送真实飞书消息。
+
+`revision-approval-timeline.node.ts` 随 `npm run check` 覆盖 200 节点、历史修订、长名称跨页无省略、提前完成规则、SVG 注入转义、PNG 尺寸、图片预览与意见草稿。集成覆盖冻结快照、多收件人缓存／页码隔离、重复和迟到翻页、权限撤销、图片失败重试、跨应用缓存隔离、禁发／allowlist、慢图片上传期间审批结果更新及终态翻页。现有网页审批在 `1440×1000`、`393×851` 验证第二轮审批与冻结快照保留。Feishu 原生卡片由平台渲染，自动化不模拟其 UI；发布前可用纯合成内容创建未发送的 CardKit 实例验证 schema，另行人工检查飞书桌面／手机实际表现。
+
+本功能完成门禁：`npm run check`、完整 `npm run test:e2e`、`npm run build`；新增迁移需在显式隔离 PostgreSQL 执行 `npm run db:deploy`、重复部署与 Prisma schema drift 检查。迁移只增加字段／缓存表，不补发历史消息。
+
 ### Project 立项专项测试
 
 1. `/progress/projects` 无参数时默认“只看我参与 + 进行中”，显式 `mine=0&status=` 可取消默认；Desktop无横向滚动。

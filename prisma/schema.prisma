@@ -237,6 +237,9 @@ model ProjectApprovalCard {
   receiveIdType      String   @default("")
   sequence           Int      @default(1)
   revision           Int      @default(0)
+  timelinePage       Int      @default(0)
+  timelineViewVersion Int     @default(0)
+  commentDraft       String   @default("")
   result             Json?
   notice             String   @default("")
   sentAt             DateTime? @db.Timestamptz(6)
@@ -247,6 +250,19 @@ model ProjectApprovalCard {
 
   @@unique([outboxId, recipientAccountId, botKind])
   @@index([kind, approvalId, reviewRound])
+}
+
+model ProjectApprovalTimelineAsset {
+  id          String   @id
+  appId       String
+  imageKey    String   @default("")
+  attempts    Int      @default(0)
+  claimToken  String?
+  lockedUntil DateTime? @db.Timestamptz(6)
+  nextRunAt   DateTime @default(now()) @db.Timestamptz(6)
+  lastError   String   @default("")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
 }
 
 model ProjectApprovalCommand {

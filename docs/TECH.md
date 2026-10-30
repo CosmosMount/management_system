@@ -456,6 +456,10 @@ TimeCanvas 浏览时将横向视口外渲染缓冲限制为 `min(视口宽度 / 
 
 卡片迁移增表和 `AuditSource.FEISHU`，不改写历史审批或创建历史通知。后续 `20261031020000_notification_delivery_priority` 为 `NotificationOutbox` 增加默认 0 的 `priority` 及通道/状态/优先级/创建时间索引，保留既有投递历史。审批卡片同步通过独立的每秒任务领取，每个 worker 最多并发 4 条；操作者反馈优先级为 20，其他卡片同步为 10，普通通知为 0。同一张卡片仍由 advisory lock 串行更新，普通 outbox 继续提供兜底领取。卡片和指令独立保留审计关联，不随普通通知 outbox 保留清理级联删除。网页修订批准/驳回携带 `expectedReviewRound`；省略时仅兼容首轮，防止旧页面操作后续轮次。
 
+`20261031030000_revision_approval_timeline` 为卡片增加页码、视图版本和意见草稿，新增 `ProjectApprovalTimelineAsset` 持久化图片 key、尝试次数、领取 token、租约与退避时间。送审事务校验计划关联和候选结构，并冻结完整的 before/after 时间线；不补写历史快照。渲染采用已有 sharp 将受控 SVG 转为 PNG（宽 960px、限制 400 万输入像素及 8MB 上传），名称换行／跨页保留。时间轴复用提前完成规则，详情仍保存原计划时间。历史计划缺少开始日期时明确显示未记录，不猜测日期。
+
+图片缓存以应用 ID、冻结快照、渲染版本和页码的 SHA-256 为键，120 秒租约避免重复上传并支持崩溃恢复。`project-management-timeline` 由通用 outbox worker 处理；`project-management-card-sync` 只读取缓存，图片网络请求不会占用快速结果 worker。翻页采用视图版本 CAS，图片完成后仅对仍匹配的页面排入卡片同步，所有远程更新继续读取最新审批结果。Docker runner 安装 `fonts-noto-cjk`；非容器部署须安装 Noto Sans CJK SC 字体，Web／cron 使用相同字体与渲染版本。
+
 ### 通用集成
 
 - **OAuth 回调**：`/api/auth/callback/feishu`，须在飞书后台为每个允许入口分别配置完整 URL
