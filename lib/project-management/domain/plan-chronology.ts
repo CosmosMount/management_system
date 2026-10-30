@@ -1,9 +1,13 @@
+import { completedTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
+
 export type PlanChronologyNode = {
   nodeId?: string;
   sequence: number;
   type: "MILESTONE" | "REVISION" | "TERMINATION";
   isCarryForward?: boolean;
   expectedCompletedAt?: Date | string | null;
+  status?: string;
+  completedAt?: Date | string | null;
   plannedAt?: Date | string | null;
 };
 
@@ -103,7 +107,12 @@ export function inspectPlanChronology(
   let previousMilestoneAt: Date | null = null;
   for (const milestone of milestones) {
     const nodeIndex = orderedNodes.indexOf(milestone);
-    const expectedCompletedAt = validDate(milestone.expectedCompletedAt);
+    const plannedAt = validDate(milestone.expectedCompletedAt);
+    const completedAt = validDate(milestone.completedAt);
+    const completed = milestone.status === "COMPLETED" && completedAt !== null;
+    const expectedCompletedAt = plannedAt
+      ? completedTimelineAt(plannedAt, completedAt, completed)
+      : null;
     if (!expectedCompletedAt) {
       issues.push({
         path: `nodes.${nodeIndex}.expectedCompletedAt`,
@@ -113,6 +122,7 @@ export function inspectPlanChronology(
     }
     if (
       compatibility !== "LEGACY_CURRENT_BASE" &&
+      !completed &&
       plannedStartAt &&
       expectedCompletedAt <= plannedStartAt
     ) {
@@ -123,6 +133,7 @@ export function inspectPlanChronology(
     }
     if (
       compatibility !== "LEGACY_CURRENT_BASE" &&
+      !completed &&
       previousMilestoneAt &&
       expectedCompletedAt <= previousMilestoneAt
     ) {
@@ -131,7 +142,11 @@ export function inspectPlanChronology(
         message: "Milestone 时间必须按 sequence 严格递增",
       });
     }
-    previousMilestoneAt = expectedCompletedAt;
+    // Completed history can share an instant. Editable successors must still
+    // follow the entire completed prefix, including legacy out-of-order data.
+    if (!previousMilestoneAt || expectedCompletedAt > previousMilestoneAt) {
+      previousMilestoneAt = expectedCompletedAt;
+    }
     if (
       !chronologyBoundary ||
       expectedCompletedAt.getTime() > chronologyBoundary.getTime()

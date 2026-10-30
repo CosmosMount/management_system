@@ -498,6 +498,12 @@ npm run test:node
 7. 编辑草稿按环境、账号和 Task ID 隔离；刷新仅在 Task、Plan Version 和基础 lockVersion 全匹配时允许恢复。失去成员管理权后，恢复必须以服务端标准成员覆盖本地成员改动，同时保留其他可编辑内容。服务端版本变化后旧草稿不能恢复或覆盖，只能导出或“放弃并加载最新版本”；`STALE_TASK` 保留当前输入，不隐式刷新或合并。
 8. 领域测试覆盖并发相同 lockVersion 只有一次成功、错误 Plan Version、非初始 v1 Current Plan、非 DRAFT、权限拒绝、关联/成员/计划晚失败回滚和完整审计。UI 在 Desktop 另覆盖长 Task、节点、成员、长错误、零/200 Milestone 和窄屏无横向溢出、Next.js overlay 或未捕获浏览器错误。
 
+### 提前完成节点与 Revision 回归
+
+定向入口：`npm run test:e2e -- tests/project-management-early-completion.spec.ts tests/project-management-early-completion-ui.spec.ts`；纯时间规则、同刻历史、毫秒边界、移动及草稿恢复用例纳入 `npm run test:node`。全部数据库/浏览器用例通过官方隔离 runner，保持飞书禁发保护。
+
+验证 A 已完成、B 计划时间在未来时提前验收 B，立即发起 Revision，把 C 和 Terminal 调整到 B 原计划时间之前，经过驳回重提和批准后正确生效。核对原计划时间、实际完成时间与历史快照保留，幂等请求及审批不重复写审计/outbox，非法后缀、过期版本和无权限操作零写入。Task、Project、人员/资源画布及 focus 定位一致；正常 Terminal 提前完成前移，延期、缺失时间及异常结束不前移。桌面 `1440x1000`、窄屏 `393x851`、`360px` 验证只读承接时间、可编辑后缀送审、候选轨道、无横向溢出及浏览器异常。跨模块完成门禁为 `npm run check` 和完整 `npm run test:e2e`。
+
 ### Revision 通用 Composer 专项测试
 
 定向回归使用 `npm run test:e2e -- tests/project-management-plan-mutations-revision-time.spec.ts tests/project-management-lifecycle.spec.ts tests/project-management-plan-mutations-draft.spec.ts tests/project-management-ui-workbench.spec.ts`，通过官方 runner 的隔离数据库、受控服务和禁发保护运行。固定日历的服务测试使用测试进程内的 Date mock 并在结束后恢复；真实时间落库与浏览器送审用例使用实际时钟。编辑器移动和本地恢复的纯逻辑回归纳入 `npm run test:node`。完成门禁仍需 `npm run check` 和完整 `npm run test:e2e`。

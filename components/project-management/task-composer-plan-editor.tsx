@@ -164,9 +164,9 @@ export function TaskComposerPlanEditor({
       ...state.milestones.map((milestone) => renderAtMs(state, milestone.id)),
       ...(state.revision
         ? [
-            localMs(state.revision.revisionAt),
+            renderAtMs(state, state.revision.markerId),
             ...state.revision.carriedAnchors.map((anchor) =>
-              localMs(anchor.revisionAt),
+              renderAtMs(state, anchor.id),
             ),
           ]
         : []),
@@ -216,8 +216,8 @@ export function TaskComposerPlanEditor({
     ...state.milestones.map((milestone) => renderAtMs(state, milestone.id)),
     ...(state.revision
       ? [
-          localMs(state.revision.revisionAt),
-          ...state.revision.carriedAnchors.map((anchor) => localMs(anchor.revisionAt)),
+          renderAtMs(state, state.revision.markerId),
+          ...state.revision.carriedAnchors.map((anchor) => renderAtMs(state, anchor.id)),
         ]
       : []),
   );
@@ -663,7 +663,7 @@ function buildComposerCanvasModel(
             kind: "REVISION" as const,
             status: anchor.status,
             label: anchor.reason || "Revision",
-            atMs: localMs(anchor.revisionAt),
+            atMs: renderAtMs(state, anchor.id),
             sequence: sortedMilestones.length + index + 1,
             editable: false,
             versionToken: anchor.revisionAt,
@@ -676,7 +676,7 @@ function buildComposerCanvasModel(
             kind: "REVISION" as const,
             status: "当前候选",
             label: state.revision.reason || "当前 Revision",
-            atMs: localMs(state.revision.revisionAt),
+            atMs: renderAtMs(state, state.revision.markerId),
             sequence:
               sortedMilestones.length + state.revision.carriedAnchors.length + 1,
             editable: false,
@@ -776,7 +776,9 @@ function buildComposerNavigatorNodes(
       id: milestone.id,
       kind: "MILESTONE",
       label: milestone.goal || "临时 Milestone",
-      at: milestone.expectedCompletedAt,
+      at: isReadOnlyRevisionEntity(state, milestone.id)
+        ? renderAtLocal(state, milestone.id)
+        : milestone.expectedCompletedAt,
       status: isTemporary(state, milestone.id)
         ? "临时节点"
         : isReadOnlyRevisionEntity(state, milestone.id)
@@ -854,6 +856,7 @@ function Inspector({
     return <p className="text-sm text-muted-foreground">从画布或节点列表选择一个节点进行编辑。</p>;
   }
   const readOnly = isReadOnlyRevisionEntity(state, draft.entityId);
+  const completedAt = state.revision?.lockedMilestoneTimes?.[draft.entityId]?.completedAt;
   const fieldError = (key: string) => issues.some((issue) => issue.key === key);
   const fieldMessages = (key: string) =>
     issues.filter((issue) => issue.key === key).map((issue) => issue.message);
@@ -1008,6 +1011,13 @@ function Inspector({
               onChange={(event) => onChange({ ...draft, milestone: { ...draft.milestone, expectedCompletedAt: event.target.value } })}
             />
           </PlanField>
+          {readOnly && (
+            <p className="text-sm" data-testid="composer-milestone-completed-at">
+              实际完成：{completedAt
+                ? formatLocalDateTime(isoToShanghaiDateTimeLocal(completedAt))
+                : "未记录"}
+            </p>
+          )}
           <PlanField label="完成条件" required htmlFor={`criteria-${draft.entityId}`} error={fieldMessages(`criteria-${draft.entityId}`)}>
             <Textarea
               id={`criteria-${draft.entityId}`}

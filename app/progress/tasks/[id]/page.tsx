@@ -1,3 +1,4 @@
+import { nodeTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
 import { notFound, redirect } from "next/navigation";
 import { Callout } from "@/components/ui/callout";
 import { PageCommandBar } from "@/components/project-management/shell/page-command-bar";
@@ -54,10 +55,7 @@ export default async function ProgressTaskDetailPage({
         if (node.nodeId !== requestedTimelineFocus) return [];
         return [{
           id: node.nodeId,
-          at: node.milestone?.expectedCompletedAt ??
-            node.revision?.revisionAt ??
-            node.termination?.plannedAt ??
-            workspace.task.updatedAt,
+          at: nodeTimelineAt(node) ?? workspace.task.updatedAt,
         }];
       })[0] ?? null;
   if (requestedTimelineFocus && !focusedNode) {

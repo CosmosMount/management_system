@@ -22,6 +22,7 @@ export type TaskComposerRevisionAnchor = {
   reason: string;
   description: string;
   revisionAt: string;
+  revisionAtInstant?: string;
   status: string;
 };
 
@@ -30,8 +31,11 @@ export type TaskComposerRevisionContext = {
   reason: string;
   description: string;
   revisionAt: string;
+  revisionAtInstant?: string;
   reviewRound: number;
   lockedMilestoneIds: string[];
+  /** Authoritative ISO instants; restored from the server, never submitted. */
+  lockedMilestoneTimes?: Record<string, { timelineAt: string; completedAt: string | null }>;
   carriedAnchors: TaskComposerRevisionAnchor[];
 };
 

@@ -12,7 +12,8 @@ type PersistedPlanEntry = {
   isCarryForward?: boolean;
   node: {
     type: TaskNodeType;
-    milestone?: { expectedCompletedAt: Date | null } | null;
+    status?: string;
+    milestone?: { expectedCompletedAt: Date | null; completedAt?: Date | null } | null;
     termination?: { plannedAt: Date | null } | null;
   };
 };
@@ -30,6 +31,8 @@ export function assertPersistedPlanChronologyValid(
         type: entry.node.type,
         isCarryForward: entry.isCarryForward,
         expectedCompletedAt: entry.node.milestone?.expectedCompletedAt ?? null,
+        status: entry.node.status,
+        completedAt: entry.node.milestone?.completedAt ?? null,
         plannedAt: entry.node.termination?.plannedAt ?? null,
       })),
     },

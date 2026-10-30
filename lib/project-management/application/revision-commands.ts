@@ -1,3 +1,4 @@
+import { completedTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import {
@@ -154,7 +155,7 @@ export async function createRevision(
       terminalAt: parsed.termination.plannedAt,
       completedMilestoneTimes: currentPlan.nodes.flatMap((entry) =>
         entry.node.milestone && entry.node.status === "COMPLETED"
-          ? [entry.node.milestone.expectedCompletedAt]
+          ? [completedTimelineAt(entry.node.milestone.expectedCompletedAt, entry.node.milestone.completedAt, true)]
           : [],
       ),
     });
@@ -333,7 +334,7 @@ export async function reviseRejectedRevision(
       terminalAt: parsed.termination.plannedAt,
       completedMilestoneTimes: currentPlan.nodes.flatMap((entry) =>
         entry.node.milestone && entry.node.status === "COMPLETED"
-          ? [entry.node.milestone.expectedCompletedAt]
+          ? [completedTimelineAt(entry.node.milestone.expectedCompletedAt, entry.node.milestone.completedAt, true)]
           : [],
       ),
     });

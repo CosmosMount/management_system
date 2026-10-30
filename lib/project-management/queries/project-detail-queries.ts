@@ -1,3 +1,4 @@
+import { nodeTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
 import type { Prisma, TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { resolveCurrentNodeDeadline } from "@/lib/project-management/current-node-deadline";
@@ -48,9 +49,9 @@ const projectDetailTaskSelect = {
               id: true,
               type: true,
               status: true,
-              milestone: { select: { goal: true, expectedCompletedAt: true } },
+              milestone: { select: { goal: true, expectedCompletedAt: true, completedAt: true } },
               revision: { select: { reason: true, revisionAt: true, status: true } },
-              termination: { select: { name: true, plannedAt: true } },
+              termination: { select: { name: true, plannedAt: true, confirmedAt: true, outcome: true } },
             },
           },
         },
@@ -195,6 +196,7 @@ export async function getProjectDetail({
           id: entry.node.id,
           sequence: entry.sequence,
           status: entry.node.status,
+          timelineAt: nodeTimelineAt(entry.node)?.toISOString() ?? null,
           milestone: entry.node.milestone
             ? {
                 goal: entry.node.milestone.goal,
@@ -278,9 +280,10 @@ export async function locateProjectTimelineFocus({
               node: {
                 select: {
                   id: true,
-                  milestone: { select: { expectedCompletedAt: true } },
+                  status: true,
+                  milestone: { select: { expectedCompletedAt: true, completedAt: true } },
                   revision: { select: { revisionAt: true } },
-                  termination: { select: { plannedAt: true } },
+                  termination: { select: { plannedAt: true, confirmedAt: true, outcome: true } },
                 },
               },
             },
@@ -294,11 +297,7 @@ export async function locateProjectTimelineFocus({
   if (token.kind === "NODE" && !node) return null;
   const centerAt = token.kind === "TASK"
     ? (task.currentPlanVersion.plannedStartAt ?? task.createdAt)
-    : (
-        node?.milestone?.expectedCompletedAt ??
-        node?.revision?.revisionAt ??
-        node?.termination?.plannedAt
-      );
+    : node ? nodeTimelineAt(node) : null;
   if (!centerAt) return null;
 
   return {

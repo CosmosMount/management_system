@@ -1,4 +1,5 @@
 "use client";
+import { nodeTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
 
 import { useMemo, useState } from "react";
 import { routes } from "@/lib/routes";
@@ -46,7 +47,7 @@ export function buildTaskNavigatorNodes(
       id: node.nodeId,
       kind: node.milestone ? "MILESTONE" : node.revision ? "REVISION" : "TERMINAL",
       label: node.milestone?.goal ?? node.revision?.reason ?? node.termination?.name ?? "未命名节点",
-      at: node.milestone?.expectedCompletedAt ?? node.revision?.revisionAt ?? node.termination?.plannedAt ?? workspace.task.updatedAt,
+      at: nodeTimelineAt(node) ?? workspace.task.updatedAt,
       status: node.revision ? revisionStatusLabel(node.revision.status) : taskNodeStatusLabels[node.status],
       completed: node.status === "COMPLETED" || node.revision?.status === "EFFECTIVE",
     })),
@@ -321,6 +322,7 @@ type RevisionPlanOverlayEntry = {
   sublabel: string;
   anchorStatus: string;
   tone: "AMBER" | "SLATE";
+  useCompletionTimes: boolean;
   plan: PlanVersionSummary;
 };
 
@@ -340,6 +342,7 @@ function buildRevisionPlanTimeCanvasOverlay(
             sublabel: `计划 v${pendingRevisionPlan.plan.versionNo} · 待审批候选（只读）`,
             anchorStatus: "待审批候选",
             tone: "AMBER" as const,
+            useCompletionTimes: true,
             plan: pendingRevisionPlan.plan,
           },
         ]
@@ -353,6 +356,7 @@ function buildRevisionPlanTimeCanvasOverlay(
         sublabel: `计划 v${history.plan.versionNo} · 历史计划（只读）`,
         anchorStatus: "历史计划",
         tone: "SLATE",
+        useCompletionTimes: false,
         plan: history.plan,
       }),
     ),
@@ -394,10 +398,10 @@ function buildRevisionPlanTimeCanvasOverlay(
         ]
       : [];
     for (const node of entry.plan.nodes) {
-      const plannedAt =
-        node.milestone?.expectedCompletedAt ??
-        node.revision?.revisionAt ??
-        node.termination?.plannedAt;
+      const plannedAt = entry.useCompletionTimes
+        ? nodeTimelineAt(node)
+        : node.milestone?.expectedCompletedAt ??
+          node.revision?.revisionAt ?? node.termination?.plannedAt;
       if (!plannedAt) continue;
       const atMs = Date.parse(plannedAt);
       if (!Number.isFinite(atMs)) continue;
