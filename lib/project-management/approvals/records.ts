@@ -63,7 +63,7 @@ export async function buildApprovalSnapshotTx(tx: Tx, ref: ApprovalReference, ta
     url: buildAppUrl(`/progress/tasks/${taskId}`), details };
 }
 
-export async function loadApprovalStateTx(tx: Tx, ref: ApprovalReference): Promise<{ taskId: string; result: ApprovalResult | null }> {
+export async function loadApprovalStateTx(tx: Tx, ref: ApprovalReference): Promise<{ taskId: string; reviewerAccountId: string | null; result: ApprovalResult | null }> {
   let taskId = "";
   let status: ApprovalResult["status"] | null = "EXPIRED";
   let reviewerAccountId: string | null = null;
@@ -103,12 +103,14 @@ export async function loadApprovalStateTx(tx: Tx, ref: ApprovalReference): Promi
     }
   }
   const reviewer = reviewerAccountId ? await tx.person.findUnique({ where: { accountId: reviewerAccountId }, select: { displayName: true } }) : null;
-  return { taskId, result: status ? { status, reviewerName: reviewer?.displayName ?? "", reviewedAt: reviewedAt ? formatApprovalTime(reviewedAt) : "", comment } : null };
+  return { taskId, reviewerAccountId, result: status ? { status, reviewerName: reviewer?.displayName ?? "", reviewedAt: reviewedAt ? formatApprovalTime(reviewedAt) : "", comment } : null };
 }
 
-export async function enqueueApprovalCardSyncTx(tx: Tx, card: Pick<ProjectApprovalCard, "id" | "revision" | "recipientOpenId" | "botKind">) {
+export async function enqueueApprovalCardSyncTx(tx: Tx, card: Pick<ProjectApprovalCard, "id" | "revision" | "recipientOpenId" | "botKind">, prioritizeOperator = false) {
   await enqueueNotificationTx(tx, { eventKey: `pm:approval-card:${card.id}:${card.revision}`, channel: APPROVAL_CARD_SYNC_CHANNEL,
     botKind: card.botKind === "approval" ? "approval" : "notification", type: "approval_card_sync",
+    // Persist the operator's feedback priority without changing the card-row lock order.
+    priority: prioritizeOperator ? 20 : 10,
     payload: { version: 1, cardRef: card.id, recipientOpenId: card.recipientOpenId } });
 }
 
@@ -127,6 +129,6 @@ export async function closeApprovalCardsTx(tx: Tx, ref: ApprovalReference) {
   for (const card of cards) {
     if (approvalResultSchema.safeParse(card.result).success) continue;
     const updated = await tx.projectApprovalCard.update({ where: { id: card.id }, data: { result: state.result, notice: "", revision: { increment: 1 } } });
-    await enqueueApprovalCardSyncTx(tx, updated);
+    await enqueueApprovalCardSyncTx(tx, updated, card.recipientAccountId === state.reviewerAccountId);
   }
 }

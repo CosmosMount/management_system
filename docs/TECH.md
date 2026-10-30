@@ -454,7 +454,7 @@ TimeCanvas 浏览时将横向视口外渲染缓冲限制为 `min(视口宽度 / 
 - 回调短事务校验卡片收件账号、当前全局审批权限、轮次和意见后入队；cron 使用 `FOR UPDATE SKIP LOCKED` 领取指令并恢复过期租约。业务写入、`source=FEISHU` 审计、结果通知、卡片同步 outbox 和指令成功状态在同一事务提交；审计 requestId 关联指令 ID。临时失败按通知退避策略重试，最多 8 次，权限或状态冲突不重放业务操作。
 - 审批完成或修订取消会冻结该轮未送达的请求、标记对应站内待办已读，并保存所有已跟踪卡片的最终结果。`project-management-card-sync` adapter 通过 outbox 更新原卡片，按卡片 advisory lock 串行递增 sequence，总是读取最新状态；网络失败独立重试，不回滚已完成审批。飞书调用不持有任务或卡片行锁；请求途中完成的审批由后续同步任务更新，旧请求不会覆盖数据库里的终态结果。
 
-新增迁移仅增表和 `AuditSource.FEISHU`，不改写历史审批或创建历史通知。卡片和指令独立保留审计关联，不随普通通知 outbox 保留清理级联删除。网页修订批准/驳回携带 `expectedReviewRound`；省略时仅兼容首轮，防止旧页面操作后续轮次。
+卡片迁移增表和 `AuditSource.FEISHU`，不改写历史审批或创建历史通知。后续 `20261031020000_notification_delivery_priority` 为 `NotificationOutbox` 增加默认 0 的 `priority` 及通道/状态/优先级/创建时间索引，保留既有投递历史。审批卡片同步通过独立的每秒任务领取，每个 worker 最多并发 4 条；操作者反馈优先级为 20，其他卡片同步为 10，普通通知为 0。同一张卡片仍由 advisory lock 串行更新，普通 outbox 继续提供兜底领取。卡片和指令独立保留审计关联，不随普通通知 outbox 保留清理级联删除。网页修订批准/驳回携带 `expectedReviewRound`；省略时仅兼容首轮，防止旧页面操作后续轮次。
 
 ### 通用集成
 

@@ -64,9 +64,10 @@ const expectedJobs = [
     "runProcurementDailyReminders",
   ],
   ["runProjectApprovalCommands", "* * * * * *", "projectApprovalCommandCron", "cron.project_approval_commands.failed", "runProjectApprovalCommands"],
+  ["runProjectApprovalCardSync", "* * * * * *", "projectApprovalCardSyncCron", "cron.project_approval_card_sync.failed", "runProjectApprovalCardSync"],
 ] as const;
 
-test("nine cron schedules keep maintenance and procurement callbacks separate", async () => {
+test("ten cron schedules keep interactive card updates, maintenance and procurement callbacks separate", async () => {
   const calls: string[] = [];
   const handlers = Object.fromEntries(
     expectedJobs.map(([name]) => [name, async () => void calls.push(name)]),
@@ -99,7 +100,7 @@ test("nine cron schedules keep maintenance and procurement callbacks separate", 
     ]),
     expectedJobs,
   );
-  assert.equal(scheduled.length, 9);
+  assert.equal(scheduled.length, 10);
   assert.ok(definitions.every((job) => job.timezone === "Asia/Shanghai"));
   assert.ok(scheduled.every((job) => job.timezone === "Asia/Shanghai"));
   for (const job of scheduled) job.callback();

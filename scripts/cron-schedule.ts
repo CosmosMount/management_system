@@ -1,4 +1,5 @@
 export const PROJECT_APPROVAL_COMMAND_CRON = "* * * * * *";
+export const PROJECT_APPROVAL_CARD_SYNC_CRON = "* * * * * *";
 export const NOTIFICATION_OUTBOX_CRON = "*/5 * * * * *";
 export const DEFAULT_CONTACT_SYNC_CRON = "30 8 * * *";
 export const UPLOAD_CLEANUP_CRON = "*/10 * * * *";
@@ -11,6 +12,7 @@ export const CRON_TIMEZONE = "Asia/Shanghai";
 
 export type CronJobHandlers = {
   runProjectApprovalCommands: () => Promise<unknown>;
+  runProjectApprovalCardSync: () => Promise<unknown>;
   runFeishuContactSync: () => Promise<unknown>;
   runNotificationOutboxDrainWithoutOverlap: () => Promise<unknown>;
   runUploadCleanupDrain: () => Promise<unknown>;
@@ -101,6 +103,7 @@ export function createCronJobDefinitions(
       "procurementDailyRemindersCron",
     ),
     definition("runProjectApprovalCommands", PROJECT_APPROVAL_COMMAND_CRON, "cron.project_approval_commands.failed", "projectApprovalCommandCron"),
+    definition("runProjectApprovalCardSync", PROJECT_APPROVAL_CARD_SYNC_CRON, "cron.project_approval_card_sync.failed", "projectApprovalCardSyncCron"),
   ];
 }
 

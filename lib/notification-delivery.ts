@@ -1,10 +1,7 @@
 import { getNotificationChannelAdapter } from "@/lib/notification-channel-registry";
 import { logger } from "@/lib/logger";
 import { drainNotificationOutboxWithResolver } from "@/lib/notification-outbox";
-
-type DrainNotificationOutboxOptions = {
-  ignoreDeliveryDisabled?: boolean;
-};
+import type { DrainNotificationOutboxOptions } from "@/lib/notification-outbox/types";
 
 export function drainNotificationOutboxSoon(limit = 5) {
   if (process.env.NOTIFICATION_DELIVERY_DISABLED === "true") return;

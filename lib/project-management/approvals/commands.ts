@@ -93,7 +93,7 @@ export async function drainProjectApprovalCommands(limit = 20) {
         if (!changed.count) return;
         const command = await tx.projectApprovalCommand.findUniqueOrThrow({ where: { id: claim.id } });
         const card = await tx.projectApprovalCard.update({ where: { id: command.cardRef }, data: { notice: message, revision: { increment: 1 } } });
-        await enqueueApprovalCardSyncTx(tx, card);
+        await enqueueApprovalCardSyncTx(tx, card, true);
       });
       logger.warn("project_management.approval_command.failed", { module: "project-management", action: "drainProjectApprovalCommands", requestId: claim.id, errorCode: mapped.code, attempts: claim.attempts, result: "failure" });
     }

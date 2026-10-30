@@ -582,6 +582,8 @@ npm run test:node
 9. 通过静态搜索确认 IM 消息 API 只在统一传输层、CardKit API 只在 CardKit 模块、Webhook URL 只在 Webhook 模块出现。
 10. Task、Project、Revision、风险和评论 mutation 成功提交后应触发非阻塞即时 drain；禁发开关开启时不得启动真实投递。即时触发失败仍由独立 cron 接管，同一事件不得因两条触发路径重复发送。
 
+`notification-outbox-priority.spec.ts` 使用官方 runner 的隔离数据库和纯内存投递适配器，验证普通通知阻塞时卡片独立完成、禁发开关、聚合通知隔离、操作者优先级、每个 worker 的四路并发上限、重复 claim 和失败重试，并在事务临时旧表上验证优先级迁移保留历史字段。`project-approval-cards.spec.ts` 核对三类审批及网页抢先处理时实际审批人的卡片优先级。定向命令：`npm run test:e2e -- tests/notification-outbox-priority.spec.ts tests/notification-outbox-adapters.spec.ts tests/project-approval-cards.spec.ts tests/project-approval-cards-ui.spec.ts`。迁移部署与 schema drift 仍只针对隔离 PostgreSQL 验证，完成时执行完整检查和 E2E。
+
 ## 项目管理 P1-P6 测试
 
 Revision 候选结构回归会篡改后缀去复用基础 Plan 的未完成 Milestone 或 ABANDONED 候选中已取消的节点，并验证 Workspace 返回 `UNAVAILABLE`、不包含 Plan 正文且批准事务零写入。

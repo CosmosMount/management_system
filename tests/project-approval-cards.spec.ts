@@ -99,6 +99,7 @@ for (const kind of ["MILESTONE", "REVISION", "TERMINATION"] as const) {
       expect(audits[0]).toMatchObject({ source: "FEISHU", actorAccountId: f.admin.account.id });
       await syncCard(f);
       const updated = await prisma.projectApprovalCard.findUniqueOrThrow({ where: { id: f.card.id } });
+      expect(await prisma.notificationOutbox.findUniqueOrThrow({ where: { eventKey: `pm:approval-card:${updated.id}:${updated.revision}` } })).toMatchObject({ priority: 20 });
       expect(updated.result).toMatchObject({ status: decision, reviewerName: "卡片审批人", comment: "测试审批意见" });
       expect(updated.sequence).toBeGreaterThan(1);
       const remote = requests.filter((request) => request.url.includes("/cardkit/v1/cards/")).at(-1)!;
@@ -133,6 +134,11 @@ test("web approval wins over an accepted callback and synchronizes all recipient
   await projectManagementNotificationChannel.sendToRecipient(secondRow, second.openId);
   await click(f, "APPROVED");
   await reviewMilestone(actor(second), { reviewId: f.approvalId, result: "REJECTED", comment: "网页先处理" });
+  const closedCards = await prisma.projectApprovalCard.findMany({ where: { approvalId: f.approvalId } });
+  for (const card of closedCards) {
+    const sync = await prisma.notificationOutbox.findUniqueOrThrow({ where: { eventKey: `pm:approval-card:${card.id}:${card.revision}` } });
+    expect(sync.priority).toBe(card.recipientAccountId === second.account.id ? 20 : 10);
+  }
   await drainProjectApprovalCommands();
   expect(await prisma.projectApprovalCommand.findFirstOrThrow({ where: { cardRef: f.card.id } })).toMatchObject({ status: "REJECTED" });
   const cards = await prisma.projectApprovalCard.findMany({ where: { approvalId: f.approvalId } });

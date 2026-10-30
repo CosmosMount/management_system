@@ -257,6 +257,8 @@ docker compose start app cron feishu-approval-ws
 4. 订阅事件（如 `im.message.receive_v1`）；在 **回调配置** 启用 `card.action.trigger`（采购审批按钮依赖此回调）
 5. 若后台启用了加密策略，将 `Encrypt Key` / `Verification Token` 填入 `FEISHU_EVENT_ENCRYPT_KEY`、`FEISHU_VERIFICATION_TOKEN`
 
+本地调试审批卡片时，Web、`npm run cron` 和发送应用对应的长连接需要同时运行。独立审批应用使用 `FEISHU_WS_BOT_KIND=approval npm run feishu:ws`；默认的通知应用长连接无法接收另一个审批应用的回调。
+
 在飞书开放平台为应用开通 **`cardkit:card:write`**（卡片写权限），否则私信里的审批回调按钮无法发送。
 
 待确认卡片嵌入报销截图还需审批应用开通 **`im:resource`** 或 **`im:resource:upload`**（上传图片资源）。未开通时会改为卡片内「点击在系统中查看」链接。
@@ -320,7 +322,7 @@ Revision 是固定在首次成功发起时间的计划变化标记，时间由�
 
 新提交或重新送审的里程碑验收、计划修订和任务结束申请支持直接在飞书机器人卡片审批。卡片展示提交人和审批上下文；驳回、要求修订时必须填写意见。点击后先提示“已受理”，后台完成审批后卡片更新为只读结果；在网页处理也会同步关闭本轮所有审批人的卡片。权限与系统内审批一致，旧轮次和重复回调不能重复执行。项目立项及历史链接卡片仍在系统中审批，不批量补发历史卡片。
 
-部署时通过 `npm run db:deploy` 应用新增的 `20261030120000_project_approval_cards` 迁移，并更新应用、cron 和飞书长连接 worker。cron 每秒处理持久化审批指令，每 5 秒处理通知和卡片更新；发送卡片的飞书应用须启用 `card.action.trigger` 回调并运行对应长连接。使用独立审批应用时，账号必须已有正确的 `union_id` 关联；启用审批应用不可用时回退通知机器人的场景，还须运行通知机器人长连接。无需新增环境变量，沿用禁发开关和收件人 allowlist。
+部署时通过 `npm run db:deploy` 应用 `20261030120000_project_approval_cards` 和 `20261031020000_notification_delivery_priority` 迁移，并更新应用、cron 和飞书长连接 worker。cron 每秒分别处理持久化审批指令和审批卡片更新；卡片更新独立于普通通知调度，每个 worker 最多并发 4 条，优先处理操作者的结果卡片。普通通知仍每 5 秒调度；发送卡片的飞书应用须启用 `card.action.trigger` 回调并运行对应长连接。使用独立审批应用时，账号必须已有正确的 `union_id` 关联；启用审批应用不可用时回退通知机器人的场景，还须运行通知机器人长连接。无需新增环境变量，沿用禁发开关和收件人 allowlist。
 
 存在 Task 数据时，系统要求至少保留一名具有 default tenant 有效飞书 openId 的全局管理员；账号后台会拒绝撤销最后一名可用审批人的角色，数据库永久门禁也会拦截绕过应用层的账号删除、角色和身份写入。空库创建首个 Task 时同样检查该不变量。提交 Milestone 验收、Terminal 结束申请或创建/重新送审 Revision 时会在同一事务中再次校验，失败时整事务回滚，不会留下无人处理或无法通知的待审批记录。
 
