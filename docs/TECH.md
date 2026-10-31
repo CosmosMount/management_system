@@ -445,6 +445,23 @@ TimeCanvas 浏览时将横向视口外渲染缓冲限制为 `min(视口宽度 / 
 
 ## 飞书集成要点
 
+### 项目审批卡片
+
+里程碑验收、计划修订和任务结束复用领域审批服务的事务入口；网页 Action 和飞书指令 worker 共用状态、权限、任务锁、审计和通知规则。新送审事务同时保存通知 outbox 内的不可变业务快照与 `{kind, approvalId, reviewRound}` 引用；旧 payload 不含引用时继续投递链接卡，项目立项保持原流程。
+
+- `ProjectApprovalCard` 按 outbox、收件账号及实际机器人唯一绑定，保存快照、CardKit/消息 ID、发送时间、sequence 和终态结果。传输层支持持久化 CardKit 实例与稳定 IM UUID，失败重试复用同一消息标识；未知发送结果超过 50 分钟后停止自动补发，留待核查。
+- `ProjectApprovalCommand` 是持久化指令队列，保存请求键/内容哈希、操作账号、决定、意见、状态、重试次数、租约及 claim token。回调只解析已绑定身份，不创建或改绑账号；跨应用用 union_id，同应用额外核对 open_id。按实际应用匹配回调来源，兼容两个机器人角色共用应用。
+- 回调短事务校验卡片收件账号、当前全局审批权限、轮次和意见后入队；cron 使用 `FOR UPDATE SKIP LOCKED` 领取指令并恢复过期租约。业务写入、`source=FEISHU` 审计、结果通知、卡片同步 outbox 和指令成功状态在同一事务提交；审计 requestId 关联指令 ID。临时失败按通知退避策略重试，最多 8 次，权限或状态冲突不重放业务操作。
+- 审批完成或修订取消会冻结该轮未送达的请求、标记对应站内待办已读，并保存所有已跟踪卡片的最终结果。`project-management-card-sync` adapter 通过 outbox 更新原卡片，按卡片 advisory lock 串行递增 sequence，总是读取最新状态；网络失败独立重试，不回滚已完成审批。飞书调用不持有任务或卡片行锁；请求途中完成的审批由后续同步任务更新，旧请求不会覆盖数据库里的终态结果。
+
+卡片迁移增表和 `AuditSource.FEISHU`，不改写历史审批或创建历史通知。后续 `20261031020000_notification_delivery_priority` 为 `NotificationOutbox` 增加默认 0 的 `priority` 及通道/状态/优先级/创建时间索引，保留既有投递历史。审批卡片同步通过独立的每秒任务领取，每个 worker 最多并发 4 条；操作者反馈优先级为 20，其他卡片同步为 10，普通通知为 0。同一张卡片仍由 advisory lock 串行更新，普通 outbox 继续提供兜底领取。卡片和指令独立保留审计关联，不随普通通知 outbox 保留清理级联删除。网页修订批准/驳回携带 `expectedReviewRound`；省略时仅兼容首轮，防止旧页面操作后续轮次。
+
+`20261031030000_revision_approval_timeline` 为卡片增加页码、视图版本和意见草稿，新增 `ProjectApprovalTimelineAsset` 持久化图片 key、尝试次数、领取 token、租约与退避时间。送审事务校验计划关联和候选结构，并冻结完整的 before/after 时间线；不补写历史快照。渲染采用已有 sharp 将受控 SVG 转为 PNG（宽 960px、限制 400 万输入像素及 8MB 上传），名称换行／跨页保留。时间轴复用提前完成规则，详情仍保存原计划时间。历史计划缺少开始日期时明确显示未记录，不猜测日期。
+
+图片缓存以应用 ID、冻结快照、渲染版本和页码的 SHA-256 为键，120 秒租约避免重复上传并支持崩溃恢复。`project-management-timeline` 由通用 outbox worker 处理；`project-management-card-sync` 只读取缓存，图片网络请求不会占用快速结果 worker。翻页采用视图版本 CAS，图片完成后仅对仍匹配的页面排入卡片同步，所有远程更新继续读取最新审批结果。Docker runner 安装 `fonts-noto-cjk`；非容器部署须安装 Noto Sans CJK SC 字体，Web／cron 使用相同字体与渲染版本。
+
+### 通用集成
+
 - **OAuth 回调**：`/api/auth/callback/feishu`，须在飞书后台为每个允许入口分别配置完整 URL
 - **Webhook 签名**：`HmacSHA256("", timestamp + "\n" + secret)` 后 Base64
 - **统一私信传输层**：`lib/feishu-message.ts` 导出 `FeishuMessage`、`FeishuMessagePurpose`、`FeishuSendResult` 和 `sendFeishuDirectMessage()`。调用方传入系统用户 `openId`、明确的 `botKind`、用途和 text/交互卡片/CardKit 消息；传输层统一完成收件人身份解析、机器人凭据、token、HTTP 请求、CardKit 创建、禁发闸、allowlist、结构化日志和错误脱敏。
@@ -532,6 +549,7 @@ npm run cron                   # 启动定时任务（独立进程）
 | 每 10 分钟 | 上传清理队列与残留上传文件协调 |
 | 每 10 分钟 | 采购预算阈值扫描 |
 | 每 5 秒 | drain `NotificationOutbox`（进程内防重入） |
+| 每秒 | 处理 `ProjectApprovalCommand`（进程内防重入，数据库租约与 claim token 防止重复执行） |
 | 每分钟 | 检查项目管理提醒设置；每个业务日期与时间点由审计和事件键去重 |
 | 每日 03:10 | 项目管理通知保留清理与完整性巡检 |
 

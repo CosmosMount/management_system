@@ -229,7 +229,7 @@ test.describe("project management UI project-management-ui-resource-planner", ()
         page.getByTestId(`timeline-row-plan:${completedTask.taskId}`),
       ).toHaveCount(0);
 
-      const taskPicker = filterBar.getByRole("combobox", { name: "筛选任务" });
+      const taskPicker = filterBar.getByRole("combobox", { name: "筛选任务", exact: true });
       await taskPicker.fill(completedTaskTitle);
       await expect(page.getByText("没有匹配项。", { exact: true })).toBeVisible();
       await taskPicker.press("Escape");
@@ -277,6 +277,7 @@ test.describe("project management UI project-management-ui-resource-planner", ()
       const completedFilterBar = page.getByRole("region", { name: "资源计划选择" });
       const completedTaskPicker = completedFilterBar.getByRole("combobox", {
         name: "筛选任务",
+        exact: true,
       });
       await completedTaskPicker.fill(completedTaskTitle);
       await expect(
@@ -510,7 +511,7 @@ test.describe("project management UI project-management-ui-resource-planner", ()
 
       await page.goto("/progress/resources?all=0");
       await page.getByRole("checkbox", { name: /显示全部资源/ }).uncheck();
-      await page.getByRole("combobox", { name: "筛选项目" }).fill(projectName);
+      await page.getByRole("combobox", { name: "筛选项目", exact: true }).fill(projectName);
       await page.getByRole("option", { name: projectName, exact: true }).click();
       await page.getByRole("button", { name: "应用选择" }).click();
       await expect.poll(() => new URL(page.url()).searchParams.get("projects")).toBe(project.id);
@@ -1018,7 +1019,7 @@ test.describe("project management UI project-management-ui-resource-planner", ()
       await page.getByRole("button", {
         name: `移除${fixture.owner.person.displayName}`,
       }).click();
-      await page.getByRole("combobox", { name: "筛选人员" }).press("Escape");
+      await page.getByRole("combobox", { name: "筛选人员", exact: true }).press("Escape");
       await page.getByRole("button", { name: "应用选择" }).click();
       await expect(page).toHaveURL((url) =>
         url.pathname === "/progress/resources" &&

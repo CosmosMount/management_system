@@ -87,7 +87,7 @@ test.describe("project management plan mutations project-management-plan-mutatio
         where: { eventKey: `pm:revision:pending_review:${revisionId}:round:${round}:feishu` },
       })).toBe(1);
     }
-    await approveRevision(actor(admin), { revisionNodeId: revisionId, comment: "通过" });
+    await approveRevision(actor(admin), { revisionNodeId: revisionId, expectedReviewRound: 2, comment: "通过" });
     expect(await prisma.revisionNode.findUniqueOrThrow({ where: { id: revisionId } })).toMatchObject({
       revisionAt: initial.revisionAt,
       status: "EFFECTIVE",

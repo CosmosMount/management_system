@@ -108,6 +108,10 @@ test("收缩 migration 删除旧项目管理对象并保留共享数据模型", 
     "TECH_GROUP_ADMIN",
     "TEACHER",
     "FINANCE",
+    // Later procurement migrations add these independent business roles back.
+    "TEAM_CAPTAIN",
+    "PROJECT_MANAGER",
+    "OPERATIONS_MANAGER",
   ]);
 
   expect(

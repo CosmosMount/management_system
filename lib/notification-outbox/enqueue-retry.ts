@@ -20,6 +20,7 @@ type EnqueueInput = {
   payload: unknown;
   deliveryMode?: NotificationDeliveryMode;
   nextRunAt?: Date;
+  priority?: number;
 };
 
 function enqueueRecord(input: EnqueueInput) {
@@ -32,6 +33,7 @@ function enqueueRecord(input: EnqueueInput) {
     deliveryMode: input.deliveryMode ?? "DIRECT",
     status: "PENDING" as const,
     attempts: 0,
+    priority: input.priority ?? 0,
     lastError: "",
     nextRunAt: input.nextRunAt ?? new Date(),
   };

@@ -441,6 +441,29 @@ NOTIFICATION_DELIVERY_DISABLED=true DATABASE_URL="<isolated-test-url>" npm run p
 3. 混合数据流使用小页循环加载，断言全局顺序、无重复、无缺口且 `generatedAt` 跨页保持不变；格式错误、字段注入、校验被破坏和跨 actor 游标均返回中文 `VALIDATION_ERROR` 与安全字段错误。只有带非空 `fieldErrors.cursor` 的 `VALIDATION_ERROR` 才表示游标失效；其他校验错误不得误导用户重新加载队列。游标锚点离开当前队列后应拒绝；客户端保留已加载内容，但不再重放失效游标，而是通过“重新加载队列”无游标获取并整体替换为新的权威首屏。普通网络失败仍保留原游标供重试。
 4. `tests/project-management-ui-routes-responsive.spec.ts` 在 Desktop `1440x1000` 验证完整行包含类型、严重度、标题、摘要、Project/Task、Node 类型/状态、相关时间和明确操作按钮；空列表、超长内容和无页面级横向溢出均受覆盖。创建 55 条待办时首屏只展示 50 条；已加载的非锚点退出队列时，游标仍有效且 APPEND 必须保持首屏统计与 `generatedAt` 快照，只追加 items 和更新 `nextCursor`。已消费锚点退出队列后，加载更多必须显示结构化中文错误并保留 50 条旧内容，“重新加载队列”恢复为无该锚点的新首屏，随后网络失败仍可用原游标重试并无重复、无缺口地加载全部剩余项；返回 `/progress` 只预览 8 条。
 
+### 机器人审批卡片专项测试
+
+使用官方 runner 创建隔离 PostgreSQL 并启动受控服务，不得传入日常开发或生产数据库：
+
+```bash
+npm run test:e2e -- tests/project-approval-cards.spec.ts tests/project-approval-cards-ui.spec.ts tests/project-approval-cards-migration.spec.ts
+```
+
+- Node 卡片契约测试随 `npm run check` 执行，验证三类操作、纯文本、长度限制、只读结果及旧 payload 兼容。
+- 数据库测试全程 mock 飞书 HTTP，覆盖全部审批决定、重复回调、收件人/应用伪造、停用与撤权、网页抢先审批、修订轮次隔离、租约恢复、事务末尾失败回滚、更新重试、CardKit/UUID 复用及实际 fallback 机器人。测试仅在 mock 范围内解除禁发，退出时恢复环境；禁止真实外发。
+- UI 测试在 `1440x1000` 和 `393x851` 验证第二轮修订的网页批准、数据库终态、卡片同步任务、无页面错误与横向溢出。
+- 迁移测试由 runner 在其本机隔离实例中另建具备所有权标记的 target/shadow 数据库，对旧 schema 写历史哨兵后两次执行 `npm run db:deploy`，核对历史保留、无通知补发及 schema drift；仅清理本次拥有的数据库。
+
+本功能涉及权限、状态、数据库和通知，完成门禁为 `npm run check`、完整 `npm run test:e2e` 和 `npm run build`；专项通过不能代替全量回归。真实飞书客户端交互仍需在授权的测试账号上验收，自动化不得联系真实收件人。
+
+#### 修订审批卡片完整时间线
+
+定向入口：`npm run test:e2e -- tests/project-approval-cards.spec.ts tests/project-approval-cards-ui.spec.ts tests/notification-outbox-priority.spec.ts tests/revision-approval-timeline-migration.spec.ts`，必须通过官方 runner 的隔离 PostgreSQL、受控服务和飞书出站保护。图片上传、CardKit 创建与更新全部 mock；不得发送真实飞书消息。
+
+`revision-approval-timeline.node.ts` 随 `npm run check` 覆盖 200 节点、历史修订、长名称跨页无省略、提前完成规则、SVG 注入转义、PNG 尺寸、图片预览与意见草稿。集成覆盖冻结快照、多收件人缓存／页码隔离、重复和迟到翻页、权限撤销、图片失败重试、跨应用缓存隔离、禁发／allowlist、慢图片上传期间审批结果更新及终态翻页。现有网页审批在 `1440×1000`、`393×851` 验证第二轮审批与冻结快照保留。Feishu 原生卡片由平台渲染，自动化不模拟其 UI；发布前可用纯合成内容创建未发送的 CardKit 实例验证 schema，另行人工检查飞书桌面／手机实际表现。
+
+本功能完成门禁：`npm run check`、完整 `npm run test:e2e`、`npm run build`；新增迁移需在显式隔离 PostgreSQL 执行 `npm run db:deploy`、重复部署与 Prisma schema drift 检查。迁移只增加字段／缓存表，不补发历史消息。
+
 ### Project 立项专项测试
 
 1. `/progress/projects` 无参数时默认“只看我参与 + 进行中”，显式 `mine=0&status=` 可取消默认；Desktop无横向滚动。
@@ -566,6 +589,8 @@ npm run test:node
 8. 验证 CardKit fallback 后跟踪表保存实际机器人和最终 `cardId`，远端 CardKit 错误中的敏感字符串不会进入异常或 outbox。
 9. 通过静态搜索确认 IM 消息 API 只在统一传输层、CardKit API 只在 CardKit 模块、Webhook URL 只在 Webhook 模块出现。
 10. Task、Project、Revision、风险和评论 mutation 成功提交后应触发非阻塞即时 drain；禁发开关开启时不得启动真实投递。即时触发失败仍由独立 cron 接管，同一事件不得因两条触发路径重复发送。
+
+`notification-outbox-priority.spec.ts` 使用官方 runner 的隔离数据库和纯内存投递适配器，验证普通通知阻塞时卡片独立完成、禁发开关、聚合通知隔离、操作者优先级、每个 worker 的四路并发上限、重复 claim 和失败重试，并在事务临时旧表上验证优先级迁移保留历史字段。`project-approval-cards.spec.ts` 核对三类审批及网页抢先处理时实际审批人的卡片优先级。定向命令：`npm run test:e2e -- tests/notification-outbox-priority.spec.ts tests/notification-outbox-adapters.spec.ts tests/project-approval-cards.spec.ts tests/project-approval-cards-ui.spec.ts`。迁移部署与 schema drift 仍只针对隔离 PostgreSQL 验证，完成时执行完整检查和 E2E。
 
 ## 项目管理 P1-P6 测试
 

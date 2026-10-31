@@ -940,9 +940,9 @@ function withCurrentNotificationDeliveryColumns(
   return {
     ...snapshot,
     outbox: addDefaultColumnToSnapshotRows(
-      snapshot.outbox,
-      "deliveryMode",
-      "DIRECT",
+      addDefaultColumnToSnapshotRows(snapshot.outbox, "deliveryMode", "DIRECT"),
+      "priority",
+      0,
     ),
     recipients: addDefaultColumnToSnapshotRows(
       snapshot.recipients,

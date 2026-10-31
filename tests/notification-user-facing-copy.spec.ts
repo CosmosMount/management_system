@@ -219,7 +219,7 @@ test.describe("用户可见通知文案", () => {
 
   test("采购通知标题会明确说明当前处理环节", () => {
     expect(procurementNotificationTitle("MANAGEMENT_REVIEW")).toBe(
-      "采购申请待技术组组长审核",
+      "采购申请待采购联合审核",
     );
     expect(procurementNotificationTitle("TEACHER_REVIEW")).toBe(
       "采购申请待老师审核",

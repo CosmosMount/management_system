@@ -1,3 +1,5 @@
+import type { ApprovalExecutionContext } from "@/lib/project-management/approvals/contract";
+import { closeApprovalCardsTx } from "@/lib/project-management/approvals/records";
 import { completedTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
 import type { Prisma, RevisionStatus } from "@prisma/client";
 import { assertAuthorized } from "@/lib/project-management/authorization";
@@ -121,12 +123,14 @@ export async function applyRevisionTx(
     revisionNodeId,
     reviewComment,
     allowedRevisionStatuses,
+    context = { source: "WEB" },
   }: {
     actor: ProjectManagementActor;
     task: TaskForAuthorization;
     revisionNodeId: string;
     reviewComment: string;
     allowedRevisionStatuses: RevisionStatus[];
+    context?: ApprovalExecutionContext;
   },
 ): Promise<RevisionMutationResult> {
   const revision = await tx.revisionNode.findUnique({
@@ -262,6 +266,7 @@ export async function applyRevisionTx(
     currentPlanVersionId: updatedTask.currentPlanVersionId,
   };
   await createDomainAuditEventTx(tx, {
+    ...context,
     actorAccountId: actor.accountId,
     actorPersonId: actor.personId,
     action: "pm.revision.apply",
@@ -299,6 +304,7 @@ export async function applyRevisionTx(
     ),
   });
 
+  await closeApprovalCardsTx(tx, { version: 1, kind: "REVISION", approvalId: revisionNodeId, reviewRound: revision.reviewRound });
   return {
     taskId: task.id,
     revisionNodeId,

@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { drainProjectApprovalCommands } from "../lib/project-management/approvals/commands";
+import { APPROVAL_CARD_SYNC_CHANNEL } from "../lib/project-management/approvals/contract";
 import cron from "node-cron";
 import { OrderStatus } from "@prisma/client";
 import {
@@ -224,8 +226,16 @@ async function runProjectManagementScheduledReminders() {
   }
 }
 
+const runProjectApprovalCommands = createNonOverlappingCronRunner(async () => { await drainProjectApprovalCommands(); }, () => undefined);
+const runProjectApprovalCardSync = createNonOverlappingCronRunner(async () => {
+  // Rescan priority each tick instead of holding a long batch ahead of a new operator result.
+  await drainNotificationOutbox(4, { directChannels: [APPROVAL_CARD_SYNC_CHANNEL], concurrency: 4 });
+}, () => undefined);
+
 const cronJobs = createCronJobDefinitions(
   {
+    runProjectApprovalCommands,
+    runProjectApprovalCardSync,
     runFeishuContactSync,
     runNotificationOutboxDrainWithoutOverlap,
     runUploadCleanupDrain,

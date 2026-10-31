@@ -410,7 +410,7 @@ async function assertRetiredNotices(client: Client, baseline: Awaited<ReturnType
     ["NotificationOutbox", fixture.canceledOutboxIds], ["NotificationOutboxRecipient", fixture.canceledRecipientIds],
   ] as const) {
     const deliveryDefaults = table === "NotificationOutbox"
-      ? { deliveryMode: "DIRECT" }
+      ? { deliveryMode: "DIRECT", priority: 0 }
       : { deliveryBatchId: null };
     const expected = (baseline[table] ?? []).map((row) => {
       const migratedRow = { ...row, ...deliveryDefaults };

@@ -18,7 +18,10 @@ import { logger } from "@/lib/logger";
 export type FeishuMessage =
   | { type: "text"; text: string }
   | { type: "interactive"; card: Record<string, unknown> }
-  | { type: "cardkit"; card: Record<string, unknown> };
+  | { type: "cardkit"; card: Record<string, unknown>; persistence?: {
+      load: (botKind: FeishuBotKind) => Promise<{ card: Record<string, unknown>; cardId?: string }>;
+      created: (botKind: FeishuBotKind, cardId: string) => Promise<void>;
+    } };
 
 export type FeishuMessagePurpose = "notification" | "approval_request";
 
@@ -38,6 +41,7 @@ export type FeishuSendResult =
       receiveIdType: FeishuReceiveIdType;
       fallbackUsed: boolean;
       cardId?: string;
+      messageId?: string;
     }
   | {
       status: "skipped";
@@ -51,6 +55,7 @@ export async function sendFeishuDirectMessage({
   message,
   logContext,
   deliveryOptions,
+  idempotencyKey,
 }: {
   recipientOpenId: string;
   botKind: FeishuBotKind;
@@ -58,6 +63,7 @@ export async function sendFeishuDirectMessage({
   message: FeishuMessage;
   logContext: FeishuMessageLogContext;
   deliveryOptions?: FeishuDeliveryBypassOptions;
+  idempotencyKey?: string;
 }): Promise<FeishuSendResult> {
   if (botKind === "approval" && purpose !== "approval_request") {
     throw new Error("普通通知不得使用审批机器人");
@@ -87,7 +93,7 @@ export async function sendFeishuDirectMessage({
 
   const target = await resolveDirectMessageTarget(recipientOpenId, botKind);
   try {
-    return await sendToTarget(target, message, logContext, false);
+    return await sendToTarget(target, message, logContext, false, idempotencyKey);
   } catch (error) {
     if (!shouldFallbackApprovalBotUnavailable(target.botKind, error)) {
       logger.error("feishu.direct_message.failed", {
@@ -117,7 +123,7 @@ export async function sendFeishuDirectMessage({
       recipientOpenId,
       "notification",
     );
-    return sendToTarget(fallbackTarget, message, logContext, true);
+    return sendToTarget(fallbackTarget, message, logContext, true, idempotencyKey);
   }
 }
 
@@ -126,6 +132,7 @@ async function sendToTarget(
   message: FeishuMessage,
   logContext: FeishuMessageLogContext,
   fallbackUsed: boolean,
+  idempotencyKey?: string,
 ): Promise<Extract<FeishuSendResult, { status: "sent" }>> {
   const prepared = await prepareMessage(message, target.botKind);
   const token = await getFeishuTenantAccessTokenByBotKind(target.botKind);
@@ -143,9 +150,10 @@ async function sendToTarget(
       receive_id: target.receiveId,
       msg_type: prepared.msgType,
       content: JSON.stringify(prepared.content),
+      ...(idempotencyKey ? { uuid: idempotencyKey } : {}),
     }),
   });
-  const data = (await response.json()) as { code?: number; msg?: string };
+  const data = (await response.json()) as { code?: number; msg?: string; data?: { message_id?: string } };
   if (data.code !== 0) {
     const unavailableSuffix =
       data.msg?.toLowerCase().includes("bot has no availability to this user")
@@ -172,6 +180,7 @@ async function sendToTarget(
     receiveIdType: target.receiveIdType,
     fallbackUsed,
     ...(prepared.cardId ? { cardId: prepared.cardId } : {}),
+    ...(data.data?.message_id ? { messageId: data.data.message_id } : {}),
   };
 }
 
@@ -190,7 +199,9 @@ async function prepareMessage(
     return { msgType: "interactive", content: message.card };
   }
 
-  const cardId = await createCardKitInstance(message.card, botKind);
+  const persisted = await message.persistence?.load(botKind);
+  const cardId = persisted?.cardId ?? await createCardKitInstance(persisted?.card ?? message.card, botKind);
+  if (!persisted?.cardId) await message.persistence?.created(botKind, cardId);
   return {
     msgType: "interactive",
     content: { type: "card", data: { card_id: cardId } },

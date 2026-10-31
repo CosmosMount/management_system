@@ -30,9 +30,9 @@ test("early completion permits revision, resubmission and approval without rewri
     revisionNodeId: revision.revisionNodeId, expectedTargetPlanUpdatedAt: candidate.updatedAt.toISOString(),
     reason: "提前调整重提", description: "保留提前完成节点及原始计划", replacementMilestones: revisionInput.replacementMilestones, termination: revisionInput.termination,
   });
-  await approveRevision(actor(admin), { revisionNodeId: revision.revisionNodeId, comment: "通过" });
+  await approveRevision(actor(admin), { revisionNodeId: revision.revisionNodeId, expectedReviewRound: 2, comment: "通过" });
   const afterApproval = await mutationSideEffectCounts(taskId);
-  await approveRevision(actor(admin), { revisionNodeId: revision.revisionNodeId, comment: "通过" });
+  await approveRevision(actor(admin), { revisionNodeId: revision.revisionNodeId, expectedReviewRound: 2, comment: "通过" });
   expect(await mutationSideEffectCounts(taskId)).toEqual(afterApproval);
   const current = await currentPlan(taskId);
   expect(current.id).toBe(revision.targetPlanVersionId);

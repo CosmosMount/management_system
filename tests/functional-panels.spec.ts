@@ -224,7 +224,7 @@ test.describe("普通用户主功能面板", () => {
       waitUntil: "networkidle",
     });
     await expect(page.getByText("PW-FULL-REVIEW")).toBeVisible();
-    await expect(page.getByText("技术组组长审核")).toBeVisible();
+    await expect(page.getByText("采购联合审核")).toBeVisible();
 
     await prisma.purchaseOrder.update({
       where: { id: fixtures.reviewOrderId },

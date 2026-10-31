@@ -11,4 +11,7 @@ export type NotificationCoordinationTerminalState = {
 
 export type DrainNotificationOutboxOptions = {
   ignoreDeliveryDisabled?: boolean;
+  /** A dedicated worker processes only DIRECT rows in these channels, never aggregated batches. */
+  directChannels?: string[];
+  concurrency?: number;
 };

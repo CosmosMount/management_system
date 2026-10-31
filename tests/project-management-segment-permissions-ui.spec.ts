@@ -114,10 +114,19 @@ for (const surface of surfaces) {
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
       await loginAsTestUser(context, baseURL, { openId: fixture.outsider.openId, name: fixture.outsider.person.displayName });
-      const denied = await context.request.post(request.url(), { headers: {
-        "next-action": request.headers()["next-action"], "content-type": request.headers()["content-type"], origin: baseURL,
-      }, data: request.postData() ?? "" });
+      const beforeDenied = await prisma.workSegment.findUniqueOrThrow({ where: { id: segmentId } });
+      const changesBeforeDenied = await prisma.workSegmentChange.count({ where: { segmentId } });
+      const denied = await context.request.post(request.url(), {
+        headers: {
+          "next-action": request.headers()["next-action"], "content-type": request.headers()["content-type"], origin: baseURL,
+        },
+        data: request.postData() ?? "",
+        // A denied replay cannot mutate state. Retry only a reset transport, never an HTTP/business failure.
+        maxRetries: 1,
+      });
       expect(await denied.text()).toContain("FORBIDDEN");
+      expect(await prisma.workSegment.findUniqueOrThrow({ where: { id: segmentId } })).toEqual(beforeDenied);
+      expect(await prisma.workSegmentChange.count({ where: { segmentId } })).toBe(changesBeforeDenied);
       await page.goto(surface === "我的工作" ? `/progress/kanban?people=${fixture.member.person.id}&${viewport}` : path);
       await brushPersonRow(page, fixture.member.person.id);
       await expect(quickCreate).toHaveCount(0);

@@ -43,6 +43,7 @@ export async function drainNotificationOutboxWithResolver(
   const rows = await prisma.notificationOutbox.findMany({
     where: {
       deliveryMode: "DIRECT",
+      ...(options.directChannels ? { channel: { in: options.directChannels } } : {}),
       OR: [
         {
           status: { in: ["PENDING", "FAILED"] },
@@ -52,12 +53,12 @@ export async function drainNotificationOutboxWithResolver(
         { status: "PROCESSING", lockedUntil: { lte: now } },
       ],
     },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    orderBy: [{ priority: "desc" }, { createdAt: "asc" }, { id: "asc" }],
     take: limit,
   });
 
   let sent = 0;
-  for (const row of rows) {
+  const deliverRow = async (row: NotificationOutbox) => {
     const lockedUntil = nextClaimExpiry();
     const claim = {
       attempts: Math.min(row.attempts + 1, MAX_ATTEMPTS),
@@ -82,7 +83,7 @@ export async function drainNotificationOutboxWithResolver(
         lockedUntil,
       },
     });
-    if (claimed.count !== 1) continue;
+    if (claimed.count !== 1) return;
 
     try {
       const recipientResult = await sendOutboxNotificationByRecipient(
@@ -136,9 +137,26 @@ export async function drainNotificationOutboxWithResolver(
         },
       });
     }
-  }
+  };
 
-  return sent + await drainAggregatedNotificationBatches(resolveChannel, limit);
+  // Keep normal deliveries serial. Interactive workers opt into bounded parallelism;
+  // each row still owns its existing claim, heartbeat and per-card serialization.
+  const requestedConcurrency = options.concurrency ?? 1;
+  const concurrency = Number.isFinite(requestedConcurrency)
+    ? Math.max(1, Math.min(4, Math.floor(requestedConcurrency))) : 1;
+  let nextRow = 0;
+  const workers = Array.from({ length: Math.min(concurrency, rows.length) }, async () => {
+    while (nextRow < rows.length) {
+      const row = rows[nextRow++];
+      if (row) await deliverRow(row);
+    }
+  });
+  // Wait for every active claim even if a database operation in one worker fails.
+  const results = await Promise.allSettled(workers);
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed?.status === "rejected") throw failed.reason;
+
+  return sent + (options.directChannels ? 0 : await drainAggregatedNotificationBatches(resolveChannel, limit));
 }
 
 async function sendOutboxNotification(

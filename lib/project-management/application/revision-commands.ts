@@ -1,3 +1,6 @@
+import type { Prisma } from "@prisma/client";
+import type { ApprovalExecutionContext } from "@/lib/project-management/approvals/contract";
+import { closeApprovalCardsTx } from "@/lib/project-management/approvals/records";
 import { completedTimelineAt } from "@/lib/project-management/domain/node-timeline-time";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
@@ -472,118 +475,129 @@ export async function reviseRejectedRevision(
   });
 }
 
-export async function approveRevision(
+export async function approveRevision(actor: ProjectManagementActor, input: unknown): Promise<RevisionMutationResult> {
+  return prisma.$transaction((tx) => approveRevisionTx(tx, actor, input), { timeout: 30_000 });
+}
+
+export async function approveRevisionTx(
+  tx: Prisma.TransactionClient,
   actor: ProjectManagementActor,
   input: unknown,
+  context: ApprovalExecutionContext = { source: "WEB" },
 ): Promise<RevisionMutationResult> {
   const parsed = revisionDecisionInputSchema.parse(input);
-
-  return prisma.$transaction(async (tx) => {
-    const { refreshedActor, task, revision } =
-      await loadRevisionForMutationTx(tx, actor, parsed.revisionNodeId);
-    assertAuthorized({
-      actor: refreshedActor,
-      action: "revision.review",
-      resource: taskAuthorizationResource(task),
-    });
-    if (revision.status !== "PENDING_APPROVAL") {
-      if (revision.status === "EFFECTIVE") {
-        return {
-          taskId: task.id,
-          revisionNodeId: parsed.revisionNodeId,
-          targetPlanVersionId: revision.targetPlanVersion?.id ?? null,
-          status: "EFFECTIVE",
-          currentPlanVersionId: task.currentPlanVersionId,
-          lockVersion: task.lockVersion,
-        };
-      }
-      throw stateConflictError("只有待审批 Revision 可以通过");
+  const { refreshedActor, task, revision } =
+    await loadRevisionForMutationTx(tx, actor, parsed.revisionNodeId);
+  assertAuthorized({
+    actor: refreshedActor,
+    action: "revision.review",
+    resource: taskAuthorizationResource(task),
+  });
+  if (revision.reviewRound !== parsed.expectedReviewRound) throw stateConflictError("审批轮次已更新，请刷新后重试");
+  if (revision.status !== "PENDING_APPROVAL") {
+    if (revision.status === "EFFECTIVE") {
+      return {
+        taskId: task.id,
+        revisionNodeId: parsed.revisionNodeId,
+        targetPlanVersionId: revision.targetPlanVersion?.id ?? null,
+        status: "EFFECTIVE",
+        currentPlanVersionId: task.currentPlanVersionId,
+        lockVersion: task.lockVersion,
+      };
     }
-    return applyRevisionTx(tx, {
-      actor: refreshedActor,
-      task,
-      revisionNodeId: parsed.revisionNodeId,
-      reviewComment: parsed.comment,
-      allowedRevisionStatuses: ["PENDING_APPROVAL"],
-    });
+    throw stateConflictError("只有待审批 Revision 可以通过");
+  }
+  return applyRevisionTx(tx, {
+    actor: refreshedActor,
+    task,
+    revisionNodeId: parsed.revisionNodeId,
+    reviewComment: parsed.comment,
+    context,
+    allowedRevisionStatuses: ["PENDING_APPROVAL"],
   });
 }
 
-export async function rejectRevision(
+export async function rejectRevision(actor: ProjectManagementActor, input: unknown): Promise<RevisionMutationResult> {
+  return prisma.$transaction((tx) => rejectRevisionTx(tx, actor, input), { timeout: 30_000 });
+}
+
+export async function rejectRevisionTx(
+  tx: Prisma.TransactionClient,
   actor: ProjectManagementActor,
   input: unknown,
+  context: ApprovalExecutionContext = { source: "WEB" },
 ): Promise<RevisionMutationResult> {
   const parsed = rejectRevisionInputSchema.parse(input);
-
-  return prisma.$transaction(async (tx) => {
-    const { refreshedActor, task, revision } =
-      await loadRevisionForMutationTx(tx, actor, parsed.revisionNodeId);
-    assertAuthorized({
-      actor: refreshedActor,
-      action: "revision.review",
-      resource: taskAuthorizationResource(task),
-    });
-    if (revision.status !== "PENDING_APPROVAL") {
-      if (revision.status === "REJECTED") {
-        return {
-          taskId: task.id,
-          revisionNodeId: parsed.revisionNodeId,
-          targetPlanVersionId: revision.targetPlanVersion?.id ?? null,
-          status: "REJECTED",
-          currentPlanVersionId: task.currentPlanVersionId,
-          lockVersion: task.lockVersion,
-        };
-      }
-      throw stateConflictError("只有待审批 Revision 可以驳回");
-    }
-    const rejected = await tx.revisionNode.updateMany({
-      where: { id: parsed.revisionNodeId, status: "PENDING_APPROVAL" },
-      data: {
-        status: "REJECTED",
-        reviewedAt: new Date(),
-        reviewedByAccountId: refreshedActor.accountId,
-        reviewComment: parsed.comment,
-      },
-    });
-    if (rejected.count !== 1) {
-      throw stateConflictError("只有待审批 Revision 可以驳回");
-    }
-    await createDomainAuditEventTx(tx, {
-      actorAccountId: refreshedActor.accountId,
-      actorPersonId: refreshedActor.personId,
-      action: "pm.revision.reject",
-      entityType: "RevisionNode",
-      entityId: parsed.revisionNodeId,
-      taskId: task.id,
-      before: jsonValue({
-        status: revision.status,
-        reviewRound: revision.reviewRound,
-      }),
-      after: jsonValue({
-        status: "REJECTED",
-        reviewRound: revision.reviewRound,
-      }),
-      reason: parsed.comment,
-    });
-    await notifyRevisionResultTx(tx, {
-      actor: refreshedActor,
-      task,
-      revisionNodeId: parsed.revisionNodeId,
-      title: "计划修订已驳回",
-      summary: parsed.comment,
-      eventKey: `pm:revision:result:${parsed.revisionNodeId}:round:${revision.reviewRound}:rejected`,
-      recipients: await revisionCreatorAndOwnersTx(tx, task, revision),
-    });
-
-    return {
-      taskId: task.id,
-      revisionNodeId: parsed.revisionNodeId,
-      targetPlanVersionId: revision.targetPlanVersion?.id ?? null,
-      status: "REJECTED",
-      currentPlanVersionId: task.currentPlanVersionId,
-      lockVersion: task.lockVersion,
-    };
+  const { refreshedActor, task, revision } =
+    await loadRevisionForMutationTx(tx, actor, parsed.revisionNodeId);
+  assertAuthorized({
+    actor: refreshedActor,
+    action: "revision.review",
+    resource: taskAuthorizationResource(task),
   });
+  if (revision.reviewRound !== parsed.expectedReviewRound) throw stateConflictError("审批轮次已更新，请刷新后重试");
+  if (revision.status !== "PENDING_APPROVAL") {
+    if (revision.status === "REJECTED") {
+      return {
+        taskId: task.id,
+        revisionNodeId: parsed.revisionNodeId,
+        targetPlanVersionId: revision.targetPlanVersion?.id ?? null,
+        status: "REJECTED",
+        currentPlanVersionId: task.currentPlanVersionId,
+        lockVersion: task.lockVersion,
+      };
+    }
+    throw stateConflictError("只有待审批 Revision 可以驳回");
+  }
+  const rejected = await tx.revisionNode.updateMany({
+    where: { id: parsed.revisionNodeId, status: "PENDING_APPROVAL" },
+    data: {
+      status: "REJECTED",
+      reviewedAt: new Date(),
+      reviewedByAccountId: refreshedActor.accountId,
+      reviewComment: parsed.comment,
+    },
+  });
+  if (rejected.count !== 1) {
+    throw stateConflictError("只有待审批 Revision 可以驳回");
+  }
+  await createDomainAuditEventTx(tx, {
+    ...context,
+    actorAccountId: refreshedActor.accountId,
+    actorPersonId: refreshedActor.personId,
+    action: "pm.revision.reject",
+    entityType: "RevisionNode",
+    entityId: parsed.revisionNodeId,
+    taskId: task.id,
+    before: jsonValue({
+      status: revision.status,
+      reviewRound: revision.reviewRound,
+    }),
+    after: jsonValue({
+      status: "REJECTED",
+      reviewRound: revision.reviewRound,
+    }),
+    reason: parsed.comment,
+  });
+  await notifyRevisionResultTx(tx, {
+    actor: refreshedActor,
+    task,
+    revisionNodeId: parsed.revisionNodeId,
+    title: "计划修订已驳回",
+    summary: parsed.comment,
+    eventKey: `pm:revision:result:${parsed.revisionNodeId}:round:${revision.reviewRound}:rejected`,
+    recipients: await revisionCreatorAndOwnersTx(tx, task, revision),
+  });
+
+  await closeApprovalCardsTx(tx, { version: 1, kind: "REVISION", approvalId: parsed.revisionNodeId, reviewRound: revision.reviewRound });
+  return {
+    taskId: task.id,
+    revisionNodeId: parsed.revisionNodeId,
+    targetPlanVersionId: revision.targetPlanVersion?.id ?? null,
+    status: "REJECTED",
+    currentPlanVersionId: task.currentPlanVersionId,
+    lockVersion: task.lockVersion,
+  };
 }
 
 export async function cancelRevision(
@@ -671,6 +685,7 @@ export async function cancelRevision(
       tx,
       parsed.revisionNodeId,
     );
+    await closeApprovalCardsTx(tx, { version: 1, kind: "REVISION", approvalId: parsed.revisionNodeId, reviewRound: revision.reviewRound });
     const administratorAccountIds =
       await activeGlobalApprovalAdministratorAccountIdsTx(tx);
     const recipients = await recipientsForAccountsOrPeopleTx(tx, {

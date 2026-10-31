@@ -1,5 +1,6 @@
 import type { FeishuBotKind } from "@/lib/feishu-app-config";
 import { z } from "zod";
+import { approvalReferenceSchema, approvalSnapshotSchema } from "@/lib/project-management/approvals/contract";
 
 export const PROJECT_MANAGEMENT_NOTIFICATION_OUTBOX_CHANNEL =
   "project-management";
@@ -83,8 +84,16 @@ export const projectManagementNotificationPayloadSchema = z
     mandatory: z.boolean().default(false),
     appOrigin: z.string().nullable().optional(),
     context: z.record(z.string(), z.unknown()).default({}),
+    approval: z.object({ reference: approvalReferenceSchema, snapshot: approvalSnapshotSchema }).optional(),
   })
   .superRefine((payload, ctx) => {
+    if (payload.approval) {
+      const kinds = { milestone_review_submitted: "MILESTONE", revision_pending_review: "REVISION", termination_review_submitted: "TERMINATION" };
+      const expected = kinds[payload.kind as keyof typeof kinds];
+      if (!expected || payload.approval.reference.kind !== expected || payload.approval.reference.approvalId !== payload.entityId || !payload.taskId) {
+        ctx.addIssue({ code: "custom", path: ["approval"], message: "交互审批卡片与通知业务对象不一致" });
+      }
+    }
     const approvalKind = approvalRequestKindSet.has(payload.kind);
     if (payload.purpose === "approval_request" && !approvalKind) {
       ctx.addIssue({

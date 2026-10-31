@@ -257,6 +257,8 @@ docker compose start app cron feishu-approval-ws
 4. 订阅事件（如 `im.message.receive_v1`）；在 **回调配置** 启用 `card.action.trigger`（采购审批按钮依赖此回调）
 5. 若后台启用了加密策略，将 `Encrypt Key` / `Verification Token` 填入 `FEISHU_EVENT_ENCRYPT_KEY`、`FEISHU_VERIFICATION_TOKEN`
 
+本地调试审批卡片时，Web、`npm run cron` 和发送应用对应的长连接需要同时运行。独立审批应用使用 `FEISHU_WS_BOT_KIND=approval npm run feishu:ws`；默认的通知应用长连接无法接收另一个审批应用的回调。
+
 在飞书开放平台为应用开通 **`cardkit:card:write`**（卡片写权限），否则私信里的审批回调按钮无法发送。
 
 待确认卡片嵌入报销截图还需审批应用开通 **`im:resource`** 或 **`im:resource:upload`**（上传图片资源）。未开通时会改为卡片内「点击在系统中查看」链接。
@@ -317,6 +319,10 @@ docker compose start app cron feishu-approval-ws
 Revision 是固定在首次成功发起时间的计划变化标记，时间由服务端自动记录且不可修改，不形成阶段，也不能关联 投入记录。创建 Revision 时固定沿用 Current Plan 的 Start，自动保留全部已完成 Milestone 和已生效 Revision，并用调用方提供的后续 Milestone 与 Terminal 重建未完成部分。创建即进入 `PENDING_APPROVAL`，不再存在草稿或单独提交动作；等待审批时，Task 详情会在 Current Plan 下自动加入只读的“Revision 修改后”候选 Plan，供提交人和审批人直接比较。驳回或取消后候选行消失；批准后该候选成为新的 Current Plan。若候选关联或基线异常，页面只展示修改前计划并禁用批准，但仍允许驳回或由有权限的人取消。该能力复用现有计划版本数据，不需要新增数据库字段。驳回后可修改并直接重新送审，取消后释放该 Task 的唯一候选名额，批准后才进入 Current Plan 和正式时间轴。
 
 同一 Task 同时最多只能有一条待审批：未撤出的 `PENDING` Milestone Review、`PENDING_APPROVAL` Revision 与 `PENDING` Termination Review 互斥。Milestone 或 Terminal 提交后，在审批通过、驳回、要求修订或撤出前不能用新的请求键重复提交；相同请求键按原结果幂等重放，重新提交必须使用新请求键。任一待审批存在时，新的 Milestone、Revision 或 Terminal 申请都会被阻止；审批离开待处理状态后释放名额。Terminal 由 OWNER、PARTICIPANT 或全局管理员提交结束结果、原因和总结，只有统一超级管理员或项目管理员批准后才真正结束 Task。
+
+新提交或重新送审的里程碑验收、计划修订和任务结束申请支持直接在飞书机器人卡片审批。卡片展示提交人和审批上下文；驳回、要求修订时必须填写意见。点击后先提示“已受理”，后台完成审批后卡片更新为只读结果；在网页处理也会同步关闭本轮所有审批人的卡片。权限与系统内审批一致，旧轮次和重复回调不能重复执行。项目立项及历史链接卡片仍在系统中审批，不批量补发历史卡片。
+
+部署时通过 `npm run db:deploy` 应用 `20261030120000_project_approval_cards` 和 `20261031020000_notification_delivery_priority` 迁移，并更新应用、cron 和飞书长连接 worker。cron 每秒分别处理持久化审批指令和审批卡片更新；卡片更新独立于普通通知调度，每个 worker 最多并发 4 条，优先处理操作者的结果卡片。普通通知仍每 5 秒调度；发送卡片的飞书应用须启用 `card.action.trigger` 回调并运行对应长连接。使用独立审批应用时，账号必须已有正确的 `union_id` 关联；启用审批应用不可用时回退通知机器人的场景，还须运行通知机器人长连接。无需新增环境变量，沿用禁发开关和收件人 allowlist。
 
 存在 Task 数据时，系统要求至少保留一名具有 default tenant 有效飞书 openId 的全局管理员；账号后台会拒绝撤销最后一名可用审批人的角色，数据库永久门禁也会拦截绕过应用层的账号删除、角色和身份写入。空库创建首个 Task 时同样检查该不变量。提交 Milestone 验收、Terminal 结束申请或创建/重新送审 Revision 时会在同一事务中再次校验，失败时整事务回滚，不会留下无人处理或无法通知的待审批记录。
 
@@ -671,7 +677,8 @@ pm2 start npm --name procurement-cron -- run cron
 - 人员与 Task 选择统一使用异步模糊选择器，支持 NFKC、拼音首字母、顺序匹配和已选项安全恢复；搜索建议继续按最多 50 条分页，资源计划中的 Task/人员已选集合不设 50 项上限。Task 列表与账号后台使用相同的有界排序规则。
 - 当前项目管理行为以 [`docs/TECH.md`](docs/TECH.md)、[`docs/TESTING.md`](docs/TESTING.md)、ADR、Prisma schema 和实现为准；历史实施计划及截图已归档移除，避免与现行规范冲突。
 - `npm run pm:release-rehearsal` 仅用于本机隔离 `_test`/`_snapshot` 数据库；必须显式设置 `PM_RELEASE_REHEARSAL_CONFIRM=LOCAL_ISOLATED_REHEARSAL` 和 `NOTIFICATION_DELIVERY_DISABLED=true`。它不会执行生产维护窗口，生产发布仍需另行授权与 BO/TL/QA/DBA 签字。
-- 项目管理飞书通知只允许写入 `channel=project-management` 的 notification outbox；adapter 已构造普通交互卡并经统一私信传输层投递。Project 立项、Milestone 验收、Revision 和 Terminal 待审批事件使用审批机器人用途，其他项目管理事件使用通知机器人。
+- 项目管理领域通知写入 `channel=project-management` 的 notification outbox，审批卡片更新与时间线图片准备使用各自的 outbox 通道；adapter 已构造普通交互卡并经统一私信传输层投递。Project 立项、Milestone 验收、Revision 和 Terminal 待审批事件使用审批机器人用途，其他项目管理事件使用通知机器人。
+- 新提交的 Revision 审批卡片直接展示修订前后完整时间线，可放大图片、逐页查看所有节点；翻页保留审批意见，处理后的卡片保留本轮快照。旧卡片继续沿用原有展示，不批量补发。图片加载失败时仍可阅读本页完整文字和审批，后台重试不阻塞审批结果更新。部署须先执行新增迁移 `20261031030000_revision_approval_timeline`，再更新 Web／cron／审批回调进程；Docker 已包含中文字体，非容器环境需安装 `fonts-noto-cjk`（Noto Sans CJK SC）。
 - 资源冲突和投入比例能力已完整下线：`/progress/resources/conflicts` 返回 404，Segment 允许时间重叠，系统不再检测、提示、阻止或通知冲突，也没有替代容量模型。
 
 现行成员、可见性和审批决策见 [Task 全员可见、双成员角色与全局管理员审批 ADR](docs/adr/2026-08-03-task-global-visibility-participants-admin-approval.md)，Revision 节点与送审状态机见 [Revision 时间标记 ADR](docs/adr/2026-08-04-revision-time-marker.md)。已有数据的受控发布顺序为：

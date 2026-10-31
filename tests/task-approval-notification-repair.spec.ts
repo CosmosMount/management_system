@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { prisma } from "../lib/prisma";
@@ -230,6 +231,10 @@ async function runRepair(
   notificationDeliveryDisabled: "true" | "false" | null = "true",
 ) {
   const env: NodeJS.ProcessEnv = { ...process.env };
+  // Keep missing-variable cases independent of the developer's local .env.
+  const dotenvPath = test.info().outputPath("repair.env");
+  await writeFile(dotenvPath, "");
+  env.DOTENV_CONFIG_PATH = dotenvPath;
   delete env.NOTIFICATION_DELIVERY_DISABLED;
   if (notificationDeliveryDisabled !== null) {
     env.NOTIFICATION_DELIVERY_DISABLED = notificationDeliveryDisabled;

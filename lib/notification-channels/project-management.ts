@@ -1,3 +1,5 @@
+import { eligibleProjectApprovalRecipients, sendProjectApprovalCard } from "@/lib/notification-channels/project-management-approval";
+import { loadApprovalStateTx } from "@/lib/project-management/approvals/records";
 import type { NotificationOutbox } from "@prisma/client";
 import { buildAppUrl } from "@/lib/app-origin";
 import { buildSummaryFeishuCard } from "@/lib/project-management/summary-feishu-card";
@@ -111,10 +113,11 @@ export const projectManagementNotificationChannel: NotificationChannelAdapter = 
     const activeOpenIds = await filterActiveFeishuOpenIds(
       uniqueOpenIds(payload),
     );
-    const openIds = await eligibleMembershipNotificationOpenIds(
+    let openIds = await eligibleMembershipNotificationOpenIds(
       payload,
       await eligibleSummaryRecipients(payload, activeOpenIds),
     );
+    if (payload.approval) openIds = (await eligibleProjectApprovalRecipients(openIds)).flatMap((identity) => identity.openId ? [identity.openId] : []);
     return {
       supported: true,
       openIds,
@@ -211,6 +214,7 @@ export const projectManagementNotificationChannel: NotificationChannelAdapter = 
   },
   async sendComposite(row) {
     const { payload, botKind } = parseProjectManagementNotification(row);
+    if (payload.approval) throw new NonRetryableNotificationError("交互审批卡片必须逐收件人投递");
     const card = buildProjectManagementCard(payload, row.createdAt);
     const recipients = await eligibleMembershipNotificationOpenIds(
       payload,
@@ -277,6 +281,7 @@ async function sendProjectManagementNotificationToRecipient(
     if (cancelReason) {
       throw new CanceledNotificationError(cancelReason);
     }
+    if (payload.approval) return deliveryTarget(await sendProjectApprovalCard(row, payload, recipientOpenId));
     return deliveryTarget(
       await sendFeishuDirectMessage({
         recipientOpenId,
@@ -480,20 +485,24 @@ async function staleApprovalCancelReason(
   payload: ProjectManagementNotificationPayload,
   eventKey: string,
 ) {
-  if (payload.kind !== "revision_pending_review") return null;
-  const revision = await prisma.revisionNode.findUnique({
-    where: { id: payload.entityId },
-    select: { status: true, reviewRound: true },
-  });
-  if (!revision || revision.status !== "PENDING_APPROVAL") {
-    return "计划修订已不再等待审批，取消过期通知";
+  if (payload.kind === "revision_pending_review") {
+    const revision = await prisma.revisionNode.findUnique({
+      where: { id: payload.entityId },
+      select: { status: true, reviewRound: true },
+    });
+    if (!revision || revision.status !== "PENDING_APPROVAL") {
+      return "计划修订已不再等待审批，取消过期通知";
+    }
+    // Legacy notifications without a round belong to round 1; never revive
+    // them when the same revision is submitted for another review.
+    const notifiedRound = payload.approval?.reference.reviewRound ?? revisionNotificationRound(payload, eventKey) ?? 1;
+    if (notifiedRound !== revision.reviewRound) {
+      return "计划修订审批轮次已更新，取消过期通知";
+    }
   }
-  // Approval events created before reviewRound was persisted belong to round 1.
-  // Treating an unknown round as the current one could revive an old approval
-  // after a rejected Revision is resubmitted.
-  const notifiedRound = revisionNotificationRound(payload, eventKey) ?? 1;
-  if (notifiedRound !== revision.reviewRound) {
-    return "计划修订审批轮次已更新，取消过期通知";
+  if (payload.approval) {
+    const state = await loadApprovalStateTx(prisma, payload.approval.reference);
+    return state.result || state.taskId !== payload.taskId ? "审批已处理或失效，取消过期通知" : null;
   }
   return null;
 }
