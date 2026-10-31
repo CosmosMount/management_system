@@ -32,6 +32,7 @@ import {
   MAX_INVOICE_COUNT,
 } from "@/lib/upload-accept";
 import { shouldShowProcurementRejectionNotice } from "@/lib/procurement-rejection";
+import { resolvePurchaseLinePhotoSources } from "@/lib/purchase-line-photos";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import {
@@ -249,10 +250,10 @@ function ApplicantDocsDialog({
       ? "修改报销凭证"
       : "上传报销凭证";
   const description = isSupplement
-    ? "可增删整行、修改名称/规格/数量/价格，并补充发票；每项仅一张实物照片。不会重新走审批"
+    ? "可增删整行、修改名称/规格/数量/价格，并补充发票；多行可共用实物照片。不会重新走审批"
     : hasSavedDocs
-      ? "可增删整行并修改物品条目；已有照片每项仅一张，选择新文件将替换"
-      : "可增删整行，核对明细后为每行上传一张实物照片；系统将自动生成 Word 验收清单";
+      ? "可增删整行并修改物品条目；可上传新照片或复用其他行的照片"
+      : "核对明细后上传实物照片，多行可共用一张；Word 验收清单会在图片下方标注对应行号";
   const submitLabel = isSupplement ? "保存修改" : "提交给报销员";
   const successMessage = isSupplement
     ? "凭证已更新"
@@ -314,7 +315,9 @@ function ApplicantDocsDialog({
     }
 
     const existingById = new Map(items.map((item) => [item.id, item]));
+    const photoSources = resolvePurchaseLinePhotoSources(confirmedItems);
     for (const item of confirmedItems) {
+      if (photoSources.get(item.id) !== item.id) continue;
       const existing = existingById.get(item.id);
       const photoInput = form.querySelector(
         `input[name="photo-${item.id}"]`,
@@ -386,7 +389,7 @@ function ApplicantDocsDialog({
       a.download = result.fileName;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success("预览文件已下载（不含照片，提交后将嵌入照片）");
+      toast.success("预览文件已下载（新选择的照片将在提交后嵌入）");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "生成失败");
     } finally {
@@ -508,7 +511,7 @@ function ApplicantDocsDialog({
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={loading} onClick={handlePreview}>
-              预览清单（不含照片）
+              预览清单（不含新照片）
             </Button>
             <Button type="button" disabled={loading} onClick={handleSubmit}>
               {submitLabel}

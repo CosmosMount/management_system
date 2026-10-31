@@ -1,5 +1,5 @@
 // @playwright-project ui
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { UserRoleType } from "@prisma/client";
 import { handleFeishuCardAction } from "../lib/feishu-card-action-handler";
 import { approveProcurementByOpenId } from "../lib/procurement-approve-by-open-id";
@@ -54,25 +54,27 @@ test("采购管理审核和老师审核能通过 UI 推进状态", async ({
   page,
   context,
   baseURL,
-}) => {
+}, testInfo) => {
+  test.slow();
+  const browserErrors: string[] = [];
+  page.on("pageerror", (error) => browserErrors.push(error.message));
   await loginAsAdminUser(context, baseURL);
-  await page.goto(`/procurement/${fixtures.reviewOrderId}`, {
-    waitUntil: "networkidle",
-  });
+  await expectPurchaseApprovalButtons(page, fixtures.reviewOrderId, "技术组组长通过", testInfo);
   await expect(page.getByText("PW全功能-审核物料")).toBeVisible();
 
-  await page
-    .getByRole("button", { name: /车组组长通过|技术组组长通过/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "技术组组长通过", exact: true }).click();
+  await expect(page.getByText("采购审批已通过，等待另一类审批人", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "技术组组长通过", exact: true })).toHaveCount(0);
 
   await expect.poll(async () => (await prisma.purchaseApproval.findFirstOrThrow({
     where: { orderId: fixtures.reviewOrderId, kind: "TECH_GROUP_LEADER" },
   })).approvedAt).not.toBeNull();
   expect((await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: fixtures.reviewOrderId } })).status).toBe("MANAGEMENT_REVIEW");
   await loginAsTestUser(context, baseURL, managementApprover);
-  await page.goto(`/procurement/${fixtures.reviewOrderId}`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "技术组组长通过", exact: true }).click();
+  await expectPurchaseApprovalButtons(page, fixtures.reviewOrderId, "管理通过", testInfo);
+  await page.getByRole("button", { name: "管理通过", exact: true }).click();
+  await expect(page.getByText("技术组组长及管理审批均已通过，已提交指导老师审批", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(技术组组长|管理)通过$/ })).toHaveCount(0);
 
   await expect
     .poll(async () => {
@@ -121,7 +123,34 @@ test("采购管理审核和老师审核能通过 UI 推进状态", async ({
   await expect.poll(async () => (await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: fixtures.reviewOrderId } })).status)
     .toBe("PENDING_APPLICANT_DOCS");
   await expectHealthyPage(page);
+  expect(browserErrors).toEqual([]);
 });
+
+async function expectPurchaseApprovalButtons(
+  page: Page,
+  orderId: string,
+  label: "技术组组长通过" | "管理通过",
+  testInfo: TestInfo,
+) {
+  const otherLabel = label === "管理通过" ? "技术组组长通过" : "管理通过";
+  for (const width of [1440, 393, 360]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 1000 : 851 });
+    await page.goto("/procurement/list", { waitUntil: "networkidle" });
+    const row = page.getByTestId(`procurement-order-${orderId}`);
+    await expect(row.getByRole("button", { name: label, exact: true })).toBeVisible();
+    await expect(row.getByRole("button", { name: otherLabel, exact: true })).toHaveCount(0);
+    await expectHealthyPage(page);
+    await page.screenshot({ path: testInfo.outputPath(`approval-list-${label}-${width}.png`), animations: "disabled" });
+
+    await row.getByRole("link", { name: /^PW/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/procurement/${orderId}$`));
+    const commandBar = page.getByTestId("procurement-command-bar");
+    await expect(commandBar.getByRole("button", { name: label, exact: true })).toBeVisible();
+    await expect(commandBar.getByRole("button", { name: otherLabel, exact: true })).toHaveCount(0);
+    await expectHealthyPage(page);
+    await page.screenshot({ path: testInfo.outputPath(`approval-detail-${label}-${width}.png`), animations: "disabled" });
+  }
+}
 
 test("采购管理审核部分通过不刷新审批轮次时间", async () => {
   const teamOnlyOpenId = `ou_pw_team_only_${Date.now()}`;

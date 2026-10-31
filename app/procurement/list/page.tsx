@@ -64,7 +64,7 @@ export default async function OrdersPage({ searchParams }: Props) {
         id: true, name: true, spec: true, itemKind: true, purchaseLink: true,
         referenceImagePath: true, referenceImagePaths: true, quantity: true, unitPrice: true,
       } },
-      purchaseApprovals: { select: { approverId: true, round: true, approvedAt: true } },
+      purchaseApprovals: { select: { approverId: true, round: true, approvedAt: true, kind: true } },
       initiator: { select: { openId: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
@@ -81,10 +81,11 @@ export default async function OrdersPage({ searchParams }: Props) {
     status: order.status,
     teamApproved: order.teamApproved,
     techGroupApproved: order.techGroupApproved,
-    canApproveManagement: order.status === "MANAGEMENT_REVIEW" &&
-      order.purchaseApprovals.some((approval) =>
+    purchaseApprovalKind: order.status === "MANAGEMENT_REVIEW"
+      ? order.purchaseApprovals.find((approval) =>
         approval.round === order.purchaseApprovalRound &&
-        approval.approverId === viewerAccountId && !approval.approvedAt),
+        approval.approverId === viewerAccountId && !approval.approvedAt)?.kind ?? null
+      : null,
     invoicePaths: order.invoicePaths,
     invoicePath: order.invoicePath,
     listDocPath: order.listDocPath,

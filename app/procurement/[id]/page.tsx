@@ -107,8 +107,9 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   const currentApprovals = order.purchaseApprovals.filter(
     (approval) => approval.round === order.purchaseApprovalRound,
   );
-  const canApproveManagement = order.status === "MANAGEMENT_REVIEW" &&
-    currentApprovals.some((approval) => approval.approverId === viewerAccountId && !approval.approvedAt);
+  const purchaseApprovalKind = order.status === "MANAGEMENT_REVIEW"
+    ? currentApprovals.find((approval) => approval.approverId === viewerAccountId && !approval.approvedAt)?.kind ?? null
+    : null;
   const attachments = groupOrderAttachments(order);
   const canViewAttachments = canViewReimbursementAttachments(
     order.status,
@@ -174,7 +175,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                   status={order.status}
                   order={orderScope}
                   userRoles={userRoles}
-                  canApproveManagement={canApproveManagement}
+                  purchaseApprovalKind={purchaseApprovalKind}
                   hasSignature={hasSignature}
                 />
                 <OrderDraftActions

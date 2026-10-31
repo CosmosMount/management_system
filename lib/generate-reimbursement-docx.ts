@@ -207,14 +207,14 @@ function itemHasPhoto(item: ReimbursementDocItem): boolean {
   return Boolean(photoPath && fs.existsSync(photoPath));
 }
 
-function buildPhotoBlock(index: number, hasPhoto: boolean): string {
-  const caption = `图 Figure ${index} 第${index}行`;
+function buildPhotoBlock(index: number, rowNumbers: number[], hasPhoto: boolean): string {
+  const caption = `图 Figure ${index} 第 ${rowNumbers.join("、")} 行`;
   const imagePart = hasPhoto
-    ? imageTagParagraph(`{%%photo${index}}`)
+    ? imageTagParagraph(`{%%photo${rowNumbers[0]}}`)
     : textParagraph("（无照片）");
   return (
-    imageTagParagraph(caption) +
     imagePart +
+    imageTagParagraph(caption) +
     `<w:p><w:pPr><w:jc w:val="center"/></w:pPr></w:p>`
   );
 }
@@ -270,8 +270,22 @@ function expandDocumentXml(
     const afterTitlePara =
       result.indexOf("</w:p>", photoIdx) + "</w:p>".length;
     const sectStart = result.indexOf("<w:sectPr", afterTitlePara);
-    const photoBlocks = items
-      .map((item, i) => buildPhotoBlock(i + 1, itemHasPhoto(item)))
+    const photoGroups: { rowNumbers: number[]; hasPhoto: boolean }[] = [];
+    const groupByPath = new Map<string, (typeof photoGroups)[number]>();
+    items.forEach((item, i) => {
+      const hasPhoto = itemHasPhoto(item);
+      const photoPath = hasPhoto ? item.photoAbsolutePath! : null;
+      const existing = photoPath ? groupByPath.get(photoPath) : undefined;
+      if (existing) {
+        existing.rowNumbers.push(i + 1);
+      } else {
+        const group = { rowNumbers: [i + 1], hasPhoto };
+        photoGroups.push(group);
+        if (photoPath) groupByPath.set(photoPath, group);
+      }
+    });
+    const photoBlocks = photoGroups
+      .map((group, i) => buildPhotoBlock(i + 1, group.rowNumbers, group.hasPhoto))
       .join("");
     result =
       result.slice(0, afterTitlePara) +

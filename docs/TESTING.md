@@ -33,6 +33,12 @@
 
 真机 OAuth、软键盘、相册、文件下载、剪贴板与 Web Serial 能力需另在对应设备/浏览器实际检查；自动化结果不声称完成真机认证。实施进度与本轮证据见 [手机界面实施清单](MOBILE_INTERFACE_PLAN.md)。
 
+## 采购明细导入与共用实物照片
+
+定向入口：`npm run test:e2e -- tests/procurement-shared-photos.spec.ts tests/procurement-list-docx.spec.ts tests/procurement-invoice-removal.spec.ts tests/procurement-upload-atomicity.spec.ts`。使用官方 runner 的随机隔离 PostgreSQL、受控服务和飞书禁发保护。纯导入及复用关系校验纳入 `npm run test:node`。
+
+覆盖 Excel 200/201 行、追加总数上限与保存，桌面 1440×1000 和 393/360px 窄屏，按图片勾选行号、区间批量选择、全选/取消、跨组选择、多行共用新照片和已有照片、解除共用、替换/删除后的资产保留、非法来源与循环拒绝；解析生成的 Word 验证单图合并及图片下方的全部对应行号。生成器依赖附件存储模块，因此 Word 用例在 node-db project 执行。上传行为的完成门禁仍为 `npm run check` 与完整 `npm run test:e2e`。
+
 ## 全功能回归分层
 
 配套物资复用物资管理定向命令，并由 `material-soft-delete-migration.spec.ts` 覆盖新增 `pairKey` 的前向兼容和不可变约束。业务回归覆盖两类名称、价格和技术组，相同序号成套，重复登记幂等，扫描任一件整套领用归还，相同时间与领用人，其他用户拒绝，第二件写入失败整套回滚，一张照片分别绑定两条历史，详情及台账配套提示和整套删除。数据库测试只通过官方 runner 的随机隔离 PostgreSQL 执行，不向真实飞书收件人发送消息。

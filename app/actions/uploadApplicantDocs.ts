@@ -29,6 +29,7 @@ import {
 } from "@/lib/generate-reimbursement-docx";
 import { serializeFilePaths, resolveInvoicePaths } from "@/lib/order-attachments";
 import { resolveItemReferenceImagePaths } from "@/lib/purchase-item-images";
+import { resolvePurchaseLinePhotoSources } from "@/lib/purchase-line-photos";
 import { stepTimerResetFields } from "@/lib/order-step-timer";
 import { clearProcurementRejectionFields } from "@/lib/procurement-rejection";
 import { prisma } from "@/lib/prisma";
@@ -51,6 +52,10 @@ const confirmedItemSchema = z.object({
   spec: z.string().trim().min(1, "规格不能为空"),
   quantity: z.coerce.number().int().min(1, "数量至少为 1"),
   lineTotal: z.number().min(0),
+  photoSourceId: z.string({ error: "实物照片来源无效，请重新选择" })
+    .min(1, "实物照片来源无效，请重新选择")
+    .max(200, "实物照片来源无效，请重新选择")
+    .optional(),
 });
 
 function canEditApplicantDocs(
@@ -145,6 +150,7 @@ export async function uploadApplicantDocs(formData: FormData) {
       throw new Error("采购明细与订单不匹配");
     }
   }
+  const photoSources = resolvePurchaseLinePhotoSources(confirmedItems);
 
   const invoices = formData
     .getAll("invoices")
@@ -183,17 +189,12 @@ export async function uploadApplicantDocs(formData: FormData) {
   const photoByClientId = new Map<string, string>();
   const invoicePaths: string[] = [];
   const newlyUploadedPaths: string[] = [];
-  const replacedPhotoPaths: string[] = [
-    ...deletedItems
-      .map((item) => item.photoPath)
-      .filter((path): path is string => !!path),
-  ];
   const previousListDocPath = order.listDocPath;
   let listDocPath = "";
   try {
     for (const confirmed of confirmedItems) {
+      if (photoSources.get(confirmed.id) !== confirmed.id) continue;
       const dbItem = itemMap.get(confirmed.id);
-      const isNew = confirmed.id.startsWith("new_");
       const photo = formData.get(`photo-${confirmed.id}`);
       if (photo instanceof File && photo.size > 0) {
         if (photo.size > MAX_FILE_SIZE) {
@@ -208,17 +209,15 @@ export async function uploadApplicantDocs(formData: FormData) {
         );
         photoByClientId.set(confirmed.id, saved);
         newlyUploadedPaths.push(saved);
-        if (dbItem?.photoPath) {
-          replacedPhotoPaths.push(dbItem.photoPath);
-        }
       } else if (dbItem?.photoPath) {
         photoByClientId.set(confirmed.id, dbItem.photoPath);
       } else {
         throw new Error(`请为「${confirmed.name}」上传一张实物照片`);
       }
-      if (isNew && !photoByClientId.has(confirmed.id)) {
-        throw new Error(`请为「${confirmed.name}」上传一张实物照片`);
-      }
+    }
+    for (const confirmed of confirmedItems) {
+      const sourceId = photoSources.get(confirmed.id)!;
+      photoByClientId.set(confirmed.id, photoByClientId.get(sourceId)!);
     }
 
     for (let i = 0; i < invoices.length; i++) {
@@ -426,10 +425,13 @@ export async function uploadApplicantDocs(formData: FormData) {
     throw err;
   }
   // 提交后清理失败不能补偿删除本次已成功保存的文件。
+  const retainedPhotoPaths = new Set(photoByClientId.values());
   await cleanupUploadPaths(
     [
       ...removedInvoicePaths,
-      ...replacedPhotoPaths,
+      ...order.items.flatMap((item) =>
+        item.photoPath && !retainedPhotoPaths.has(item.photoPath) ? [item.photoPath] : [],
+      ),
       ...(previousListDocPath && previousListDocPath !== listDocPath ? [previousListDocPath] : []),
     ],
     "applicant_documents_replaced",
@@ -451,6 +453,7 @@ export async function previewReimbursementListDoc(input: {
     spec: string;
     quantity: number;
     lineTotal: number;
+    photoSourceId?: string;
   }[];
 }): Promise<{ fileName: string; base64: string }> {
   const session = await auth();
@@ -477,10 +480,25 @@ export async function previewReimbursementListDoc(input: {
     throw new Error("无权限");
   }
 
+  let confirmedItems: z.infer<typeof confirmedItemSchema>[];
+  try {
+    confirmedItems = z.array(confirmedItemSchema.extend({
+      name: z.string(),
+      spec: z.string(),
+      quantity: z.number(),
+    })).min(1).max(MAX_REIMBURSEMENT_LIST_ROWS).parse(input.confirmedItems);
+  } catch {
+    throw new Error(`采购明细数据无效，请保留 1 至 ${MAX_REIMBURSEMENT_LIST_ROWS} 行`);
+  }
   const itemMap = new Map(order.items.map((item) => [item.id, item]));
-  const docItems: ReimbursementDocItem[] = input.confirmedItems.map(
+  if (confirmedItems.some((item) => !item.id.startsWith("new_") && !itemMap.has(item.id))) {
+    throw new Error("采购明细与订单不匹配");
+  }
+  const photoSources = resolvePurchaseLinePhotoSources(confirmedItems);
+  const docItems: ReimbursementDocItem[] = confirmedItems.map(
     (confirmed) => {
       const dbItem = itemMap.get(confirmed.id);
+      const photoItem = itemMap.get(photoSources.get(confirmed.id)!);
       const quantity =
         confirmed.quantity > 0
           ? confirmed.quantity
@@ -491,8 +509,8 @@ export async function previewReimbursementListDoc(input: {
         quantity,
         unitPrice: quantity > 0 ? confirmed.lineTotal / quantity : 0,
         lineTotal: confirmed.lineTotal,
-        photoAbsolutePath: dbItem?.photoPath
-          ? publicPathToAbsolute(dbItem.photoPath)
+        photoAbsolutePath: photoItem?.photoPath
+          ? publicPathToAbsolute(photoItem.photoPath)
           : null,
       };
     },

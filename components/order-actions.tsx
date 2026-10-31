@@ -9,7 +9,7 @@ import { updateOrderStatus } from "@/app/actions/updateOrderStatus";
 import { ProcurementRejectDialog } from "@/components/procurement-reject-dialog";
 import { SignatureRequiredDialog } from "@/components/signature-required-dialog";
 import { Button } from "@/components/ui/button";
-import { OrderStatus } from "@prisma/client";
+import { OrderStatus, type PurchaseApprovalKind } from "@prisma/client";
 import {
   canApproveOrder,
   canRejectProcurement,
@@ -24,7 +24,7 @@ type Props = {
   status: OrderStatus;
   order: OrderScope;
   userRoles: UserRoleRecord[];
-  canApproveManagement: boolean;
+  purchaseApprovalKind: PurchaseApprovalKind | null;
   hasSignature: boolean;
 };
 
@@ -33,13 +33,14 @@ export function OrderActions({
   status,
   order,
   userRoles,
-  canApproveManagement,
+  purchaseApprovalKind,
   hasSignature,
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [loading, setLoading] = useState(false);
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
+  const canApproveManagement = purchaseApprovalKind !== null;
 
   const canReject = status === OrderStatus.MANAGEMENT_REVIEW
     ? (userRoles.some((role) => role.role === "SUPER_ADMIN") || canApproveManagement)
@@ -63,8 +64,8 @@ export function OrderActions({
       setLoading(true);
       startTransition(async () => {
         try {
-          await approveManagementReview(orderId);
-          toast.success("技术组组长审批已通过");
+          const result = await approveManagementReview(orderId);
+          toast.success(result.message);
           router.refresh();
         } catch (err) {
           toast.error(err instanceof Error ? err.message : "操作失败");
@@ -95,8 +96,9 @@ export function OrderActions({
               onClick={() => guardApprove(handleManagementApprove)}
               disabled={pending || loading}
               size="sm"
+              className="border-success-border bg-success-soft text-success hover:bg-success-soft/70 focus-visible:border-success focus-visible:ring-success/20"
             >
-              技术组组长通过
+              {purchaseApprovalKind === "MANAGEMENT" ? "管理通过" : "技术组组长通过"}
             </Button>
           )}
           {canReject && (
