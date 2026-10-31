@@ -52,8 +52,16 @@ export function mergeSources(...groups: AgentSource[][]): AgentSource[] {
 }
 
 export class AgentError extends Error {
-  constructor(readonly code: "DENIED" | "INVALID" | "UNAVAILABLE" | "CONFLICT" | "LIMIT", message: string) {
+  constructor(readonly code: "DENIED" | "INVALID" | "UNAVAILABLE" | "CONFLICT" | "LIMIT" | "BUSY", message: string) {
     super(message);
     this.name = "AgentError";
+  }
+}
+
+// Only explicit HTTP admission refusals guarantee that no handler/side effect ran.
+export class AgentNotStartedError extends AgentError {
+  constructor() {
+    super("BUSY", "Agent 服务繁忙，请稍后重试");
+    this.name = "AgentNotStartedError";
   }
 }

@@ -1,5 +1,7 @@
 import { createServer, type IncomingMessage } from "node:http";
-import { AgentError } from "./contracts";
+import { setTimeout as delay } from "node:timers/promises";
+import { z } from "zod";
+import { AgentError, AgentNotStartedError } from "./contracts";
 import { sameSecret } from "./security";
 import { logger } from "@/lib/logger";
 
@@ -15,8 +17,8 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
   catch { throw new AgentError("INVALID", "请求格式无效"); }
 }
 
-export function createAgentServer(options: { secret: string; path: string; maxConcurrent: number; enabled(): boolean; handle(body: unknown): Promise<unknown> }) {
-  let active = 0;
+export function createAgentServer(options: { secret: string; path: string; maxConcurrent: number; maxConcurrentReplies?: number; enabled(): boolean; handle(body: unknown): Promise<unknown> }) {
+  let active = 0; let replies = 0; let reading = 0;
   const server = createServer(async (request, response) => {
     response.setHeader("Content-Type", "application/json; charset=utf-8");
     response.setHeader("Cache-Control", "no-store");
@@ -25,26 +27,73 @@ export function createAgentServer(options: { secret: string; path: string; maxCo
     }
     if (request.method !== "POST" || request.url !== options.path) { response.writeHead(404).end(); return; }
     if (!sameSecret(request.headers.authorization ?? "", `Bearer ${options.secret}`)) { response.writeHead(401).end(); return; }
-    if (!options.enabled() || active >= options.maxConcurrent) { response.writeHead(503).end(); return; }
-    active += 1;
+    if (!options.enabled()) { response.writeHead(503).end(); return; }
+    const refuseAdmission = () => { response.writeHead(429).end(JSON.stringify({ code: "BUSY", dispatch: "not_started" })); };
+    // Bound body readers as well as handlers. Gateway replies have a separate
+    // budget so slow Feishu transport cannot consume identity/read capacity.
+    const partitioned = options.maxConcurrentReplies !== undefined;
+    if (reading >= options.maxConcurrent + (options.maxConcurrentReplies ?? 0) || (!partitioned && active + reading >= options.maxConcurrent)) {
+      refuseAdmission(); return;
+    }
+    let pool: "control" | "reply" | undefined;
     try {
-      const result = await options.handle(await readJson(request));
+      let body: unknown;
+      reading += 1;
+      try { body = await readJson(request); }
+      finally { reading -= 1; }
+      const isReply = partitioned && typeof body === "object" && body !== null && "action" in body && body.action === "reply";
+      if (isReply ? replies >= options.maxConcurrentReplies! : active >= options.maxConcurrent) { refuseAdmission(); return; }
+      if (isReply) { replies += 1; pool = "reply"; }
+      else { active += 1; pool = "control"; }
+      const result = await options.handle(body);
       response.end(JSON.stringify(result));
     } catch (error) {
       const known = error instanceof AgentError;
-      logger.warn("agent.http.rejected", { module: "agent", code: known ? error.code : "INVALID_OR_INTERNAL" });
-      response.statusCode = known && error.code === "DENIED" ? 403 : known && error.code === "UNAVAILABLE" ? 503 : 400;
-      response.end(JSON.stringify({ error: known ? error.message : "请求无法处理，请稍后重试", code: known ? error.code : "INVALID" }));
-    } finally { active -= 1; }
+      const code = known ? error.code : error instanceof z.ZodError ? "INVALID" : "UNAVAILABLE";
+      logger.warn("agent.http.rejected", { module: "agent", code });
+      response.statusCode = serviceErrors[code].status;
+      response.end(JSON.stringify({ error: known ? error.message : serviceErrors[code].message, code }));
+    } finally {
+      if (pool === "reply") replies -= 1;
+      else if (pool === "control") active -= 1;
+    }
   });
   server.requestTimeout = 5000; server.headersTimeout = 5000; server.keepAliveTimeout = 1000;
   return server;
 }
 
+const serviceErrorSchema = z.object({ code: z.enum(["DENIED", "INVALID", "UNAVAILABLE", "CONFLICT", "LIMIT", "BUSY"]), dispatch: z.literal("not_started").optional() });
+const serviceErrors = {
+  DENIED: { status: 403, message: "当前身份或权限已失效，请重新发送消息" },
+  INVALID: { status: 400, message: "请求格式无效" },
+  UNAVAILABLE: { status: 503, message: "Agent 服务暂时不可用" },
+  CONFLICT: { status: 400, message: "请求状态已变化，请重新发送消息" },
+  LIMIT: { status: 400, message: "请求超出限制，请稍后重试或缩小范围" },
+  BUSY: { status: 429, message: "Agent 服务繁忙，请稍后重试" },
+} as const;
+
 export async function postAgentJson(url: URL, secret: string, body: unknown, signal = AbortSignal.timeout(5000)): Promise<unknown> {
-  const response = await fetch(url, { method: "POST", redirect: "error", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` }, body: JSON.stringify(body) });
-  if (!response.ok) throw new AgentError(response.status === 403 ? "DENIED" : "UNAVAILABLE", response.status === 403 ? "当前身份或权限已失效，请重新发送消息" : "Agent 服务暂时不可用");
-  return readLimitedJsonResponse(response, 256_000);
+  const serialized = JSON.stringify(body);
+  const backoff = [200, 400, 800, 1600];
+  for (let attempt = 0; ; attempt += 1) {
+    signal.throwIfAborted();
+    const response = await fetch(url, { method: "POST", redirect: "error", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` }, body: serialized });
+    if (response.ok) {
+      try { return await readLimitedJsonResponse(response, 256_000); }
+      catch { throw new AgentError("UNAVAILABLE", serviceErrors.UNAVAILABLE.message); }
+    }
+    const parsed = serviceErrorSchema.safeParse(await readLimitedJsonResponse(response, 4096).catch(() => null));
+    if (parsed.success && serviceErrors[parsed.data.code].status === response.status) {
+      if (parsed.data.code === "BUSY" && parsed.data.dispatch === "not_started") {
+        if (attempt === backoff.length) throw new AgentNotStartedError();
+        await delay(backoff[attempt], undefined, { signal });
+        continue;
+      }
+      throw new AgentError(parsed.data.code, serviceErrors[parsed.data.code].message);
+    }
+    const code = response.status === 403 ? "DENIED" : "UNAVAILABLE";
+    throw new AgentError(code, serviceErrors[code].message);
+  }
 }
 
 export async function readLimitedJsonResponse(response: Response, limit: number): Promise<unknown> {

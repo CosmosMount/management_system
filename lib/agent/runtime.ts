@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { AGENT_PROOF_MAX_LENGTH, AGENT_REPLY_TARGET_MAX_LENGTH, AgentError, actorSchema, draftSchema, eventSchema, mergeSources, readResultSchema, readSchema, type AgentSource, type GatewayRequest } from "./contracts";
+import { AGENT_PROOF_MAX_LENGTH, AGENT_REPLY_TARGET_MAX_LENGTH, AgentError, AgentNotStartedError, actorSchema, draftSchema, eventSchema, mergeSources, readResultSchema, readSchema, type AgentSource, type GatewayRequest } from "./contracts";
 import { AGENT_SYSTEM_PROMPT, type AgentModel, type ModelMessage } from "./model";
 import { AgentStore, type DraftChange, type StoredEvent } from "./store";
 import { logger } from "@/lib/logger";
@@ -109,7 +109,7 @@ export class AgentRuntime {
           await this.store.recordTool(event, auditAction, "success");
         } catch (error) {
           await this.store.recordTool(event, auditAction, "failure");
-          if (error instanceof AgentError && ["DENIED", "UNAVAILABLE"].includes(error.code)) throw error;
+          if (error instanceof AgentError && ["DENIED", "UNAVAILABLE", "BUSY"].includes(error.code)) throw error;
           result = { error: error instanceof AgentError ? error.message : "工具参数无效，请检查字段后重试" };
         }
         const content = JSON.stringify(result);
@@ -150,7 +150,10 @@ export class AgentRuntime {
       if (result.status === "sent") await this.store.replySent(reply, result.target);
       else await this.store.replyState(reply.id, "SENDING", "CANCELED", reply.attempts, reply.kind);
     } catch (error) {
-      await this.store.replyState(reply.id, "SENDING", error instanceof AgentError && error.code === "DENIED" ? "CANCELED" : "UNCERTAIN", reply.attempts, reply.kind);
+      // Only an explicit refusal before dispatch is safe to retry. A timeout or
+      // handler failure may already have sent/updated the card.
+      const state = error instanceof AgentNotStartedError ? "READY" : error instanceof AgentError && error.code === "DENIED" ? "CANCELED" : "UNCERTAIN";
+      await this.store.replyState(reply.id, "SENDING", state, reply.attempts, reply.kind);
     }
   }
 }

@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { agentEnabled, agentEndpoint, agentSecret, requiredAgentEnv } from "./config";
 import { signAgentEvent } from "./security";
 import { postAgentJson } from "./http";
+import { AgentError, eventSchema } from "./contracts";
 import { logger } from "@/lib/logger";
 
 const incomingSchema = z.object({
@@ -20,13 +21,22 @@ export async function forwardAgentMessage(data: unknown, appId: string): Promise
     const { sender, message } = parsed.data;
     const createdAt = Number(message.create_time);
     if (!Number.isFinite(createdAt) || Math.abs(Date.now() - createdAt) > 300_000 || sender.tenant_key !== requiredAgentEnv("AGENT_FEISHU_TENANT_KEY")) return;
-    const content = z.object({ text: z.string().trim().min(1).max(8000) }).parse(JSON.parse(message.content));
-    const proof = signAgentEvent({ appId, tenantKey: sender.tenant_key, messageId: message.message_id, chatId: message.chat_id, openId: sender.sender_id.open_id, unionId: sender.sender_id.union_id?.trim() || undefined, text: content.text, receivedAt: createdAt }, agentSecret("AGENT_INGRESS_SECRET"));
+    let content: unknown;
+    try { content = JSON.parse(message.content); } catch { return; }
+    const text = z.object({ text: z.string().trim().min(1).max(8000) }).safeParse(content);
+    if (!text.success) return;
+    const event = eventSchema.safeParse({ appId, tenantKey: sender.tenant_key, messageId: message.message_id, chatId: message.chat_id, openId: sender.sender_id.open_id, unionId: sender.sender_id.union_id?.trim() || undefined, text: text.data.text, receivedAt: createdAt });
+    if (!event.success) return;
+    const proof = signAgentEvent(event.data, agentSecret("AGENT_INGRESS_SECRET"));
     const url = new URL("/internal/agent/v1/events", agentEndpoint("AGENT_SERVICE_URL"));
     const serviceSecret = agentSecret("AGENT_SERVICE_SECRET");
     pending += 1;
     const forwarding = postAgentJson(url, serviceSecret, { proof }, AbortSignal.timeout(5000))
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (error instanceof AgentError && ["DENIED", "INVALID", "LIMIT", "CONFLICT", "BUSY"].includes(error.code)) {
+          logger.warn("agent.ingress.rejected", { module: "agent", code: error.code });
+          return;
+        }
         blockedUntil = Date.now() + 10_000;
         logger.warn("agent.ingress.unavailable", { module: "agent", result: "skipped" });
       }).finally(() => { pending -= 1; });

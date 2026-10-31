@@ -792,3 +792,5 @@ Playwright 结果：
 - `tests/project-management-creation-drag-ui.spec.ts` 在 `1440x1000`、`393x851` 和 `360x851` 验证投入草稿跨行移动：默认一小时窄草稿可从中间跨行移动且起止时间不变；松手前预览的实际纵向位置跟随指针、人员仍保持原值；非法人员行和取消拖动恢复原值并清理高亮；有效落点更新表单与最终入库人员；边缘调整不产生跨行预览。继续运行既有 `project-management-ui-routes-responsive.spec.ts` 检查键盘跨行和快速创建流程。
 
 Agent 接收提示与 Markdown 回归：`npm run test:node` 验证卡片内容、模型推理字段不透传、慢身份校验不误触熔断及两条后台转发上限；`npm run test:e2e -- tests/agent-isolation.spec.ts` 在官方隔离数据库中验证旧版回复保留迁移、慢模型完成前创建卡片、重启后使用同一消息 ID 更新 Markdown、重复回调、目标签名与事务回滚、禁发/收件限制/停用、创建缺失 ID 和更新失败不补发、失败答复原位替换、撤权和配置 epoch。自动化使用模拟模型/投递或禁发路径，不联系真实飞书或模型 API。完成门禁仍为 `npm run check`、完整 `npm run test:e2e` 和部署构建；飞书客户端实际排版需在 dev 手动发送消息验收。
+
+Agent 通信隔离回归：`tests/agent-communication.node.ts` 随官方 Node 入口覆盖非法输入/个人拒绝不触发全局熔断、基础设施故障仍熔断、内部 HTTP 错误分类和脱敏、查询与回复独立限流、明确发送前拥塞的有界退避/取消，以及普通错误和不确定结果禁止重试。`tests/agent-isolation.spec.ts` 在隔离库和真实 loopback HTTP 中覆盖回复槽位拥塞时模型仍能完成、接收与最终回复重排后仅一次创建及同目标更新，以及重排后的撤权、epoch、次数和年龄限制。飞书传输全部 mock；已有真实发送/更新超时的 `UNCERTAIN` 回归继续保留。

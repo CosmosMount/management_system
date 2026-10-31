@@ -20,7 +20,7 @@ async function main() {
     oauthAppId: requiredAgentEnv("FEISHU_APP_ID"), tenantKey: requiredAgentEnv("AGENT_FEISHU_TENANT_KEY"),
     appOrigin: new URL(requiredAgentEnv("NEXT_PUBLIC_APP_URL")).origin,
   };
-  const server = createAgentServer({ secret: serviceSecret, path: "/internal/agent/v1/gateway", maxConcurrent: 2, enabled: agentEnabled, handle: (body) => handleAgentGateway(body, config) });
+  const server = createAgentServer({ secret: serviceSecret, path: "/internal/agent/v1/gateway", maxConcurrent: 2, maxConcurrentReplies: 1, enabled: agentEnabled, handle: (body) => handleAgentGateway(body, config) });
   const stop = () => { process.env.AGENT_ENABLED = "false"; server.close(() => { void prisma.$disconnect(); }); };
   process.once("SIGTERM", stop); process.once("SIGINT", stop);
   server.listen(3012, process.env.AGENT_LISTEN_HOST ?? "127.0.0.1");

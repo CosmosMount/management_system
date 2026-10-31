@@ -10,7 +10,7 @@ import { assertAgentDatabase, createAgentPool, migrateAgentDatabase } from "../l
 import { AgentStore, type StoredEvent } from "../lib/agent/store";
 import { AgentRuntime, type GatewayCall } from "../lib/agent/runtime";
 import { signAgentEvent, signAgentReplyTarget, verifyAgentEvent } from "../lib/agent/security";
-import { AgentError, actorSchema, readResultSchema, type AgentEvent } from "../lib/agent/contracts";
+import { AgentError, AgentNotStartedError, actorSchema, readResultSchema, type AgentEvent } from "../lib/agent/contracts";
 import { assertReadonlyBusinessDatabase, readonlyBusinessUrl } from "../lib/agent/readonly-database";
 import { createTask } from "./helpers/project-management-canvas-security-fixtures";
 import { ensureFallbackAdminFixture } from "./helpers/functional-fixtures";
@@ -70,7 +70,7 @@ async function recordReceipt(event: StoredEvent) {
   return target;
 }
 
-function mockFeishuTransport() {
+function mockFeishuTransport(internalOrigin?: string) {
   const originalFetch = globalThis.fetch;
   const saved = new Map<string, string | undefined>();
   const values = {
@@ -92,6 +92,7 @@ function mockFeishuTransport() {
   };
   globalThis.fetch = async (input, init) => {
     const url = String(input); const method = init?.method ?? "GET"; const body = String(init?.body);
+    if (internalOrigin && new URL(url).origin === internalOrigin) return originalFetch(input, init);
     calls.push({ url, method, body });
     if (url.endsWith("/auth/v3/app_access_token/internal")) {
       expect(JSON.parse(body).app_id).toBe(config.appId);
@@ -297,6 +298,79 @@ test("慢模型前创建一张卡片，重启 worker 后用同一消息 ID 更�
     expect(await businessSnapshot()).toEqual(baseline);
   } finally { feishu.restore(); }
 });
+
+test("网关回复拥塞不阻断模型执行，接收和最终回复安全重试后只创建并更新同一张卡片", async () => {
+  const baseline = await businessSnapshot();
+  let release = () => {}; let entered = () => {}; let held = Promise.resolve();
+  const server = createAgentServer({ secret, path: "/gateway", maxConcurrent: 2, maxConcurrentReplies: 1, enabled: () => true, handle: async (body) => {
+    if ((body as { proof?: string }).proof === "synthetic-held-reply") { entered(); await held; return { ok: true }; }
+    return handleAgentGateway(body, config);
+  } });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address(); if (!address || typeof address === "string") throw new Error("无法获取测试端口");
+  const url = new URL(`http://127.0.0.1:${address.port}/gateway`);
+  const feishu = mockFeishuTransport(url.origin);
+  const runtime = new AgentRuntime(store, (request, signal) => postAgentJson(url, secret, request, signal), async () => ({ content: "**拥塞后完成**" }), () => true);
+  try {
+    const first = newEvent();
+    for (const [index, kind] of (["RECEIPT", "FINAL"] as const).entries()) {
+      held = new Promise<void>((resolve) => { release = resolve; });
+      const started = new Promise<void>((resolve) => { entered = resolve; });
+      const blocker = postAgentJson(url, secret, { action: "reply", proof: "synthetic-held-reply" }, AbortSignal.timeout(15000));
+      try {
+        await started;
+        if (kind === "RECEIPT") {
+          await runtime.accept({ proof: first.proof });
+          const event = (await store.claimEvent())!;
+          await runtime.execute(event);
+          expect((await pool.query("SELECT state FROM agent_event WHERE id=$1", [event.id])).rows).toEqual([{ state: "COMPLETED" }]);
+        }
+        await pool.query("UPDATE agent_control SET last_reply_at=to_timestamp(0)");
+        await runtime.deliver();
+        expect((await pool.query("SELECT state,attempts FROM agent_reply WHERE kind=$1", [kind])).rows).toEqual([{ state: "READY", attempts: 1 }]);
+        expect(feishu.messages()).toHaveLength(index);
+      } finally { release(); await blocker; }
+      await pool.query("UPDATE agent_reply SET next_attempt_at=now() WHERE kind=$1", [kind]);
+      await pool.query("UPDATE agent_control SET last_reply_at=to_timestamp(0)");
+      await runtime.deliver();
+      expect((await pool.query("SELECT state,attempts FROM agent_reply WHERE kind=$1", [kind])).rows).toEqual([{ state: "SENT", attempts: 2 }]);
+      expect(feishu.messages()).toHaveLength(index + 1);
+    }
+    await drainReplies(runtime);
+    expect(feishu.messages().map((call) => call.method)).toEqual(["POST", "PATCH"]);
+    expect(feishu.messages()[1].url.endsWith("/im/v1/messages/om_agent_single_message")).toBe(true);
+    expect(feishu.messages()[1].body).toContain("拥塞后完成");
+    expect(await businessSnapshot()).toEqual(baseline);
+  } finally { release(); feishu.restore(); await new Promise<void>((resolve) => server.close(() => resolve())); }
+});
+
+for (const reason of ["permission", "epoch", "attempts", "age"] as const) {
+  test(`发送前拥塞重排后仍检查 ${reason}，失效或超限回复不发送`, async () => {
+    const first = newEvent(); const actor = await authorization(first.proof);
+    await pool.query("UPDATE agent_settings SET enabled=true,epoch=1");
+    await store.enqueue(first.event, first.proof, actor, 1);
+    let deliveries = 0;
+    const settings = new AgentSettings(pool, new AgentSecretBox(secret));
+    const runtime = new AgentRuntime(store, async (request) => {
+      if (request.action === "reply") { deliveries += 1; throw new AgentNotStartedError(); }
+      return gateway(request);
+    }, async () => ({ content: "unused" }), () => true, settings);
+    try {
+      await runtime.deliver();
+      expect((await pool.query("SELECT state,attempts FROM agent_reply")).rows).toEqual([{ state: "READY", attempts: 1 }]);
+      if (reason === "permission") await prisma.person.update({ where: { id: owner.person.id }, data: { status: "INACTIVE" } });
+      if (reason === "epoch") await pool.query("UPDATE agent_settings SET epoch=2");
+      if (reason === "age") await pool.query("UPDATE agent_reply SET created_at=now()-interval '4 minutes'");
+      for (let i = 0; i < 4; i += 1) {
+        await pool.query("UPDATE agent_reply SET next_attempt_at=now()");
+        await pool.query("UPDATE agent_control SET last_reply_at=to_timestamp(0)");
+        await runtime.deliver();
+      }
+      expect((await pool.query("SELECT state FROM agent_reply")).rows).toEqual([{ state: "CANCELED" }]);
+      expect(deliveries).toBe(reason === "attempts" ? 3 : 1);
+    } finally { if (reason === "permission") await prisma.person.update({ where: { id: owner.person.id }, data: { status: "ACTIVE" } }); }
+  });
+}
 
 test("回复不能越过发送中的接收提示，接收提示不确定时取消更新且不能回写旧租约", async () => {
   const first = newEvent(); const actor = await authorization(first.proof);
