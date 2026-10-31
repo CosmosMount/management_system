@@ -20,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus, PurchaseApprovalKind } from "@prisma/client";
 import { groupOrderAttachments } from "@/lib/order-attachments";
 import { routes } from "@/lib/routes";
 import {
@@ -39,7 +39,7 @@ export type OrderRow = {
   status: OrderStatus;
   teamApproved: boolean;
   techGroupApproved: boolean;
-  canApproveManagement: boolean;
+  purchaseApprovalKind: PurchaseApprovalKind | null;
   invoicePaths: string;
   invoicePath: string | null;
   listDocPath: string | null;
@@ -97,7 +97,6 @@ export function OrdersTable({
       <TableBody>
         {orders.map((order) => {
           const orderScope = { team: order.team, techGroup: order.techGroup };
-          const canApproveManagement = order.canApproveManagement;
 
           const attachments = groupOrderAttachments(order);
           const canViewAttachments = canViewReimbursementAttachments(
@@ -163,7 +162,7 @@ export function OrdersTable({
                       status={order.status}
                       order={orderScope}
                       userRoles={userRoles}
-                      canApproveManagement={canApproveManagement}
+                      purchaseApprovalKind={order.purchaseApprovalKind}
                       hasSignature={hasSignature}
                     />
                     <OrderReimbursementActions

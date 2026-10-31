@@ -20,6 +20,7 @@ import {
   validateSpreadsheetFile,
 } from "@/lib/spreadsheet-file";
 import { createAsyncOperationGeneration } from "@/lib/async-operation-generation";
+import { MAX_REIMBURSEMENT_LIST_ROWS } from "@/lib/constants";
 
 type Props = {
   open: boolean;
@@ -90,8 +91,8 @@ export function ProcurementItemsImportDialog({
 
     const total =
       mode === "append" ? existingItemCount + result.items.length : result.items.length;
-    if (total > 50) {
-      toast.error(`合并后超过 50 行上限（当前将变为 ${total} 行）`);
+    if (total > MAX_REIMBURSEMENT_LIST_ROWS) {
+      toast.error(`合并后超过 ${MAX_REIMBURSEMENT_LIST_ROWS} 行上限（当前将变为 ${total} 行）`);
       return;
     }
 
@@ -133,7 +134,7 @@ export function ProcurementItemsImportDialog({
         <DialogHeader>
           <DialogTitle>从 Excel 导入采购明细</DialogTitle>
           <DialogDescription>
-            支持 .xlsx / .xls，文件不超过 {SPREADSHEET_FILE_SIZE_LABEL}。加工费条目导入后仍需手动上传参考图片。
+            支持 .xlsx / .xls，最多 {MAX_REIMBURSEMENT_LIST_ROWS} 行，文件不超过 {SPREADSHEET_FILE_SIZE_LABEL}。加工费条目导入后仍需手动上传参考图片。
           </DialogDescription>
         </DialogHeader>
 

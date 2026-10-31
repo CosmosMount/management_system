@@ -536,7 +536,8 @@ npm run cron                   # 启动定时任务（独立进程）
 - 模板源文件：`templates/material-acceptance-list-source.docx`
 - 生成用 base 模板：`templates/material-acceptance-list-base.docx`（`npm run prepare:template` 产出）
 - 更新官方模板后运行：`npm run prepare:template`
-- 明细最多 50 行（与 Word 模板行数一致，超出会自动扩行直至该上限）
+- Excel 导入、订单校验和验收清单共用 200 行上限，Word 表格按实际明细自动扩行。
+- 报销实物照片通过“选择对应行号”批量勾选或输入行号范围，按当前保留的明细 ID 复用；选择其他照片组中的行会整组加入，防止引用断开；服务端拒绝不存在或循环的来源，复用行保存同一个 `photoPath`，无需新增数据库字段。Word 按照片路径合并展示，在图片下方标注对应行号；替换或删除明细后，只清理不再被保留明细引用的照片。
 
 ## 定时任务
 

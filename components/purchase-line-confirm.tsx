@@ -14,9 +14,11 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PurchasePhotoRowsDialog } from "@/components/purchase-photo-rows-dialog";
 import { IMAGE_UPLOAD_ACCEPT } from "@/lib/upload-accept";
 import { AttachmentFileLink } from "@/components/attachment-file-link";
 import { MAX_REIMBURSEMENT_LIST_ROWS } from "@/lib/constants";
+import { formatPhotoRowNumbers } from "@/lib/purchase-line-photos";
 import styles from "@/components/procurement/procurement-responsive.module.css";
 
 export type PurchaseLineItem = {
@@ -34,6 +36,7 @@ export type ConfirmedLineItem = {
   spec: string;
   quantity: number;
   lineTotal: number;
+  photoSourceId?: string;
 };
 
 type EditableLine = {
@@ -43,6 +46,7 @@ type EditableLine = {
   quantity: number;
   lineTotal: number;
   photoPath?: string | null;
+  photoSourceId?: string;
   isNew?: boolean;
 };
 
@@ -92,15 +96,21 @@ function createNewLine(): EditableLine {
 }
 
 function toEditableLines(items: PurchaseLineItem[]): EditableLine[] {
-  return items.map((item) => ({
-    id: item.id,
-    name: item.name,
-    spec: item.spec,
-    quantity: item.quantity,
-    lineTotal: Math.round(item.quantity * item.unitPrice * 100) / 100,
-    photoPath: item.photoPath,
-    isNew: false,
-  }));
+  const firstByPhoto = new Map<string, string>();
+  return items.map((item) => {
+    const photoSourceId = item.photoPath ? firstByPhoto.get(item.photoPath) : undefined;
+    if (item.photoPath && !photoSourceId) firstByPhoto.set(item.photoPath, item.id);
+    return {
+      id: item.id,
+      name: item.name,
+      spec: item.spec,
+      quantity: item.quantity,
+      lineTotal: Math.round(item.quantity * item.unitPrice * 100) / 100,
+      photoPath: item.photoPath,
+      photoSourceId,
+      isNew: false,
+    };
+  });
 }
 
 function toConfirmed(lines: EditableLine[]): ConfirmedLineItem[] {
@@ -110,6 +120,7 @@ function toConfirmed(lines: EditableLine[]): ConfirmedLineItem[] {
     spec: line.spec,
     quantity: line.quantity,
     lineTotal: line.lineTotal,
+    photoSourceId: line.photoSourceId,
   }));
 }
 
@@ -125,6 +136,7 @@ export function PurchaseLineConfirm({
   const [lines, setLines] = useState<EditableLine[]>(() =>
     toEditableLines(items),
   );
+  const [photoSelectionSource, setPhotoSelectionSource] = useState<string | null>(null);
   const onChangeRef = useRef(onChange);
   const itemsRevision = JSON.stringify(
     items.map(({ id, name, spec, quantity, unitPrice, photoPath }) => [
@@ -185,7 +197,21 @@ export function PurchaseLineConfirm({
 
   function removeLine(id: string) {
     if (!canRemove) return;
-    setLines((prev) => prev.filter((line) => line.id !== id));
+    setLines((prev) => prev.filter((line) => line.id !== id).map((line) =>
+      line.photoSourceId === id ? { ...line, photoSourceId: undefined } : line,
+    ));
+  }
+
+  function applyPhotoRows(sourceId: string, selectedIds: string[]) {
+    const selected = new Set(selectedIds);
+    setLines((prev) => prev.map((line) => {
+      if (line.id === sourceId) return { ...line, photoSourceId: undefined };
+      if (selected.has(line.id)) return { ...line, photoSourceId: sourceId };
+      if (line.photoSourceId === sourceId) return { ...line, photoSourceId: undefined };
+      return line;
+    }));
+    for (const id of selectedIds) onFieldChange?.(id, "photo");
+    setPhotoSelectionSource(null);
   }
 
   return (
@@ -219,16 +245,17 @@ export function PurchaseLineConfirm({
               <TableHead className="text-right">数量</TableHead>
               <TableHead className="text-right">行总价</TableHead>
               <TableHead className="text-right">单价</TableHead>
-              {showPhotoUpload && <TableHead>实物照片（每项一张）</TableHead>}
+              {showPhotoUpload && <TableHead>实物照片（可多行共用）</TableHead>}
               {allowRowEdit && editable ? <TableHead className="w-12" /> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((row) => (
+            {rows.map((row, rowIndex) => (
               <TableRow key={row.id}>
                 <TableCell data-wide data-label="物品">
                   {editable ? (
                     <div>
+                      {showPhotoUpload && <p className="mb-1 text-xs text-muted-foreground">第 {rowIndex + 1} 行</p>}
                       <Input
                         className="h-8 min-w-[8rem]"
                         id={`purchase-line-${row.id}-name`}
@@ -319,9 +346,20 @@ export function PurchaseLineConfirm({
                   ¥{row.unitPrice.toFixed(2)}
                 </TableCell>
                 {showPhotoUpload && (
-                  <TableCell data-wide data-label="实物照片（每项一张）">
-                    <div className="space-y-1">
-                      {row.photoPath ? (
+                  <TableCell data-wide data-label="实物照片（可多行共用）">
+                    <div className="min-w-0 space-y-2">
+                      {row.photoSourceId ? (
+                        <div className="space-y-2 rounded-lg border border-primary/20 bg-primary-soft p-2">
+                          <p className="text-sm">与第 {rows.findIndex((line) => line.id === row.photoSourceId) + 1} 行共用照片</p>
+                          <div className="flex flex-wrap gap-2">
+                            <Button type="button" size="sm" variant="outline" onClick={() => setPhotoSelectionSource(row.photoSourceId!)}>调整共用行</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => {
+                              patchLine(row.id, { photoSourceId: undefined });
+                              onFieldChange?.(row.id, "photo");
+                            }}>单独使用照片</Button>
+                          </div>
+                        </div>
+                      ) : row.photoPath ? (
                         <div className="space-y-1">
                           <p className="text-xs text-muted-foreground">
                             当前照片（每项仅一张，选择新文件将替换）
@@ -341,8 +379,9 @@ export function PurchaseLineConfirm({
                         name={`photo-${row.id}`}
                         type="file"
                         accept={IMAGE_UPLOAD_ACCEPT}
-                        className="h-8 w-auto min-w-[14rem]"
-                        required={!row.photoPath}
+                        className={`h-8 w-auto min-w-[14rem] ${row.photoSourceId ? "hidden" : ""}`}
+                        disabled={Boolean(row.photoSourceId)}
+                        required={!row.photoPath && !row.photoSourceId}
                         aria-invalid={Boolean(errors[row.id]?.photo)}
                         aria-describedby={errors[row.id]?.photo ? `purchase-line-${row.id}-photo-error` : undefined}
                         aria-label={
@@ -352,6 +391,18 @@ export function PurchaseLineConfirm({
                         }
                         onChange={() => onFieldChange?.(row.id, "photo")}
                       />
+                      {!row.photoSourceId && (
+                        <div className="max-w-72 space-y-1">
+                          <Button type="button" variant="outline" size="sm" aria-label={`选择第 ${rowIndex + 1} 行照片的对应行号`} onClick={() => setPhotoSelectionSource(row.id)}>
+                            选择对应行号
+                          </Button>
+                          {rows.some((line) => line.photoSourceId === row.id) && (
+                            <p className="whitespace-normal break-words text-xs text-muted-foreground">
+                              此图用于第 {formatPhotoRowNumbers(rows.flatMap((line, index) => line.id === row.id || line.photoSourceId === row.id ? [index + 1] : []))} 行
+                            </p>
+                          )}
+                        </div>
+                      )}
                       <FieldError id={`purchase-line-${row.id}-photo-error`} messages={errors[row.id]?.photo} className="mt-1" />
                     </div>
                   </TableCell>
@@ -375,6 +426,15 @@ export function PurchaseLineConfirm({
           </TableBody>
         </Table>
       </div>
+      {photoSelectionSource && (
+        <PurchasePhotoRowsDialog
+          key={photoSelectionSource}
+          rows={rows}
+          sourceId={photoSelectionSource}
+          onClose={() => setPhotoSelectionSource(null)}
+          onConfirm={(ids) => applyPhotoRows(photoSelectionSource, ids)}
+        />
+      )}
       <p className="text-right text-sm font-medium">
         合计：¥{grandTotal.toFixed(2)}
       </p>

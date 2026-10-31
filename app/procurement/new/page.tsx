@@ -22,7 +22,7 @@ export default async function ProcurementNewPage() {
   return (
     <>
       <ProcurementNewHeader />
-      <ProcurementPageLayout className="mx-0 max-w-4xl space-y-4">
+      <ProcurementPageLayout className="max-w-4xl space-y-4">
         {hasSignature ? (
           <ApplyForm hasSignature />
         ) : (
