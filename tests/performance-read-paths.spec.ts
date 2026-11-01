@@ -161,24 +161,28 @@ test("批量处理人查询保留角色范围、在职和撤权过滤及当前�
       ] },
     } });
     const base = { team: teamA, techGroup, initiatorName: "申请人", teamApproved: false, techGroupApproved: false };
+    const assignedOrders = await prisma.purchaseOrder.createManyAndReturn({ data: [
+      { orderNo: `PERF-FIN-A-${suffix}`, initiatorId: financeA.reimbursementUser.id, initiatorName: "申请人", team: teamA, techGroup, status: "PENDING_FINANCE_REVIEW", reimbursementAccountId: financeA.account.id },
+      { orderNo: `PERF-FIN-B-${suffix}`, initiatorId: financeA.reimbursementUser.id, initiatorName: "申请人", team: teamB, techGroup, status: "PENDING_FINANCE_REVIEW", reimbursementAccountId: financeB.account.id },
+    ] });
     const names = await resolveProcurementHandlerNames([
-      { ...base, id: "a", status: "PENDING_FINANCE_REVIEW" },
-      { ...base, id: "b", team: teamB, status: "PENDING_FINANCE_REVIEW" },
+      { ...base, id: assignedOrders[0].id, status: "PENDING_FINANCE_REVIEW" },
+      { ...base, id: assignedOrders[1].id, team: teamB, status: "PENDING_FINANCE_REVIEW" },
       { ...base, id: "teacher", status: "TEACHER_REVIEW" },
       { ...base, id: "own", status: "PENDING_APPLICANT_DOCS" },
       { ...base, id: managementOrder.id, status: "MANAGEMENT_REVIEW" },
       { ...base, id: "empty", team: "", status: "PENDING_FINANCE_REVIEW" },
     ]);
-    expect(names.get("a")!.split("、")).toContain("甲组报销员");
-    expect(names.get("b")!.split("、")).toContain("乙组报销员");
+    expect(names.get(assignedOrders[0].id)!.split("、")).toContain("甲组报销员");
+    expect(names.get(assignedOrders[1].id)!.split("、")).toContain("乙组报销员");
     expect(names.get("teacher")!.split("、")).toContain("指导老师");
-    expect(names.get("a")).not.toMatch(/乙组报销员|停用报销员|撤权报销员/);
-    expect(names.get("b")).not.toContain("甲组报销员");
+    expect(names.get(assignedOrders[0].id)).not.toMatch(/乙组报销员|停用报销员|撤权报销员/);
+    expect(names.get(assignedOrders[1].id)).not.toContain("甲组报销员");
     expect(names.get("own")).toBe("申请人");
     expect(names.get(managementOrder.id)).toBe("当前待审批");
-    expect(names.get("empty")).toBe("报销员");
+    expect(names.get("empty")).toBe("待采购人指定报销员");
   } finally {
-    await prisma.purchaseOrder.deleteMany({ where: { orderNo: `PERF-${suffix}` } });
+    await prisma.purchaseOrder.deleteMany({ where: { orderNo: { in: [`PERF-${suffix}`, `PERF-FIN-A-${suffix}`, `PERF-FIN-B-${suffix}`] } } });
     await prisma.userRole.deleteMany({ where: { accountId: { in: fixtureAccountIds } } });
   }
 });

@@ -1,5 +1,7 @@
 "use server";
 
+import { reimbursementAccountSelect } from "@/lib/procurement-reimburser";
+
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { mapOrderItems } from "@/lib/procurement-notification-contract";
@@ -61,7 +63,8 @@ function toOrderCardPayload(order: {
 function assertRejectPermission(
   status: OrderStatus,
   userRoles: Awaited<ReturnType<typeof getUserRoles>>,
-  scope: { team: string; techGroup: string },
+  scope: { team: string; techGroup: string; reimbursementOpenId?: string | null },
+  userOpenId: string,
 ): void {
   if (
     status === OrderStatus.MANAGEMENT_REVIEW ||
@@ -74,7 +77,7 @@ function assertRejectPermission(
   }
 
   if (status === OrderStatus.PENDING_FINANCE_REVIEW) {
-    if (!canRequestApplicantResubmit(status, userRoles, scope)) {
+    if (!canRequestApplicantResubmit(status, userRoles, scope, userOpenId)) {
       throw new Error("无驳回权限");
     }
     return;
@@ -99,14 +102,14 @@ export async function rejectProcurementOrder(input: {
   const userRoles = await getUserRoles(session.user.openId);
   const order = await prisma.purchaseOrder.findUnique({
     where: { id: orderId },
-    include: { items: true },
+    include: { items: true, reimbursementAccount: { select: reimbursementAccountSelect } },
   });
   if (!order) {
     throw new Error("订单不存在");
   }
 
-  const scope = { team: order.team, techGroup: order.techGroup };
-  assertRejectPermission(order.status, userRoles, scope);
+  const scope = { team: order.team, techGroup: order.techGroup, reimbursementOpenId: order.reimbursementAccount?.person?.status === "ACTIVE" ? order.reimbursementAccount.reimbursementUser?.openId : null };
+  assertRejectPermission(order.status, userRoles, scope, session.user.openId);
 
   const user = await prisma.user.findUnique({
     where: { openId: session.user.openId },
@@ -199,7 +202,7 @@ export async function rejectProcurementOrder(input: {
       await prisma.$transaction(async (tx) => {
         await lockActiveProcurementUserTx(tx, session.user.openId);
         const locked = await tx.purchaseOrder.updateMany({
-          where: { id: orderId, status: order.status },
+          where: { id: orderId, status: order.status, reimbursementAccountId: order.reimbursementAccountId, updatedAt: order.updatedAt },
           data: {
             status: OrderStatus.REIMBURSEMENT_CLOSED,
             reimbursementClosedAt: new Date(),
@@ -230,7 +233,7 @@ export async function rejectProcurementOrder(input: {
       await prisma.$transaction(async (tx) => {
         await lockActiveProcurementUserTx(tx, session.user.openId);
         const locked = await tx.purchaseOrder.updateMany({
-          where: { id: orderId, status: order.status },
+          where: { id: orderId, status: order.status, reimbursementAccountId: order.reimbursementAccountId, updatedAt: order.updatedAt },
           data: {
             status: OrderStatus.PENDING_APPLICANT_DOCS,
             screenshotPath: null,

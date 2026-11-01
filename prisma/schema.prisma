@@ -319,6 +319,7 @@ model Account {
   techGroupApprovedOrders   PurchaseOrder[]               @relation("PurchaseOrderTechGroupApprover")
   purchaseApprovals         PurchaseApproval[]
   closedReimbursements      PurchaseOrder[]               @relation("PurchaseOrderReimbursementCloser")
+  assignedReimbursements    PurchaseOrder[]               @relation("PurchaseOrderReimburser")
   notificationPreferences   NotificationPreference[]
   createdReminderSettings  ProjectManagementReminderSetting[] @relation("ReminderSettingCreatedBy")
   updatedReminderSettings  ProjectManagementReminderSetting[] @relation("ReminderSettingUpdatedBy")
@@ -535,6 +536,9 @@ model PurchaseOrder {
   purchaseApprovals          PurchaseApproval[]
   purchaseApprovedAt         DateTime?      @db.Timestamptz(6)
   reimbursementStartedAt     DateTime?      @db.Timestamptz(6)
+  receiptConfirmedAt         DateTime?      @db.Timestamptz(6)
+  reimbursementAccountId     String?
+  reimbursementAccount       Account?       @relation("PurchaseOrderReimburser", fields: [reimbursementAccountId], references: [id], onDelete: Restrict)
   reimbursementClosedAt      DateTime?      @db.Timestamptz(6)
   reimbursementClosedById    String?
   reimbursementClosedBy      Account?       @relation("PurchaseOrderReimbursementCloser", fields: [reimbursementClosedById], references: [id], onDelete: Restrict)
@@ -557,6 +561,7 @@ model PurchaseOrder {
   @@index([teamApproverAccountId])
   @@index([techGroupApproverAccountId])
   @@index([status, purchaseApprovedAt])
+  @@index([reimbursementAccountId, status])
 }
 
 model PurchaseApproval {

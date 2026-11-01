@@ -142,7 +142,7 @@ test("停用人员不能写采购或接收订单通知，但历史订单仍保�
   await expect(
     ensureProcurementOrderEditableDraft(order.id, openId),
   ).rejects.toThrow("人员已停用，无法执行采购操作");
-  await expect(confirmProcurementByOpenId(openId, order.id)).rejects.toThrow(
+  await expect(confirmProcurementByOpenId(openId, order.id, true, order.totalPrice)).rejects.toThrow(
     "人员已停用，无法执行采购操作",
   );
   await expect(approveProcurementByOpenId(openId, order.id)).rejects.toThrow(
@@ -547,7 +547,7 @@ test("停用人员的采购页面只读且隐藏所有写入口", async ({
     "提交申请",
     "修改清单",
     "上传凭证",
-    "确认报销",
+    "确认收款",
     "催促采购人上传凭证",
     "催促当前审批人",
   ]) {

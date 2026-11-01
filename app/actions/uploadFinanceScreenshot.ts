@@ -1,5 +1,7 @@
 "use server";
 
+import { reimbursementAccountSelect } from "@/lib/procurement-reimburser";
+
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { OrderStatus } from "@prisma/client";
@@ -40,14 +42,14 @@ export async function uploadFinanceScreenshot(formData: FormData) {
 
   const order = await prisma.purchaseOrder.findUnique({
     where: { id: orderId },
-    include: { items: true },
+    include: { items: true, reimbursementAccount: { select: reimbursementAccountSelect } },
   });
   if (!order) {
     throw new Error("订单不存在");
   }
 
-  const scope = { team: order.team, techGroup: order.techGroup };
-  if (!canUploadFinanceScreenshot(order.status, userRoles, scope)) {
+  const scope = { team: order.team, techGroup: order.techGroup, reimbursementOpenId: order.reimbursementAccount?.person?.status === "ACTIVE" ? order.reimbursementAccount.reimbursementUser?.openId : null };
+  if (!canUploadFinanceScreenshot(order.status, userRoles, scope, session.user.openId)) {
     throw new Error("无报销操作权限");
   }
 
@@ -70,7 +72,7 @@ export async function uploadFinanceScreenshot(formData: FormData) {
     updated = await prisma.$transaction(async (tx) => {
       await lockActiveProcurementUserTx(tx, session.user.openId);
       const locked = await tx.purchaseOrder.updateMany({
-        where: { id: orderId, status: order.status },
+        where: { id: orderId, status: order.status, reimbursementAccountId: order.reimbursementAccountId, updatedAt: order.updatedAt },
         data: {
           screenshotPath,
           status: OrderStatus.PENDING_APPLICANT_CONFIRM,
@@ -92,6 +94,9 @@ export async function uploadFinanceScreenshot(formData: FormData) {
           initiatorName: record.initiatorName,
           totalPrice: record.totalPrice,
           status: record.status,
+          statusEnteredAt: record.statusEnteredAt,
+          operatorName: session.user.name ?? "报销员",
+          actionSummary: "已上传报销截图，请采购人在款项实际到账后确认收款",
           team: record.team,
           techGroup: record.techGroup,
           items: mapOrderItems(order.items),

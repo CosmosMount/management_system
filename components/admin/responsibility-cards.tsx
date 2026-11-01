@@ -57,7 +57,7 @@ export function TeamResponsibilitiesCard(props: ResponsibilityCardProps) {
       <CardHeader>
         <CardTitle role="heading" aria-level={2}>车组职责配置</CardTitle>
         <CardDescription>
-          为每个车组指定报销车组组长与报销员；用户需已同步报销资料。
+          为每个车组指定报销车组组长；报销员由采购人在订单中自行指定。
         </CardDescription>
       </CardHeader>
       <CardContent className="min-w-0">
@@ -67,7 +67,6 @@ export function TeamResponsibilitiesCard(props: ResponsibilityCardProps) {
               <TableRow>
                 <TableHead>车组</TableHead>
                 <TableHead>报销车组组长</TableHead>
-                <TableHead>报销员</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -80,18 +79,6 @@ export function TeamResponsibilitiesCard(props: ResponsibilityCardProps) {
                       scopeKind="team"
                       role="TEAM_ADMIN"
                       entries={responsibilitiesFor(responsibilities, "TEAM_ADMIN", team)}
-                      pending={pending}
-                      run={run}
-                      onAdd={onAdd}
-                      onRemove={onRemove}
-                    />
-                  </TableCell>
-                  <TableCell data-label="报销员" data-stack>
-                    <ResponsibilityCell
-                      scope={team}
-                      scopeKind="team"
-                      role="FINANCE"
-                      entries={responsibilitiesFor(responsibilities, "FINANCE", team)}
                       pending={pending}
                       run={run}
                       onAdd={onAdd}

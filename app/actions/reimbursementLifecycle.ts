@@ -2,6 +2,7 @@
 
 import { revalidateProcurement } from "@/lib/revalidate";
 import { auth } from "@/lib/auth";
+import { reimburserInputSchema, saveProcurementReimburser, type ReimburserInput } from "@/lib/procurement-reimburser";
 import { OrderStatus } from "@prisma/client";
 import { z } from "zod";
 import { lockActiveProcurementUserTx, requireActiveProcurementUser } from "@/lib/active-account";
@@ -20,60 +21,46 @@ const closeSchema = z.object({
   reason: z.string().trim().min(1, "请填写关闭原因").max(500),
 });
 
-export async function startReimbursement(inputOrderId: string) {
+export async function saveReimbursementAssignee(input: ReimburserInput) {
   const session = await auth();
   if (!session?.user?.openId) throw new Error("未登录");
-  const parsedOrderId = orderIdSchema.safeParse(inputOrderId);
-  if (!parsedOrderId.success) throw new Error("订单参数无效");
-  const orderId = parsedOrderId.data;
-  const openId = session.user.openId;
-  await requireActiveProcurementUser(openId);
+  const parsed = reimburserInputSchema.safeParse(input);
+  if (!parsed.success) throw new Error("请选择报销员并确认订单信息有效");
   const context = await getNotificationContext();
-  await withActionLogging({
-    event: "procurement.reimbursement.start",
-    module: "procurement",
-    action: "startReimbursement",
-    actorOpenId: openId,
-    actorName: session.user.name ?? "",
-    entityType: "PurchaseOrder",
-    entityId: orderId,
-  }, async () => prisma.$transaction(async (tx) => {
-    await lockActiveProcurementUserTx(tx, openId);
-    const order = await tx.purchaseOrder.findUnique({
-      where: { id: orderId }, include: { items: true, initiator: { select: { openId: true } } },
-    });
-    if (!order) throw new Error("订单不存在");
-    if (order.initiator.openId !== openId) throw new Error("只有采购申请人可以发起报销");
-    if (order.status !== OrderStatus.PURCHASE_APPROVED || !order.purchaseApprovedAt) {
-      throw new Error("采购尚未通过或报销流程已处理");
-    }
-    const changed = await tx.purchaseOrder.updateMany({
-      where: { id: orderId, status: OrderStatus.PURCHASE_APPROVED },
-      data: {
-        status: OrderStatus.PENDING_APPLICANT_DOCS,
-        reimbursementStartedAt: new Date(),
-        ...stepTimerResetFields(),
-      },
-    });
-    if (changed.count !== 1) throw new Error("订单状态已更新，请刷新后重试");
-    const updated = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } });
-    await enqueueOrderNotificationTx(tx, orderNotificationEventKey(updated), {
-      id: updated.id,
-      orderNo: updated.orderNo,
-      initiatorName: updated.initiatorName,
-      totalPrice: updated.totalPrice,
-      status: updated.status,
-      statusEnteredAt: updated.statusEnteredAt,
-      team: updated.team,
-      techGroup: updated.techGroup,
-      operatorName: session.user.name ?? updated.initiatorName,
-      actionSummary: "已发起报销，请上传发票和实物照片",
-      items: mapOrderItems(order.items),
-    }, context);
-  }));
+  const result = await withActionLogging({
+    event: parsed.data.start ? "procurement.reimbursement.start" : "procurement.reimburser.assign",
+    module: "procurement", action: "saveReimbursementAssignee",
+    actorOpenId: session.user.openId, actorName: session.user.name ?? "",
+    entityType: "PurchaseOrder", entityId: parsed.data.orderId,
+  }, () => saveProcurementReimburser(session.user.openId, parsed.data, context));
   drainNotificationOutboxSoon();
-  revalidateProcurement(orderId);
-  return { id: orderId };
+  revalidateProcurement(result.id);
+  return result;
+}
+
+export async function searchReimbursementAssignees(input: { orderId: string; query?: string; offset?: number; ids?: string[] }) {
+  const session = await auth();
+  if (!session?.user?.openId) throw new Error("未登录");
+  await requireActiveProcurementUser(session.user.openId);
+  const parsed = z.object({
+    orderId: z.string().uuid(), query: z.string().trim().max(100).default(""),
+    offset: z.number().int().min(0).max(100000).default(0), ids: z.array(z.string().uuid()).max(1).optional(),
+  }).safeParse(input);
+  if (!parsed.success) throw new Error("查询参数无效");
+  const { orderId, query, offset, ids } = parsed.data;
+  const order = await prisma.purchaseOrder.findUnique({ where: { id: orderId }, include: { initiator: true } });
+  if (!order || order.initiator.openId !== session.user.openId) throw new Error("只有采购人可以指定报销员");
+  const users = await prisma.user.findMany({
+    where: {
+      ...(ids ? { accountId: { in: ids } } : { name: { contains: query, mode: "insensitive" } }),
+      account: { person: { status: "ACTIVE" }, identities: { some: { provider: "FEISHU", tenantId: "default", openId: { not: null } } } },
+    },
+    select: { accountId: true, name: true, openId: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }], skip: offset, take: 51,
+  });
+  return { items: users.slice(0, 50).map((user) => ({
+    id: user.accountId!, name: user.name, isSelf: user.openId === session.user.openId,
+  })), hasMore: users.length > 50 };
 }
 
 export async function closeReimbursement(input: { orderId: string; reason: string }) {

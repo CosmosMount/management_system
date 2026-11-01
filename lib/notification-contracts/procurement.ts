@@ -59,6 +59,7 @@ export const orderOutboxPayloadSchema = z.discriminatedUnion("kind", [
     kind: z.literal("order"),
     order: procurementOrderPayloadSchema,
     expectedStatusEnteredAt: z.string().datetime().nullable().optional(),
+    expectedReimbursementAccountId: z.string().nullable().optional(),
     appOrigin: appOriginSchema,
   }),
   z.object({
@@ -110,6 +111,7 @@ export type OrderOutboxPayload =
       kind: "order";
       order: OrderCardPayload;
       expectedStatusEnteredAt?: string | null;
+      expectedReimbursementAccountId?: string | null;
       appOrigin?: string | null;
     }
   | {

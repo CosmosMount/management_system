@@ -87,7 +87,7 @@ test("采购看板状态分布与通知使用相同的责任人文案", () => {
   );
 
   expect(data.statusDistribution.map((slice) => slice.label).sort()).toEqual(
-    ["待申请人上传凭证", "待报销员处理", "待申请人确认"].sort(),
+    ["待申请人上传凭证", "待报销员处理", "待采购人确认收款"].sort(),
   );
   expect(data.delayRanking.map((row) => row.sublabel).join("\n")).toContain(
     "待报销员处理 · 处理人：当前处理人",

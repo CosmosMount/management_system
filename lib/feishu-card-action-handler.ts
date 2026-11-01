@@ -29,6 +29,7 @@ type CardActionPayload = {
 
 type CardActionValue = {
   action?: string;
+  totalPrice?: unknown;
   orderId?: string;
   order_id?: string;
 };
@@ -306,12 +307,19 @@ export async function handleFeishuCardAction(
   }
 
   if (action === "procurement_confirm_reimbursement") {
+    return cardToast("info", "请打开订单，在款项实际到账后点击「确认收款」");
+  }
+
+  if (action === "procurement_confirm_receipt") {
     const order = await prisma.purchaseOrder.findUnique({
       where: { id: orderId },
-      select: { status: true },
+      select: { status: true, initiator: { select: { openId: true } } },
     });
     if (!order) {
       return cardToast("error", "订单不存在");
+    }
+    if (order.initiator.openId !== openId) {
+      return cardToast("error", "只有采购人可以确认收款");
     }
     if (order.status !== "PENDING_APPLICANT_CONFIRM") {
       const message = "该确认卡片已失效，请打开系统查看最新状态";
@@ -323,7 +331,9 @@ export async function handleFeishuCardAction(
         "PENDING_APPLICANT_CONFIRM",
       );
     }
-    const result = await confirmProcurementByOpenId(openId, orderId);
+    const amount = parseActionValue(data.action?.value)?.totalPrice;
+    const expectedTotalPrice = typeof amount === "number" || (typeof amount === "string" && amount.trim()) ? Number(amount) : undefined;
+    const result = await confirmProcurementByOpenId(openId, orderId, true, expectedTotalPrice, "FEISHU");
     return respondWithProcessedCard(
       "success",
       result.message,

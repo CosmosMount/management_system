@@ -60,6 +60,7 @@ import {
 
 type Props = {
   orderId: string;
+  totalPrice: number;
   items: PurchaseLineItem[];
   status: OrderStatus;
   orderScope: OrderScope;
@@ -76,6 +77,7 @@ type Props = {
 
 export function OrderReimbursementActions({
   orderId,
+  totalPrice,
   items,
   status,
   orderScope,
@@ -106,11 +108,13 @@ export function OrderReimbursementActions({
     status,
     userRoles,
     orderScope,
+    userOpenId,
   );
   const showFinanceResubmit = canRequestApplicantResubmit(
     status,
     userRoles,
     orderScope,
+    userOpenId,
   );
   const showConfirm = canConfirmReimbursement(
     status,
@@ -187,6 +191,7 @@ export function OrderReimbursementActions({
         <div id="confirm">
           <ConfirmReimbursementDialog
           orderId={orderId}
+          totalPrice={totalPrice}
           items={items}
           loading={loading}
           setLoading={setLoading}
@@ -525,24 +530,27 @@ function ApplicantDocsDialog({
 
 function ConfirmReimbursementDialog({
   orderId,
+  totalPrice,
   items,
   loading,
   setLoading,
   onDone,
 }: {
   orderId: string;
+  totalPrice: number;
   items: PurchaseLineItem[];
   loading: boolean;
   setLoading: (v: boolean) => void;
   onDone: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState({ totalPrice, items });
 
   async function handleConfirm() {
     setLoading(true);
     try {
-      await confirmReimbursement(orderId);
-      toast.success("已确认，报销流程完成");
+      await confirmReimbursement(orderId, true, confirmation.totalPrice);
+      toast.success("已确认收款，报销流程完成");
       setOpen(false);
       onDone();
     } catch (err) {
@@ -553,22 +561,27 @@ function ConfirmReimbursementDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(next) => {
+      if (loading) return;
+      if (next) setConfirmation({ totalPrice, items });
+      setOpen(next);
+    }}>
       <DialogTrigger
-        render={<Button size="sm">确认报销</Button>}
+        render={<Button size="sm" disabled={loading}>确认收款</Button>}
       />
       <DialogContent className={procurementDialogContentClass}>
         <DialogHeader className={procurementDialogHeaderClass}>
           <DialogTitle className={procurementDialogTitleClass}>
-            确认报销
+            确认收款
           </DialogTitle>
           <DialogDescription className={procurementDialogDescriptionClass}>
-            请核对以下采购明细价格，确认无误后完成报销
+            请核对以下报销金额，并确认款项已全部实际到账。尚未到账时请关闭此窗口，收到款项后再确认。
           </DialogDescription>
         </DialogHeader>
-        <PurchaseLineConfirm items={items} />
+        <p className="text-sm font-medium tabular-nums">本次确认收款金额：¥{confirmation.totalPrice.toFixed(2)}</p>
+        <PurchaseLineConfirm items={confirmation.items} />
         <Button disabled={loading} onClick={handleConfirm}>
-          确认无误，完成报销
+          {loading ? "确认中…" : "确认已收款，完成报销"}
         </Button>
       </DialogContent>
     </Dialog>
@@ -610,7 +623,7 @@ function FinanceScreenshotDialog({
       const formData = new FormData(form);
       formData.set("orderId", orderId);
       await uploadFinanceScreenshot(formData);
-      toast.success("截图已上传，已通知采购人确认");
+      toast.success("截图已上传，等待采购人确认收款");
       setOpen(false);
       onDone();
     } catch (err) {

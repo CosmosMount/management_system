@@ -7,6 +7,7 @@ export type UserRoleRecord = {
 };
 
 export type OrderScope = {
+  reimbursementOpenId?: string | null;
   team: string;
   techGroup: string;
 };
@@ -135,15 +136,12 @@ export function canSupplementApplicantDocs(
 
 export function canUploadFinanceScreenshot(
   status: OrderStatus,
-  userRoles: UserRoleRecord[],
+  _userRoles: UserRoleRecord[],
   order: OrderScope,
+  userOpenId?: string,
 ): boolean {
-  return (
-    status === "PENDING_FINANCE_REVIEW" &&
-    userRoles.some(
-      (r) => r.role === "FINANCE" && r.team === order.team,
-    )
-  );
+  return status === "PENDING_FINANCE_REVIEW" &&
+    !!userOpenId && userOpenId === order.reimbursementOpenId;
 }
 
 export function canConfirmReimbursement(
@@ -171,9 +169,7 @@ export function canNotifyProcurementApprover(
 ): boolean {
   if (status === "PENDING_APPLICANT_DOCS") {
     if (isSuperAdmin(userRoles)) return true;
-    return userRoles.some(
-      (r) => r.role === "FINANCE" && r.team === order.team,
-    );
+    return !!userOpenId && userOpenId === order.reimbursementOpenId;
   }
 
   const remindableStatuses: OrderStatus[] = [
@@ -190,7 +186,7 @@ export function canNotifyProcurementApprover(
   );
 }
 
-/** 报销相关附件：采购人、对应车组报销员、超级管理员可查看 */
+/** 报销相关附件：采购人、采购人指定的报销员、超级管理员可查看 */
 export function canViewReimbursementAttachments(
   status: OrderStatus,
   userRoles: UserRoleRecord[],
@@ -209,9 +205,7 @@ export function canViewReimbursementAttachments(
   }
   if (isOrderInitiator(userOpenId, initiatorOpenId)) return true;
   if (isSuperAdmin(userRoles)) return true;
-  return userRoles.some(
-    (r) => r.role === "FINANCE" && r.team === order.team,
-  );
+  return !!userOpenId && userOpenId === order.reimbursementOpenId;
 }
 
 export function isSuperAdmin(userRoles: UserRoleRecord[]): boolean {
@@ -243,25 +237,23 @@ export function canRejectProcurementOrder(
   status: OrderStatus,
   userRoles: UserRoleRecord[],
   order: OrderScope,
+  userOpenId?: string,
 ): boolean {
   return (
     canRejectProcurement(status, userRoles, order) ||
-    canRequestApplicantResubmit(status, userRoles, order)
+    canRequestApplicantResubmit(status, userRoles, order, userOpenId)
   );
 }
 
 /** 报销员要求采购人重新提交凭证 */
 export function canRequestApplicantResubmit(
   status: OrderStatus,
-  userRoles: UserRoleRecord[],
+  _userRoles: UserRoleRecord[],
   order: OrderScope,
+  userOpenId?: string,
 ): boolean {
-  return (
-    status === "PENDING_FINANCE_REVIEW" &&
-    userRoles.some(
-      (r) => r.role === "FINANCE" && r.team === order.team,
-    )
-  );
+  return status === "PENDING_FINANCE_REVIEW" &&
+    !!userOpenId && userOpenId === order.reimbursementOpenId;
 }
 
 export const statusLabels: Record<OrderStatus, string> = {
@@ -271,7 +263,7 @@ export const statusLabels: Record<OrderStatus, string> = {
   PURCHASE_APPROVED: "采购已通过·待发起报销",
   PENDING_APPLICANT_DOCS: "待申请人上传凭证",
   PENDING_FINANCE_REVIEW: "待报销员处理",
-  PENDING_APPLICANT_CONFIRM: "待申请人确认",
+  PENDING_APPLICANT_CONFIRM: "待采购人确认收款",
   COMPLETED: "已完成",
   REJECTED: "已驳回",
   REIMBURSEMENT_CLOSED: "报销已关闭",
@@ -308,7 +300,6 @@ export const roleLabels: Record<UserRoleType, string> = {
 /** 订单处于该状态时，应私信通知的审批角色（管理审核单独处理） */
 export const statusApproverRole: Partial<Record<OrderStatus, UserRoleType>> = {
   TEACHER_REVIEW: "TEACHER",
-  PENDING_FINANCE_REVIEW: "FINANCE",
 };
 
 export function formatRoleLabel(record: UserRoleRecord): string {

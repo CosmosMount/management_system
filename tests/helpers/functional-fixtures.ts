@@ -281,6 +281,7 @@ export async function prepareFunctionalFixtures(
       data: {
         orderNo,
         initiatorId: initiator.id,
+        reimbursementAccountId: adminIdentity.account.id,
         initiatorName: FALLBACK_NORMAL_NAME,
         team: "英雄",
         techGroup: "电控",

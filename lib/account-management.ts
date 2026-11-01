@@ -304,6 +304,7 @@ export async function assignReimbursementRole(
   actorAccountId: string,
   input: AssignReimbursementRoleInput,
 ) {
+  if (input.role === "FINANCE") throw new Error("报销员由采购人在订单中自行指定");
   return prisma.$transaction(async (tx) => {
     await lockFeishuContactSyncTx(tx);
     await lockAccountPeople(tx, [actorAccountId, input.targetAccountId]);

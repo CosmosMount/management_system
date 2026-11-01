@@ -1,3 +1,4 @@
+import { reimbursementAccountSelect } from "@/lib/procurement-reimburser";
 import { notFound } from "next/navigation";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { auth } from "@/lib/auth";
@@ -84,7 +85,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
     include: {
       items: true,
       purchaseApprovals: true,
-      initiator: { select: { openId: true } },
+      reimbursementAccount: { select: reimbursementAccountSelect }, initiator: { select: { openId: true } },
     },
   });
 
@@ -103,7 +104,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const orderScope = { team: order.team, techGroup: order.techGroup };
+  const orderScope = { team: order.team, techGroup: order.techGroup, reimbursementOpenId: order.reimbursementAccount?.person?.status === "ACTIVE" ? order.reimbursementAccount.reimbursementUser?.openId : null };
   const currentApprovals = order.purchaseApprovals.filter(
     (approval) => approval.round === order.purchaseApprovalRound,
   );
@@ -198,6 +199,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                 ) : null}
                 <OrderReimbursementActions
                   orderId={order.id}
+                  totalPrice={order.totalPrice}
                   items={order.items.map((item) => ({
                     id: item.id,
                     name: item.name,
@@ -219,6 +221,8 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                   rejectedAt={order.rejectedAt}
                 />
                 <ReimbursementLifecycleActions
+                  updatedAt={order.updatedAt.toISOString()}
+                  reimbursementAccountId={order.reimbursementAccountId}
                   orderId={order.id}
                   status={order.status}
                   userOpenId={actionOpenId}
@@ -285,9 +289,14 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 [overflow-wrap:anywhere] sm:grid-cols-3 xl:grid-cols-6">
               {[
                 ["发起人", order.initiatorName],
+                ["报销员", order.reimbursementAccount?.reimbursementUser
+                  ? `${order.reimbursementAccount.reimbursementUser.name}${order.reimbursementAccount.person?.status === "ACTIVE" ? "" : "（已停用）"}`
+                  : ["PURCHASE_APPROVED", "PENDING_APPLICANT_DOCS", "PENDING_FINANCE_REVIEW"].includes(order.status) ? "待采购人指定" : "未指定"],
                 ["车组", order.team],
                 ["技术组", order.techGroup],
                 ["总价", `¥${order.totalPrice.toFixed(2)}`],
+                ["收款确认时间", order.receiptConfirmedAt?.toLocaleString("zh-CN") ??
+                  (order.status === "COMPLETED" ? "历史订单未记录" : "尚未确认收款")],
                 ["创建时间", order.createdAt.toLocaleString("zh-CN")],
                 ["更新时间", order.updatedAt.toLocaleString("zh-CN")],
               ].map(([label, value]) => (

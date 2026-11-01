@@ -120,6 +120,9 @@ test("采购管理审核和老师审核能通过 UI 推进状态", async ({
   await loginAsNormalUser(context, baseURL, normalAuth);
   await page.goto(`/procurement/${fixtures.reviewOrderId}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "发起报销" }).click();
+  await page.getByRole("combobox", { name: "报销员", exact: true }).fill(normalAuth.name);
+  await page.getByRole("option", { name: `${normalAuth.name}（自己）`, exact: true }).click();
+  await page.getByRole("button", { name: "确认发起报销", exact: true }).click();
   await expect.poll(async () => (await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: fixtures.reviewOrderId } })).status)
     .toBe("PENDING_APPLICANT_DOCS");
   await expectHealthyPage(page);
@@ -865,11 +868,11 @@ test("采购报销链路可上传凭证、财务截图并由申请人确认完�
   await page.goto(`/procurement/${fixtures.reimbursementOrderId}`, {
     waitUntil: "networkidle",
   });
-  await page.getByRole("button", { name: "确认报销" }).click();
-  const confirmDialog = page.getByRole("dialog", { name: "确认报销" });
+  await page.getByRole("button", { name: "确认收款" }).click();
+  const confirmDialog = page.getByRole("dialog", { name: "确认收款" });
   await expect(confirmDialog).toBeVisible();
   await confirmDialog
-    .getByRole("button", { name: "确认无误，完成报销" })
+    .getByRole("button", { name: "确认已收款，完成报销" })
     .click();
 
   await expect
@@ -889,7 +892,7 @@ test("采购报销链路可上传凭证、财务截图并由申请人确认完�
       ]);
       return { status: order.status, outboxCount };
     })
-    .toEqual({ status: "COMPLETED", outboxCount: 2 });
+    .toEqual({ status: "COMPLETED", outboxCount: 3 });
   await expectHealthyPage(page);
 });
 
