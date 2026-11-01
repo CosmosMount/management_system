@@ -43,6 +43,8 @@
 | 认证 | Auth.js v5（飞书 OAuth） |
 | 定时任务 | node-cron（`scripts/cron.ts`，独立进程） |
 
+共享样式通过 `lib/utils.ts` 的 `cn` 合并；其中为 `app/globals.css` 的 `--text-13` 注册字号规则，确保 `text-13` 与文字颜色分别合并。所有实心主色按钮沿用 `bg-primary text-primary-foreground` 的蓝底白字，包括小号、悬停、焦点和禁用状态。
+
 ## 架构
 
 ```
@@ -142,6 +144,10 @@ Auth.js 使用飞书 OAuth。认证配置与完整登录副作用拆分如下：
 
 `Account + AccountIdentity` 是两个业务域共同的账号底座；`Person` 承载项目成员资料，`User` 通过唯一、非空 `accountId` 保留采购订单关系。飞书 `unionId` 优先作为 `providerSubject`，无 `unionId` 时使用 `open:<openId>`。身份解析与报销 User 协调在同一事务中按 `accountId → unionId → openId` 查找；`openId` 轮换会更新原 Identity 和 User，候选指向不同账号或重复 Identity 时硬失败并写脱敏审计，不按姓名自动合并。`lib/project-management/identity/index.ts` 保留稳定公共出口；公共身份类型与错误、飞书身份解析、当前 Actor 解析、历史身份回填及共享常量/脱敏 helper 分别位于内部 `identity-types.ts`、`feishu-identity.ts`、`identity-actor.ts`、`identity-backfill.ts` 和 `identity-support.ts`。账号级项目访问禁用字段和 Proxy/Actor gate 已删除；项目可见性与写权限继续由系统角色、TaskMember、`taskReadableWhere` 和各 action 授权规则服务端执行。
 
+订单通过可空的 `PurchaseOrder.reimbursementAccountId` 关联指定报销员的稳定账号；采购人发起报销时必须手动选择有效在职成员，可以选择自己。采购人在待上传凭证或待报销员处理阶段可以更换，服务端以订单版本保护并发，指定结果与领域审计、适用的 outbox 在同一事务写入。附件、上传截图、退回凭证、待办和收件人使用当前指定账号，不按车组角色回退。迁移不自动分配历史订单，历史未指定订单需采购人补选。
+
+`PENDING_APPLICANT_CONFIRM` 表示等待采购人确认款项全部到账。`confirmProcurementByOpenId` 在事务中锁定在职采购人与订单，复核归属、状态、完整凭证及用户确认的金额后，原子写入 `receiptConfirmedAt`、`COMPLETED`、`procurement.receipt.confirmed` 审计及完成通知 outbox。确认结果幂等；采购人可以同时为报销员，其他人（含超管）不能代确认。新迁移不回填历史完成订单的收款时间，详情明确显示历史未记录。
+
 账号与权限后台采用三块职责管理：车组职责、技术组职责以及用户与角色。职责矩阵独立读取全部有效报销角色，不受下方账号列表分页影响；当前成员列表、职责矩阵和管理员账号选择器均只装配 `Person.status=ACTIVE` 的账号，停用人员的历史记录仍可通过既有审计保留。账号列表继续使用服务端筛选和每页 30 条分页。管理员账号选择器及指导老师邮箱更新均使用稳定 `accountId` 定位账号，只允许统一超级管理员调用；邮箱更新和安全审计在同一事务内写入。`REIMBURSEMENT` 范围仅返回已绑定报销 `User` 的账号。空查询使用绑定选择范围的稳定游标，关键词查询在最多 501 个直接/回退候选内按姓名、拼音、`openId`、`unionId` 和邮箱排序并返回前 50 项。页面筛选和选择器共用同一有界模糊匹配实现。
 
 人员与 Task option 查询采用有界两阶段搜索：非空查询在授权 where 内最多读取 501 个直接或回退候选，按 NFKC、前缀、分词前缀、子串、拼音首字母与顺序匹配评分并返回前 50 项；空查询保留绑定 filter hash 的稳定 ID 游标。`option-queries.ts` 保留稳定公共出口和人员查询，Task 查询位于内部 `task-option-queries.ts`，两者共用 `option-query-support.ts` 的候选上限、去重和游标校验。批量 resolver 按输入顺序完整恢复已选 ID 且静默丢弃不可见对象，不再沿用旧 50 项上限。客户端基于 Base UI Combobox，使用 250ms 防抖、scope/filter 缓存和请求序列防止旧响应覆盖。
@@ -164,7 +170,7 @@ Auth.js 使用飞书 OAuth。认证配置与完整登录副作用拆分如下：
 | 统一账号 | `lib/account-authorization.ts` | 统一账号和两个角色域的授权上下文 |
 | 账号变更 | `lib/account-management.ts` | 超管复核、事务锁、审计与通知 |
 
-报销活跃角色为 `TEAM_ADMIN`、`TECH_GROUP_ADMIN`、`TEACHER`、`FINANCE`。授权、审批收件人和角色签名回退均通过 `UserRole.accountId` 读取账号当前身份；`UserRole.openId` 仅为只读历史兼容字段。采购逐人审批保存稳定 `accountId` 和审批时 `openId`；订单通过时把所属技术组已通过的组长写入兼容签名字段，验收清单优先按 `accountId` 解析，避免身份轮换后错误回退。车组组长签名继续从当前有效角色读取，不再是采购审批门槛。旧 `UserRole.SUPER_ADMIN` 仅保留撤销历史；统一超级管理员在报销权限 helper 中合成兼容的超管语义。
+报销配置角色包括 `TEAM_ADMIN`、`TECH_GROUP_ADMIN`、`TEACHER`；`FINANCE` 仅保留历史记录，不再授予或用于订单授权。授权、审批收件人和角色签名回退均通过 `UserRole.accountId` 读取账号当前身份；`UserRole.openId` 仅为只读历史兼容字段。采购逐人审批保存稳定 `accountId` 和审批时 `openId`；订单通过时把所属技术组已通过的组长写入兼容签名字段，验收清单优先按 `accountId` 解析，避免身份轮换后错误回退。车组组长签名继续从当前有效角色读取，不再是采购审批门槛。旧 `UserRole.SUPER_ADMIN` 仅保留撤销历史；统一超级管理员在报销权限 helper 中合成兼容的超管语义。
 
 项目系统角色枚举只包含全局 `SUPER_ADMINISTRATOR` 和全局 `PROJECT_ADMINISTRATOR`，二者在项目业务中统一视为全局管理员。`GROUP_LEADER` 与旧 `SYSTEM_ADMINISTRATOR/TEAM_ADMINISTRATOR/RESOURCE_MANAGER/AUDITOR` 的已撤销事实只保存在 append-only `DomainAuditEvent`，账号历史页仍可查询；运行时表、Prisma 类型、授权与账号管理输入均不再接受旧角色。该退役不影响采购报销独立的 `TEAM_ADMIN/TECH_GROUP_ADMIN`。审批提交和全局角色撤销共用全局事务 advisory lock；存在 Task 数据时，账号后台不得撤销最后一名具有 default tenant 非空飞书 `openId` 的全局管理员，审批提交会在事务内重复校验，否则业务状态与通知全部回滚。数据库永久延迟约束覆盖 Task 首次创建、账号删除、全局角色与飞书身份，防止绕过应用层或部署窗口中的并发写入破坏同一不变量。
 
@@ -233,7 +239,7 @@ Task 成员角色枚举只包含 `OWNER` 和 `PARTICIPANT`。同一 Person 在�
 
 ```
 DRAFT → MANAGEMENT_REVIEW → TEACHER_REVIEW → PENDING_APPLICANT_DOCS
-      → PENDING_FINANCE_REVIEW → PENDING_APPLICANT_CONFIRM → COMPLETED
+      → PENDING_FINANCE_REVIEW → PENDING_APPLICANT_CONFIRM（待采购人确认收款）→ COMPLETED
 ```
 
 状态变更与审批逻辑在 `app/actions/updateOrderStatus.ts`、`approveManagementReview.ts` 等。

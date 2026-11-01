@@ -57,6 +57,8 @@
 
 ### 自动化测试定义清单
 
+按钮配色回归由 `ui-classnames.node.ts` 验证自定义 13px 字号与前景色独立合并；`procurement-receipt-ui.spec.ts` 在 `1440x1000`、`393x851` 和 `360x851` 检查蓝底白字、悬停、焦点，并通过受控请求检查提交中的禁用配色。分别使用 `npm run test:node` 和 `npm run test:e2e -- tests/procurement-receipt-ui.spec.ts`，后者沿用官方隔离数据库和飞书禁发保护。
+
 前端发布版本由 `frontend-version.node.ts` 覆盖标识验证、保留 URL 参数及锚点、刷新限流；`frontend-version.spec.ts` 在 desktop 验证公开版本接口的 no-store 响应、同源清缓存入口、自动整页更新、Cookie／草稿存储保留、旧资源防循环、编辑保护及异常响应／断网不导航。定向运行 `npm run test:e2e -- tests/frontend-version.spec.ts tests/project-management-ui-project-list.spec.ts`，仍由官方 runner 管理隔离数据库及禁发保护。该功能涉及根布局、代理边界和 Next.js 配置，完成时还需 `npm run check`、完整 `npm run test:e2e` 和 `npm run build`；本机普通开发服务仅作公开版本及静态 CSS 的只读检查，不承载数据库测试。
 
 项目总览行内 Task 摘要由 `project-task-summary.node.ts` 覆盖取消任务排除、其他终态计数、紧急排序和时钟更新；`project-management-project-list.spec.ts` 验证草稿／进行中摘要、最小 DTO、可见范围、软删除及项目游标分页，`current-node-deadline.spec.ts` 同时校验列表摘要的当前计划期限口径。`project-management-ui-project-list.spec.ts` 在 desktop 验证两行上限、`+N` 弹层、长名称与多人提示、键盘操作、期限刷新、项目／任务导航、空概览和完成进度。定向命令为 `npm run test:e2e -- tests/project-management-project-list.spec.ts tests/project-management-ui-project-list.spec.ts tests/current-node-deadline.spec.ts`，必须通过官方 runner 使用随机隔离数据库及飞书禁发保护；Node 用例使用 `npm run test:node`。这些定向结果不能替代跨层改动所需的 `npm run check` 和完整 `npm run test:e2e`。
@@ -400,12 +402,16 @@ NOTIFICATION_DELIVERY_DISABLED=true DATABASE_URL="<isolated-test-url>" npm run p
 
 ### 上传凭证与报销
 
+收款确认定向回归：`npm run test:e2e -- tests/procurement-receipt.spec.ts tests/procurement-receipt-ui.spec.ts tests/feishu-procurement-confirm-card.spec.ts tests/procurement-split-migration.spec.ts tests/business-flows.spec.ts`。通过官方隔离 PostgreSQL、受控服务及通知禁发保护验证采购人独占权限、未到账不操作、金额变更拒绝过期确认、凭证缺失/停用/非法状态拒绝、自己报销、并发幂等、outbox 失败整体回滚、飞书新旧回调，以及桌面/393px/360px 入口。历史完成订单不回填收款时间，隔离迁移用例验证重复部署及 schema drift；完成门禁仍为 `npm run check` 与完整 `npm run test:e2e`。
+
+报销员指定回归使用 `npm run test:e2e -- tests/procurement-reimburser.spec.ts tests/procurement-reimburser-ui.spec.ts tests/procurement-split-workflow.spec.ts tests/procurement-split-migration.spec.ts tests/procurement-notify-approver.spec.ts`，仅运行于官方 runner 的隔离 PostgreSQL、受控服务及通知禁发环境。覆盖自行选择（含自己）、非采购人和停用成员拒绝、旧车组角色不再授权、历史订单补选、并发版本冲突、终态禁止更换，以及待办/附件/通知随指定人变化。迁移测试保留历史订单并检查新字段为空、自己可作为指定账号和 schema drift；UI 验证桌面与 393/360px 窄窗口。完成门禁仍需 `npm run check` 和完整 `npm run test:e2e`。
+
 发票删除定向回归使用 `npm run test:e2e -- tests/procurement-invoice-removal.spec.ts tests/procurement-notify-approver.spec.ts`，仅通过官方 runner 的隔离 PostgreSQL、受控服务及飞书禁发保护执行。覆盖标记/撤销/取消、保存持久化与审计、1～20 张校验、历史单字段替换、越权与停用、审批后禁止、版本并发冲突、事务回滚、清理重试及旧链接失效；UI 检查桌面 `1440x1000`、窄窗口 `393x851` 和长文件名。完成门禁仍为 `npm run check` 与完整 `npm run test:e2e`，定向通过不能代替完整验收。
 
-1. 采购未通过时不能发起报销；老师通过后，申请人在同一订单点击「发起报销」，再上传发票、每行实物照片并生成验收清单。
+1. 采购未通过时不能发起报销；老师通过后，申请人在同一订单点击「发起报销」，手动选择在职报销员（可以选择自己），再上传发票、每行实物照片并生成验收清单。
 2. 缺失电子签名、发票或实物照片时应显示中文错误。
 3. 报销员上传报销截图。
-4. 申请人确认报销。
+4. 申请人确认收款。
 5. 期望状态流转到 `COMPLETED`，附件在详情页可查看。
 6. 超级管理员可以填写原因关闭待发起或进行中的报销，普通用户不能关闭；已关闭后不可继续上传或确认，采购通过历史及附件保留。
 7. `tests/procurement-split-workflow.spec.ts` 覆盖订单列表状态筛选、发起报销、管理员关闭、桌面与 393/360 窄窗口，以及满一个北京时间自然月后的每日 outbox 幂等提醒；真实飞书投递保持禁用。定向执行 `npm run test:e2e -- tests/business-flows.spec.ts tests/procurement-split-workflow.spec.ts`，仍需完成 `npm run check` 与完整 `npm run test:e2e`。新增迁移只在官方 runner 的随机 `_test` 数据库或显式指定的隔离 PostgreSQL 中验证，不能指向日常开发库。

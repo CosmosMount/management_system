@@ -105,9 +105,10 @@ async function currentScheduledReminderOrder(
 
 async function isCurrentOrderNotification(data: Extract<OrderOutboxPayload, { kind: "order" }>) {
   const current = await prisma.purchaseOrder.findUnique({
-    where: { id: data.order.id }, select: { status: true, statusEnteredAt: true },
+    where: { id: data.order.id }, select: { status: true, statusEnteredAt: true, reimbursementAccountId: true },
   });
   return !!current && current.status === data.order.status &&
+    (data.expectedReimbursementAccountId === undefined || current.reimbursementAccountId === data.expectedReimbursementAccountId) &&
     (!data.expectedStatusEnteredAt || current.statusEnteredAt.toISOString() === data.expectedStatusEnteredAt);
 }
 
@@ -139,6 +140,11 @@ async function sendToRecipient(
   if (data.kind === "order") {
     if (!(await isCurrentOrderNotification(data))) {
       throw new CanceledNotificationError("订单已离开本次通知环节");
+    }
+    if (data.order.status === "PENDING_FINANCE_REVIEW" &&
+        recipientOpenId !== PROCUREMENT_ORDER_WEBHOOK_RECIPIENT_OPEN_ID &&
+        !(await collectOrderNotificationRecipientOpenIds(data.order)).includes(recipientOpenId)) {
+      throw new CanceledNotificationError("收件人不再是采购人指定的报销员");
     }
     const result = await sendOrderNotificationToOpenId(
       data.order,

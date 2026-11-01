@@ -203,7 +203,7 @@ test.describe("普通用户主功能面板", () => {
     await expect(page.getByText("PW历史工坊", { exact: true })).toBeVisible();
     for (const actionName of [
       "修改清单",
-      "确认报销",
+      "确认收款",
       "上传凭证",
       "催促当前审批人",
     ]) {
@@ -899,9 +899,10 @@ test.describe("管理员面板", () => {
       await page.getByRole("option", { name: displayName, exact: true }).click();
       await expect(accountSelect).not.toHaveAttribute("aria-invalid", "true");
       await roleSelect.click();
+      await expect(page.getByRole("listbox").getByRole("option", { name: "报销员", exact: true })).toHaveCount(0);
       await page
         .getByRole("listbox")
-        .getByRole("option", { name: "报销员", exact: true })
+        .getByRole("option", { name: "报销车组组长", exact: true })
         .click();
       await expect(
         page.getByText("该账号缺少报销用户资料，请重新选择已同步账号"),
@@ -943,9 +944,9 @@ test.describe("管理员面板", () => {
     if (!target.accountId) throw new Error("职责矩阵测试账号缺少统一账号");
 
     const financePicker = page.getByRole("combobox", {
-      name: "为工程选择报销员",
+      name: "为工程选择报销车组组长",
     });
-    const addFinanceButton = page.getByRole("button", { name: "添加工程报销员" });
+    const addFinanceButton = page.getByRole("button", { name: "添加工程报销车组组长" });
     await expect(financePicker).not.toHaveAttribute("aria-invalid", "true");
     await addFinanceButton.click();
     await expect(financePicker).toHaveAttribute("aria-invalid", "true");
@@ -959,7 +960,7 @@ test.describe("管理员面板", () => {
     await addFinanceButton.click();
     await expect(
       page.getByRole("button", {
-        name: "移除 李棋轩 的 报销员 · 工程",
+        name: "移除 李棋轩 的 报销车组组长 · 工程",
         exact: true,
       }),
     ).toBeVisible();
@@ -968,7 +969,7 @@ test.describe("管理员面板", () => {
         prisma.userRole.findFirst({
           where: {
             accountId: target.accountId,
-            role: "FINANCE",
+            role: "TEAM_ADMIN",
             team: "工程",
             techGroup: "",
             revokedAt: null,
@@ -980,7 +981,7 @@ test.describe("管理员面板", () => {
     const activeAssignment = await prisma.userRole.findFirstOrThrow({
       where: {
         accountId: target.accountId,
-        role: "FINANCE",
+        role: "TEAM_ADMIN",
         team: "工程",
         revokedAt: null,
       },
@@ -996,7 +997,7 @@ test.describe("管理员面板", () => {
 
     await page
       .getByRole("button", {
-        name: "移除 李棋轩 的 报销员 · 工程",
+        name: "移除 李棋轩 的 报销车组组长 · 工程",
         exact: true,
       })
       .click();
@@ -1010,7 +1011,7 @@ test.describe("管理员面板", () => {
       .toEqual({ revokedAt: expect.any(Date) });
     await expect(
       page.getByRole("button", {
-        name: "移除 李棋轩 的 报销员 · 工程",
+        name: "移除 李棋轩 的 报销车组组长 · 工程",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -1079,7 +1080,7 @@ test.describe("管理员面板", () => {
     const visibleAccountList = (accountsCard.getByRole("table"));
     await visibleAccountList.getByRole("button", { name: "查看记录" }).click();
     const historyDialog = page.getByTestId("account-history-dialog");
-    await expect(historyDialog.getByText("报销员 · 工程").first()).toBeVisible();
+    await expect(historyDialog.getByText("报销车组组长 · 工程").first()).toBeVisible();
     await expect(historyDialog.getByText(/授予报销角色/).first()).toBeVisible();
     await expect(historyDialog.getByText(/撤销报销角色/).first()).toBeVisible();
     await expect(page.getByText("项目访问状态")).toHaveCount(0);

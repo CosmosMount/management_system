@@ -1,3 +1,4 @@
+import { reimbursementAccountSelect } from "@/lib/procurement-reimburser";
 import type { FileAsset, UserRoleType } from "@prisma/client";
 import { canViewReimbursementAttachments } from "@/lib/permissions-client";
 import { canViewProcurementOrder } from "@/lib/procurement-visibility";
@@ -33,7 +34,7 @@ async function canViewOrderAsset(
   if (!asset.orderId) return false;
   const order = await prisma.purchaseOrder.findUnique({
     where: { id: asset.orderId },
-    include: { initiator: { select: { openId: true } } },
+    include: { reimbursementAccount: { select: reimbursementAccountSelect }, initiator: { select: { openId: true } } },
   });
   if (!order) return false;
 
@@ -49,7 +50,7 @@ async function canViewOrderAsset(
   return canViewReimbursementAttachments(
     order.status,
     roles,
-    { team: order.team, techGroup: order.techGroup },
+    { team: order.team, techGroup: order.techGroup, reimbursementOpenId: order.reimbursementAccount?.person?.status === "ACTIVE" ? order.reimbursementAccount.reimbursementUser?.openId : null },
     userOpenId,
     order.initiator.openId,
   );
@@ -109,10 +110,11 @@ export async function canViewFileAsset({
   }
   if (isSuperAdmin(roles)) return true;
 
+  // An upload owner must not retain order attachment access after reassignment.
+  if (asset.kind === "ORDER_ATTACHMENT") return canViewOrderAsset(asset, userOpenId, roles);
   if (asset.ownerOpenId && asset.ownerOpenId === userOpenId) return true;
 
   switch (asset.kind) {
-    case "ORDER_ATTACHMENT":
     case "ORDER_ITEM_IMAGE":
       return canViewOrderAsset(asset, userOpenId, roles);
     case "FEEDBACK_ATTACHMENT":

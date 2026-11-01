@@ -33,6 +33,9 @@ export type OrderRow = {
   orderNo: string;
   initiatorName: string;
   initiatorOpenId: string;
+  reimbursementOpenId: string | null | undefined;
+  reimbursementAccountId: string | null;
+  updatedAt: string;
   team: string;
   techGroup: string;
   totalPrice: number;
@@ -96,7 +99,7 @@ export function OrdersTable({
       </TableHeader>
       <TableBody>
         {orders.map((order) => {
-          const orderScope = { team: order.team, techGroup: order.techGroup };
+          const orderScope = { team: order.team, techGroup: order.techGroup, reimbursementOpenId: order.reimbursementOpenId };
 
           const attachments = groupOrderAttachments(order);
           const canViewAttachments = canViewReimbursementAttachments(
@@ -167,6 +170,7 @@ export function OrdersTable({
                     />
                     <OrderReimbursementActions
                       orderId={order.id}
+                      totalPrice={order.totalPrice}
                       items={order.items.map((item) => ({
                         id: item.id,
                         name: item.name,
@@ -183,6 +187,8 @@ export function OrdersTable({
                       canViewAttachments={canViewAttachments}
                     />
                     <ReimbursementLifecycleActions
+                      updatedAt={order.updatedAt}
+                      reimbursementAccountId={order.reimbursementAccountId}
                       orderId={order.id}
                       status={order.status}
                       userOpenId={userOpenId}

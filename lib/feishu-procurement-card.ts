@@ -35,7 +35,7 @@ const PROCUREMENT_NOTIFICATION_TITLES: Record<
   PURCHASE_APPROVED: "采购申请已通过，请发起报销",
   PENDING_APPLICANT_DOCS: "请上传采购报销凭证",
   PENDING_FINANCE_REVIEW: "采购报销资料待报销员处理",
-  PENDING_APPLICANT_CONFIRM: "请确认采购报销结果",
+  PENDING_APPLICANT_CONFIRM: "请采购人确认收到报销款",
   COMPLETED: "采购报销已完成",
   REJECTED: "采购申请已驳回",
   REIMBURSEMENT_CLOSED: "订单报销已关闭",
@@ -121,9 +121,10 @@ function buildConfirmActionRow(
             tag: "column",
             width: "auto",
             elements: [
-              formSubmitButton("confirm_btn", "完成报销", "primary", {
-                action: "procurement_confirm_reimbursement",
+              formSubmitButton("confirm_btn", "确认已收款", "primary", {
+                action: "procurement_confirm_receipt",
                 orderId: order.id,
+                totalPrice: String(order.totalPrice),
               }),
             ],
           },
@@ -332,7 +333,7 @@ function buildSummaryMarkdown(
         ? "\n**操作提示**：请核对下方发票与清单，上传报销截图"
         : "\n**操作提示**：请打开详情页查看发票与清单"
       : order.status === "PENDING_APPLICANT_CONFIRM"
-        ? "\n**操作提示**：请核对下方报销截图，确认无误后点击「完成报销」"
+        ? "\n**操作提示**：请核对下方报销截图及金额，款项全部实际到账后再点击「确认已收款」；尚未到账请勿确认"
         : order.status === "PENDING_APPLICANT_DOCS"
           ? "\n**操作提示**：请上传发票、实物照片"
           : supportsProcurementCardApproval(order.status)

@@ -233,12 +233,12 @@ test.describe("用户可见通知文案", () => {
       "采购报销资料待报销员处理",
     );
     expect(procurementNotificationTitle("PENDING_APPLICANT_CONFIRM")).toBe(
-      "请确认采购报销结果",
+      "请采购人确认收到报销款",
     );
     expect(procurementNotificationTitle("COMPLETED")).toBe("采购报销已完成");
     expect(statusLabels.PENDING_APPLICANT_DOCS).toBe("待申请人上传凭证");
     expect(statusLabels.PENDING_FINANCE_REVIEW).toBe("待报销员处理");
-    expect(statusLabels.PENDING_APPLICANT_CONFIRM).toBe("待申请人确认");
+    expect(statusLabels.PENDING_APPLICANT_CONFIRM).toBe("待采购人确认收款");
   });
 
   test("反馈通知状态使用明确的处理语义", () => {

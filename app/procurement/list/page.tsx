@@ -1,3 +1,4 @@
+import { reimbursementAccountSelect } from "@/lib/procurement-reimburser";
 import { auth } from "@/lib/auth";
 import { LiveAutoRefresh } from "@/components/live-auto-refresh";
 import { OrdersTable } from "@/components/orders-table";
@@ -56,7 +57,7 @@ export default async function OrdersPage({ searchParams }: Props) {
     skip: (page - 1) * pageSize,
     take: pageSize,
     select: {
-      id: true, orderNo: true, initiatorName: true, team: true, techGroup: true,
+      updatedAt: true, reimbursementAccountId: true, id: true, orderNo: true, initiatorName: true, team: true, techGroup: true,
       totalPrice: true, status: true, teamApproved: true, techGroupApproved: true,
       purchaseApprovalRound: true, invoicePaths: true, invoicePath: true,
       listDocPath: true, screenshotPath: true, createdAt: true,
@@ -65,7 +66,7 @@ export default async function OrdersPage({ searchParams }: Props) {
         referenceImagePath: true, referenceImagePaths: true, quantity: true, unitPrice: true,
       } },
       purchaseApprovals: { select: { approverId: true, round: true, approvedAt: true, kind: true } },
-      initiator: { select: { openId: true } },
+      reimbursementAccount: { select: reimbursementAccountSelect }, initiator: { select: { openId: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
@@ -75,6 +76,9 @@ export default async function OrdersPage({ searchParams }: Props) {
     orderNo: order.orderNo,
     initiatorName: order.initiatorName,
     initiatorOpenId: order.initiator.openId,
+    reimbursementOpenId: order.reimbursementAccount?.person?.status === "ACTIVE" ? order.reimbursementAccount.reimbursementUser?.openId : null,
+    reimbursementAccountId: order.reimbursementAccountId,
+    updatedAt: order.updatedAt.toISOString(),
     team: order.team,
     techGroup: order.techGroup,
     totalPrice: order.totalPrice,

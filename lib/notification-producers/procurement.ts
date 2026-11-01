@@ -32,6 +32,9 @@ export async function enqueueOrderNotificationTx(
   order: OrderNotificationInput,
   context?: NotificationContext,
 ) {
+  const assignment = order.status === "PENDING_FINANCE_REVIEW"
+    ? await tx.purchaseOrder.findUnique({ where: { id: order.id }, select: { reimbursementAccountId: true } })
+    : null;
   const result = await enqueueNotificationTx(tx, {
     eventKey,
     channel: "procurement",
@@ -41,6 +44,7 @@ export async function enqueueOrderNotificationTx(
       kind: "order",
       order,
       expectedStatusEnteredAt: order.statusEnteredAt?.toISOString() ?? null,
+      ...(order.status === "PENDING_FINANCE_REVIEW" ? { expectedReimbursementAccountId: assignment?.reimbursementAccountId ?? null } : {}),
       appOrigin: context?.appOrigin ?? null,
     } satisfies OrderOutboxPayload,
   });

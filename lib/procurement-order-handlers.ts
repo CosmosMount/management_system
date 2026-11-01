@@ -141,5 +141,17 @@ export async function resolveProcurementHandlerNames(
     result.set(order.id, pending.length ? [...new Set(pending)].join("、") : "—");
   }
 
+  const financeOrderIds = orders.filter((order) => order.status === "PENDING_FINANCE_REVIEW").map((order) => order.id);
+  if (financeOrderIds.length) {
+    const assigned = await prisma.purchaseOrder.findMany({
+      where: { id: { in: financeOrderIds } },
+      select: { id: true, reimbursementAccount: { select: { person: { select: { status: true } }, reimbursementUser: { select: { name: true } } } } },
+    });
+    for (const id of financeOrderIds) result.set(id, "待采购人指定报销员");
+    for (const order of assigned) {
+      const account = order.reimbursementAccount;
+      if (account?.person?.status === "ACTIVE" && account.reimbursementUser) result.set(order.id, account.reimbursementUser.name);
+    }
+  }
   return result;
 }

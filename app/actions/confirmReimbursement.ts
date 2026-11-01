@@ -1,19 +1,18 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateProcurement } from "@/lib/revalidate";
 import { auth } from "@/lib/auth";
 import { withActionLogging } from "@/lib/logger";
 import { confirmProcurementByOpenId } from "@/lib/procurement-confirm-by-open-id";
-import { routes } from "@/lib/routes";
 
-export async function confirmReimbursement(orderId: string) {
+export async function confirmReimbursement(orderId: string, receiptConfirmed: boolean, expectedTotalPrice: number) {
   const session = await auth();
   if (!session?.user?.openId) {
     throw new Error("未登录");
   }
   return withActionLogging(
     {
-      event: "procurement.reimbursement.confirm",
+      event: "procurement.receipt.confirm",
       module: "procurement",
       action: "confirmReimbursement",
       actorOpenId: session.user.openId,
@@ -21,13 +20,12 @@ export async function confirmReimbursement(orderId: string) {
       entityType: "PurchaseOrder",
       entityId: orderId,
     },
-    async () => confirmReimbursementLogged(orderId, session.user.openId),
+    async () => confirmReimbursementLogged(orderId, session.user.openId, receiptConfirmed, expectedTotalPrice),
   );
 }
 
-async function confirmReimbursementLogged(orderId: string, userOpenId: string) {
-  await confirmProcurementByOpenId(userOpenId, orderId);
+async function confirmReimbursementLogged(orderId: string, userOpenId: string, receiptConfirmed: boolean, expectedTotalPrice: number) {
+  await confirmProcurementByOpenId(userOpenId, orderId, receiptConfirmed, expectedTotalPrice);
 
-  revalidatePath(routes.procurement.list);
-  revalidatePath(`${routes.procurement.detail(orderId)}`);
+  revalidateProcurement(orderId);
 }

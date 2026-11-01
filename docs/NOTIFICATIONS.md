@@ -234,12 +234,16 @@ Milestone deadline scanner 使用 Asia/Shanghai 业务日期，事件键为 `pm:
 | `TEACHER_REVIEW` 老师审核 | 审批 | outbox 私信 + Webhook + 邮件 | 匹配技术组指导老师 |
 | `PURCHASE_APPROVED` 采购已通过 | 通知 | outbox 私信 | 采购申请人，可从同一订单发起报销 |
 | `PENDING_APPLICANT_DOCS` 待申请人上传凭证 | 通知 | outbox 私信 | 采购申请人 |
-| `PENDING_FINANCE_REVIEW` 待报销员处理 | 审批 | outbox 私信 + Webhook | 匹配技术组报销员 |
-| `PENDING_APPLICANT_CONFIRM` 待申请人确认 | 审批 | outbox 私信 | 采购申请人 |
+| `PENDING_FINANCE_REVIEW` 待报销员处理 | 审批 | outbox 私信 + Webhook | 采购人在订单指定的在职报销员 |
+| `PENDING_APPLICANT_CONFIRM` 待采购人确认收款 | 审批 | outbox 私信 | 采购申请人 |
 | `COMPLETED` 已完成 | 通知 | outbox 触发 Webhook | 采购群摘要，通常无角色私信 |
 | `REIMBURSEMENT_CLOSED` 报销已关闭 | 通知 | outbox 私信 | 采购申请人，包含关闭人和原因 |
 
+报销员上传截图后，确认卡片明确要求采购人在全部款项实际到账后确认收款；新回调为 `procurement_confirm_receipt`，旧 `procurement_confirm_reimbursement` 回调仅提示打开订单，不能完成订单。收款确认与时间戳、审计、完成通知 outbox 同事务提交；重复确认不追加事件。完成通知使用通知机器人并沿用采购群摘要路由。
+
 每次提交采购时，全部在职技术组组长按账号去重并固定为该轮名单，逐人通过后才进入订单所属技术组的老师审核。只有本轮尚未处理且仍有权限的组长能驳回，超级管理员保留原有驳回权限。已撤权或停用的组长不会继续收到私信，也不能审批旧轮次；管理员可退回草稿后让申请人重提以生成新名单。催办只通知本轮仍未通过且角色有效的组长。老师通过后写入采购完成时间并通知申请人；申请人主动发起报销才进入凭证上传环节。采购未通过、报销关闭或已发起时均不会发送待发起报销提醒。
+待报销员处理时，通知和定时催办只解析订单 `reimbursementAccountId` 对应的当前有效身份，不使用历史 `FINANCE` 角色回退。采购人在此阶段更换报销员会在同一事务记录审计并入队新处理通知；采购状态通知保存指定账号快照，投递前复核快照及当前收件人，取消发给旧报销员的待发送记录。指定人停用或未指定时不向其他车组人员转发。
+
 订单进入 `TEACHER_REVIEW` 时，采购私信 outbox 与 `channel=email/type=teacher_review_email` 邮件 outbox 在同一业务事务创建；邮件正文包含操作人、提交动作和订单状态。邮件成功后才标记对应 recipient 为 `SENT`，临时 SMTP 失败按 outbox 退避重试。
 所有声明为审批用途的订单状态都要求至少一个真实私信收件人。角色配置为空时，本轮不会发送群 Webhook，outbox 保持可重试失败，避免群摘要成功掩盖无人可审批。
 

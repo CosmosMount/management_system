@@ -1,3 +1,4 @@
+import { collectReimburserOpenIds } from "@/lib/procurement-reimburser";
 import type { OrderStatus } from "@prisma/client";
 import { getOpenIdsByRole } from "@/lib/permissions";
 import { statusApproverRole } from "@/lib/permissions-client";
@@ -23,6 +24,7 @@ export async function collectReminderRecipientOpenIds(
   ) {
     return collectOrderInitiatorOpenIds(order);
   }
+  if (order.status === "PENDING_FINANCE_REVIEW") return collectReimburserOpenIds(order.id);
   if (order.status === "MANAGEMENT_REVIEW") {
     return collectPendingPurchaseApproverOpenIds(order.id);
   }

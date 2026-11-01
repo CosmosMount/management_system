@@ -1,5 +1,7 @@
 "use server";
 
+import { reimbursementAccountSelect } from "@/lib/procurement-reimburser";
+
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { canNotifyProcurementApprover, getUserRoles } from "@/lib/permissions";
@@ -47,7 +49,7 @@ export async function notifyProcurementApprover(
 
   const order = await prisma.purchaseOrder.findUnique({
     where: { id: parsed.data.orderId },
-    include: { initiator: { select: { openId: true } } },
+    include: { reimbursementAccount: { select: reimbursementAccountSelect }, initiator: { select: { openId: true } } },
   });
   if (!order) {
     return { ok: false, message: "订单不存在" };
@@ -61,7 +63,7 @@ export async function notifyProcurementApprover(
       session.user.openId,
       order.initiator.openId,
       userRoles,
-      { team: order.team, techGroup: order.techGroup },
+      { team: order.team, techGroup: order.techGroup, reimbursementOpenId: order.reimbursementAccount?.person?.status === "ACTIVE" ? order.reimbursementAccount.reimbursementUser?.openId : null },
     )
   ) {
     return { ok: false, message: "当前状态不可催促处理人" };
@@ -70,6 +72,11 @@ export async function notifyProcurementApprover(
   const result = await prisma.$transaction(
     async (tx) => {
       await lockActiveProcurementUserTx(tx, session.user.openId);
+      await tx.$queryRaw`SELECT "id" FROM "PurchaseOrder" WHERE "id" = ${order.id} FOR UPDATE`;
+      const current = await tx.purchaseOrder.findUnique({ where: { id: order.id } });
+      if (!current || current.status !== order.status || current.reimbursementAccountId !== order.reimbursementAccountId) {
+        return { ok: false, message: "订单已更新，请刷新后重试" };
+      }
       return sendManualProcurementApproverReminder({
         orderId: order.id,
         actorName: session.user.name ?? order.initiatorName,

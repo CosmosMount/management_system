@@ -88,9 +88,23 @@ test("列表按状态筛选，申请人发起报销后管理员可关闭", async
   expect((await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: pendingPurchaseOrderId } })).reimbursementStartedAt).toBeNull();
   await page.goto(`/procurement/${orderId}`, { waitUntil: "networkidle" });
   await expect(page.getByRole("button", { name: "关闭报销" })).toHaveCount(0);
-  await page.getByRole("button", { name: "发起报销" }).click();
+  await page.getByRole("button", { name: "发起报销", exact: true }).click();
+  await expect(page.getByRole("button", { name: "确认发起报销" })).toBeDisabled();
+  await page.getByRole("combobox", { name: "报销员", exact: true }).fill(normalAuth.name);
+  await page.getByRole("option", { name: `${normalAuth.name}（自己）`, exact: true }).click();
+  await page.getByRole("button", { name: "确认发起报销" }).click();
   await expect.poll(async () => (await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } })).status)
     .toBe("PENDING_APPLICANT_DOCS");
+  expect((await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } })).reimbursementAccountId)
+    .toBe((await prisma.user.findUniqueOrThrow({ where: { openId: normalAuth.openId } })).accountId);
+  for (const width of [393, 360]) {
+    await page.setViewportSize({ width, height: 851 });
+    await page.getByRole("button", { name: "更换报销员" }).click();
+    await expect(page.getByRole("combobox", { name: "报销员", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
   await expectHealthyPage(page);
 
   await context.clearCookies();
@@ -98,6 +112,7 @@ test("列表按状态筛选，申请人发起报销后管理员可关闭", async
   await page.goto(`/procurement/${reminderOrderId}`, { waitUntil: "networkidle" });
   await expect(page.getByRole("button", { name: "发起报销" })).toHaveCount(0);
   await page.goto(`/procurement/${orderId}`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("button", { name: "更换报销员" })).toHaveCount(0);
   await page.getByRole("button", { name: "关闭报销" }).click();
   await page.getByLabel("关闭原因").fill("该笔采购不再申请报销");
   await page.getByRole("button", { name: "确认关闭" }).click();

@@ -73,6 +73,7 @@ test("既有管理审核订单升级后保留状态并补齐全局组长审批�
     target = new Client({ connectionString: targetUrl.toString() });
     await target.connect();
     const orderId = randomUUID();
+    const completedOrderId = randomUUID();
     const applicantId = randomUUID();
     const localAccountId = randomUUID();
     const remoteAccountId = randomUUID();
@@ -105,10 +106,22 @@ test("既有管理审核订单升级后保留状态并补齐全局组长审批�
       [orderId, `MIG-SPLIT-${suffix}`, applicantId, localAccountId, `ou_电控_${suffix}`],
     );
 
+    await target.query(
+      `INSERT INTO "PurchaseOrder" (id, "orderNo", "initiatorId", "initiatorName", team, "techGroup", status, "updatedAt")
+       VALUES ($1, $2, $3, '原采购人', '英雄', '电控', 'COMPLETED', NOW())`,
+      [completedOrderId, `MIG-COMPLETED-${suffix}`, applicantId],
+    );
     run("npm", ["run", "db:deploy"]);
     run("npm", ["run", "db:deploy"]);
     expect((await target.query('SELECT status, "purchaseApprovalRound" FROM "PurchaseOrder" WHERE id=$1', [orderId])).rows)
       .toEqual([{ status: "MANAGEMENT_REVIEW", purchaseApprovalRound: 1 }]);
+    expect((await target.query('SELECT "reimbursementAccountId" FROM "PurchaseOrder" WHERE id=$1', [orderId])).rows)
+      .toEqual([{ reimbursementAccountId: null }]);
+    expect((await target.query('SELECT status, "receiptConfirmedAt" FROM "PurchaseOrder" WHERE id=$1', [completedOrderId])).rows)
+      .toEqual([{ status: "COMPLETED", receiptConfirmedAt: null }]);
+    await target.query('UPDATE "PurchaseOrder" SET "reimbursementAccountId"=$1 WHERE id=$2', [applicantAccountId, orderId]);
+    expect((await target.query('SELECT "reimbursementAccountId" FROM "PurchaseOrder" WHERE id=$1', [orderId])).rows)
+      .toEqual([{ reimbursementAccountId: applicantAccountId }]);
     const approvals = (await target.query(
       'SELECT "approverId", round, "approvedAt" FROM "PurchaseApproval" WHERE "orderId"=$1 ORDER BY "approverId"',
       [orderId],

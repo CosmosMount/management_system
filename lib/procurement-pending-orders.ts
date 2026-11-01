@@ -1,3 +1,4 @@
+import { reimbursementAccountSelect } from "@/lib/procurement-reimburser";
 import type { OrderStatus } from "@prisma/client";
 import {
   canApproveOrder,
@@ -37,6 +38,7 @@ type PendingOrderInput = {
   techGroupApproved: boolean;
   initiatorOpenId: string;
   managementCanApprove?: boolean;
+  reimbursementOpenId?: string | null;
 };
 
 export function canHandleProcurementOrder(
@@ -46,15 +48,16 @@ export function canHandleProcurementOrder(
 ): boolean {
   if (!userOpenId) return false;
 
-  const scope = { team: order.team, techGroup: order.techGroup };
+  const scope = { team: order.team, techGroup: order.techGroup, reimbursementOpenId: order.reimbursementOpenId };
   return (
     (order.status === "MANAGEMENT_REVIEW"
       ? (order.managementCanApprove ?? canApproveOrder(order.status, userRoles, scope))
       : canApproveOrder(order.status, userRoles, scope)) ||
     (order.status === "PURCHASE_APPROVED" && userOpenId === order.initiatorOpenId) ||
     canUploadApplicantDocs(order.status, userOpenId, order.initiatorOpenId) ||
-    canUploadFinanceScreenshot(order.status, userRoles, scope) ||
-    canConfirmReimbursement(order.status, userOpenId, order.initiatorOpenId)
+    canUploadFinanceScreenshot(order.status, userRoles, scope, userOpenId) ||
+    canConfirmReimbursement(order.status, userOpenId, order.initiatorOpenId) ||
+    (order.status === "PENDING_FINANCE_REVIEW" && !order.reimbursementOpenId && userOpenId === order.initiatorOpenId)
   );
 }
 
@@ -95,7 +98,7 @@ export async function getProcurementPendingOrders({
       status: { in: ACTIVE_STATUSES },
     },
     include: {
-      initiator: { select: { openId: true } },
+      reimbursementAccount: { select: reimbursementAccountSelect }, initiator: { select: { openId: true } },
       purchaseApprovals: { select: { round: true, approverId: true, approvedAt: true } },
     },
     orderBy: { statusEnteredAt: "asc" },
@@ -111,6 +114,7 @@ export async function getProcurementPendingOrders({
           teamApproved: order.teamApproved,
           techGroupApproved: order.techGroupApproved,
           initiatorOpenId: order.initiator.openId,
+          reimbursementOpenId: order.reimbursementAccount?.person?.status === "ACTIVE" ? order.reimbursementAccount.reimbursementUser?.openId : null,
           managementCanApprove: order.status === "MANAGEMENT_REVIEW" &&
             order.purchaseApprovals.some((approval) =>
               approval.round === order.purchaseApprovalRound &&
