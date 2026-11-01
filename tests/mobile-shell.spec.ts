@@ -105,7 +105,7 @@ test.describe("手机触摸导航", () => {
     await expect(drawer).toBeHidden();
     await expectHealthyPage(page);
     await page.goto("/admin/accounts");
-    const accountPicker = page.getByRole("combobox", { name: "展开选择要配置角色的用户", exact: true });
+    const accountPicker = page.getByRole("button", { name: "展开选择要配置角色的用户", exact: true });
     expect((await accountPicker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect((await accountPicker.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     await accountPicker.tap();
