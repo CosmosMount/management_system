@@ -8,7 +8,7 @@ import { Client } from "pg";
 
 const MIGRATION = "20260916130000_add_purchase_item_reference_images";
 
-test("加工件多图迁移回填旧图片且与 Prisma schema 无漂移", async () => {
+test("采购参考图和报销多图迁移回填旧图片且与 Prisma schema 无漂移", async () => {
   test.setTimeout(300_000);
   const source = new URL(process.env.DATABASE_URL ?? "");
   if (
@@ -125,6 +125,15 @@ test("加工件多图迁移回填旧图片且与 Prisma schema 无漂移", async
       ) VALUES ($1, $2, '迁移前加工件', 'A-01', 'PROCESSING_FEE', $3, '迁移加工商', 1, 10)`,
       [itemId, orderId, legacyPath],
     );
+    const legacyPhoto = `/uploads/${orderId}/legacy-photo.png`;
+    await target.query('UPDATE "PurchaseItem" SET "photoPath"=$1 WHERE id=$2', [legacyPhoto, itemId]);
+    const sharedItemId = randomUUID();
+    const emptyItemId = randomUUID();
+    await target.query(
+      `INSERT INTO "PurchaseItem" (id, "orderId", name, spec, quantity, "unitPrice", "photoPath")
+       VALUES ($1, $3, '共用旧照片', 'A', 1, 10, $4), ($2, $3, '未上传照片', 'B', 1, 10, NULL)`,
+      [sharedItemId, emptyItemId, orderId, legacyPhoto],
+    );
 
     run("npm", ["run", "db:deploy"]);
     run("npm", ["run", "db:deploy"]);
@@ -136,6 +145,14 @@ test("加工件多图迁移回填旧图片且与 Prisma schema 无漂移", async
         )
       ).rows,
     ).toEqual([{ referenceImagePath: legacyPath, paths: [legacyPath] }]);
+    const migratedPhotos = await target.query(
+      'SELECT id, "photoPath", "photoPaths"::jsonb AS paths FROM "PurchaseItem" WHERE "orderId"=$1', [orderId],
+    );
+    expect(migratedPhotos.rows).toEqual(expect.arrayContaining([
+      { id: itemId, photoPath: legacyPhoto, paths: [legacyPhoto] },
+      { id: sharedItemId, photoPath: legacyPhoto, paths: [legacyPhoto] },
+      { id: emptyItemId, photoPath: null, paths: [] },
+    ]));
 
     run("npx", [
       "prisma",

@@ -3,7 +3,15 @@ import test from "node:test";
 import * as XLSX from "xlsx";
 import { parseProcurementItemsFromWorkbook } from "../lib/import-procurement-items";
 import { createOrderSchema } from "../lib/validations/order";
-import { expandPhotoRowSelection, formatPhotoRowNumbers, parsePhotoRowNumbers, resolvePurchaseLinePhotoSources } from "../lib/purchase-line-photos";
+import { expandPhotoRowSelection, formatPhotoRowNumbers, parsePhotoRowNumbers, resolvePurchaseLinePhotoPaths, resolvePurchaseLinePhotoSources } from "../lib/purchase-line-photos";
+
+test("报销照片完整保留多图集合，并兼容历史单图和空记录", () => {
+  assert.deepEqual(resolvePurchaseLinePhotoPaths({ photoPaths: '["a.png","b.png","a.png"]', photoPath: "old.png" }), ["a.png", "b.png"]);
+  for (const photoPaths of [undefined, "[]", "invalid"]) {
+    assert.deepEqual(resolvePurchaseLinePhotoPaths({ photoPaths, photoPath: "old.png" }), ["old.png"]);
+  }
+  assert.deepEqual(resolvePurchaseLinePhotoPaths(), []);
+});
 
 test("照片共用摘要合并连续行，保留非连续行并支持200行", () => {
   assert.equal(formatPhotoRowNumbers([5, 1, 2, 3, 5]), "1-3、5");

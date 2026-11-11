@@ -29,6 +29,7 @@ export type ReimbursementDocItem = {
   unitPrice: number;
   lineTotal: number;
   photoAbsolutePath?: string | null;
+  photoAbsolutePaths?: string[];
 };
 
 export type ReimbursementDocMeta = {
@@ -202,15 +203,34 @@ function buildDataRow(templateRow: string, item: ReimbursementDocItem, index: nu
   return row;
 }
 
-function itemHasPhoto(item: ReimbursementDocItem): boolean {
-  const photoPath = item.photoAbsolutePath;
-  return Boolean(photoPath && fs.existsSync(photoPath));
+type PhotoGroup = { rowNumbers: number[]; photoPath: string | null };
+
+function groupPhotos(items: ReimbursementDocItem[]): PhotoGroup[] {
+  const groups: PhotoGroup[] = [];
+  const byPath = new Map<string, PhotoGroup>();
+  items.forEach((item, index) => {
+    const paths = item.photoAbsolutePaths?.length
+      ? item.photoAbsolutePaths
+      : item.photoAbsolutePath ? [item.photoAbsolutePath] : [];
+    for (const path of new Set(paths.length ? paths : [null])) {
+      const photoPath = resolveExistingPath(path);
+      const existing = photoPath ? byPath.get(photoPath) : undefined;
+      if (existing) {
+        existing.rowNumbers.push(index + 1);
+      } else {
+        const group = { rowNumbers: [index + 1], photoPath };
+        groups.push(group);
+        if (photoPath) byPath.set(photoPath, group);
+      }
+    }
+  });
+  return groups;
 }
 
 function buildPhotoBlock(index: number, rowNumbers: number[], hasPhoto: boolean): string {
   const caption = `图 Figure ${index} 第 ${rowNumbers.join("、")} 行`;
   const imagePart = hasPhoto
-    ? imageTagParagraph(`{%%photo${rowNumbers[0]}}`)
+    ? imageTagParagraph(`{%%photo${index}}`)
     : textParagraph("（无照片）");
   return (
     imagePart +
@@ -230,6 +250,7 @@ function resolveTemplatePath(): string {
 function expandDocumentXml(
   xml: string,
   items: ReimbursementDocItem[],
+  photoGroups: PhotoGroup[],
 ): string {
   const tblStart = xml.indexOf("<w:tbl>");
   const tblEnd = xml.indexOf("</w:tbl>", tblStart) + "</w:tbl>".length;
@@ -270,22 +291,8 @@ function expandDocumentXml(
     const afterTitlePara =
       result.indexOf("</w:p>", photoIdx) + "</w:p>".length;
     const sectStart = result.indexOf("<w:sectPr", afterTitlePara);
-    const photoGroups: { rowNumbers: number[]; hasPhoto: boolean }[] = [];
-    const groupByPath = new Map<string, (typeof photoGroups)[number]>();
-    items.forEach((item, i) => {
-      const hasPhoto = itemHasPhoto(item);
-      const photoPath = hasPhoto ? item.photoAbsolutePath! : null;
-      const existing = photoPath ? groupByPath.get(photoPath) : undefined;
-      if (existing) {
-        existing.rowNumbers.push(i + 1);
-      } else {
-        const group = { rowNumbers: [i + 1], hasPhoto };
-        photoGroups.push(group);
-        if (photoPath) groupByPath.set(photoPath, group);
-      }
-    });
     const photoBlocks = photoGroups
-      .map((group, i) => buildPhotoBlock(i + 1, group.rowNumbers, group.hasPhoto))
+      .map((group, i) => buildPhotoBlock(i + 1, group.rowNumbers, Boolean(group.photoPath)))
       .join("");
     result =
       result.slice(0, afterTitlePara) +
@@ -314,7 +321,8 @@ export function generateReimbursementListDocx(
   if (!documentFile) throw new Error("document.xml 不存在");
 
   let xml = documentFile.asText();
-  xml = expandDocumentXml(xml, items);
+  const photoGroups = groupPhotos(items);
+  xml = expandDocumentXml(xml, items, photoGroups);
   xml = injectSignatureTags(xml, {
     acceptor1Path: meta?.acceptor1Path,
     acceptor2Path: meta?.acceptor2Path,
@@ -337,10 +345,10 @@ export function generateReimbursementListDocx(
     if (resolved) renderData[tag] = resolved;
   }
 
-  const hasAnyPhoto = items.some(itemHasPhoto);
-  for (let i = 0; i < items.length; i++) {
-    const photoPath = items[i].photoAbsolutePath;
-    if (photoPath && fs.existsSync(photoPath)) {
+  const hasAnyPhoto = photoGroups.some((group) => group.photoPath);
+  for (let i = 0; i < photoGroups.length; i++) {
+    const photoPath = photoGroups[i].photoPath;
+    if (photoPath) {
       renderData[`photo${i + 1}`] = photoPath;
     }
   }

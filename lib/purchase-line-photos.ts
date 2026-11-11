@@ -1,3 +1,13 @@
+import { parseFilePaths } from "@/lib/order-attachments";
+
+export const MAX_REIMBURSEMENT_PHOTO_COUNT = 9;
+
+/** 优先使用多图集合，同时兼容历史单图记录。 */
+export function resolvePurchaseLinePhotoPaths(item?: { photoPaths?: string | null; photoPath?: string | null }): string[] {
+  const paths = parseFilePaths(item?.photoPaths);
+  return paths.length > 0 ? [...new Set(paths)] : item?.photoPath ? [item.photoPath] : [];
+}
+
 type PhotoLine = { id: string; photoSourceId?: string };
 
 export function formatPhotoRowNumbers(numbers: number[]): string {

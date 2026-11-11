@@ -89,6 +89,8 @@ npm run test:e2e -- --list
 
 Task 手动催促回归使用 `npm run test:e2e -- tests/task-urge.spec.ts`，仅通过官方隔离数据库与受控服务执行。覆盖无编辑权限用户、桌面与窄屏表单、有效收件人及强制飞书偏好、纯文本卡片、共享冷却和并发幂等、待审批任务、非法状态，以及 outbox 受控失败后的事务回滚；测试不发送真实飞书消息。通知变更的完成门禁仍为 `npm run check` 和完整 `npm run test:e2e`。
 
+报销多图定向回归使用 `npm run test:e2e -- tests/procurement-shared-photos.spec.ts tests/procurement-list-docx.spec.ts tests/procurement-item-images-migration.spec.ts tests/procurement-invoice-removal.spec.ts tests/procurement-upload-atomicity.spec.ts`。覆盖单行多图、整组共用、保存后回显与预览、替换/删除来源行后的全部图片保留、非法文件的整次补偿，以及既有单图共用操作；UI 在 `1440x1000`、`393x851`、`360px` 验证无页面横向溢出。迁移用例仅在官方 runner 的本机隔离 PostgreSQL 中部署旧链、写入历史单图/共用图/空记录，再执行两次 `npm run db:deploy` 并检查 schema drift；不迁移开发或生产数据库。照片集合的旧字段兼容随 `npm run test:node` 执行。完成门禁仍为 `npm run check` 和完整 `npm run test:e2e`。
+
 ### 性能优化回归
 
 性能路径的定向回归统一走隔离数据库和受控服务：

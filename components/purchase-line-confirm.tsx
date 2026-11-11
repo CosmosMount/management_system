@@ -18,7 +18,7 @@ import { PurchasePhotoRowsDialog } from "@/components/purchase-photo-rows-dialog
 import { IMAGE_UPLOAD_ACCEPT } from "@/lib/upload-accept";
 import { AttachmentFileLink } from "@/components/attachment-file-link";
 import { MAX_REIMBURSEMENT_LIST_ROWS } from "@/lib/constants";
-import { formatPhotoRowNumbers } from "@/lib/purchase-line-photos";
+import { formatPhotoRowNumbers, MAX_REIMBURSEMENT_PHOTO_COUNT, resolvePurchaseLinePhotoPaths } from "@/lib/purchase-line-photos";
 import styles from "@/components/procurement/procurement-responsive.module.css";
 
 export type PurchaseLineItem = {
@@ -28,6 +28,7 @@ export type PurchaseLineItem = {
   quantity: number;
   unitPrice: number;
   photoPath?: string | null;
+  photoPaths?: string;
 };
 
 export type ConfirmedLineItem = {
@@ -45,7 +46,7 @@ type EditableLine = {
   spec: string;
   quantity: number;
   lineTotal: number;
-  photoPath?: string | null;
+  photoPaths: string[];
   photoSourceId?: string;
   isNew?: boolean;
 };
@@ -90,7 +91,7 @@ function createNewLine(): EditableLine {
     spec: "",
     quantity: 1,
     lineTotal: 0,
-    photoPath: null,
+    photoPaths: [],
     isNew: true,
   };
 }
@@ -98,15 +99,17 @@ function createNewLine(): EditableLine {
 function toEditableLines(items: PurchaseLineItem[]): EditableLine[] {
   const firstByPhoto = new Map<string, string>();
   return items.map((item) => {
-    const photoSourceId = item.photoPath ? firstByPhoto.get(item.photoPath) : undefined;
-    if (item.photoPath && !photoSourceId) firstByPhoto.set(item.photoPath, item.id);
+    const photoPaths = resolvePurchaseLinePhotoPaths(item);
+    const photoKey = JSON.stringify(photoPaths);
+    const photoSourceId = photoPaths.length ? firstByPhoto.get(photoKey) : undefined;
+    if (photoPaths.length && !photoSourceId) firstByPhoto.set(photoKey, item.id);
     return {
       id: item.id,
       name: item.name,
       spec: item.spec,
       quantity: item.quantity,
       lineTotal: Math.round(item.quantity * item.unitPrice * 100) / 100,
-      photoPath: item.photoPath,
+      photoPaths,
       photoSourceId,
       isNew: false,
     };
@@ -139,13 +142,14 @@ export function PurchaseLineConfirm({
   const [photoSelectionSource, setPhotoSelectionSource] = useState<string | null>(null);
   const onChangeRef = useRef(onChange);
   const itemsRevision = JSON.stringify(
-    items.map(({ id, name, spec, quantity, unitPrice, photoPath }) => [
+    items.map(({ id, name, spec, quantity, unitPrice, photoPath, photoPaths }) => [
       id,
       name,
       spec,
       quantity,
       unitPrice,
       photoPath ?? null,
+      photoPaths ?? null,
     ]),
   );
   const [previousItemsRevision, setPreviousItemsRevision] =
@@ -359,33 +363,35 @@ export function PurchaseLineConfirm({
                             }}>单独使用照片</Button>
                           </div>
                         </div>
-                      ) : row.photoPath ? (
+                      ) : row.photoPaths.length > 0 ? (
                         <div className="space-y-1">
                           <p className="text-xs text-muted-foreground">
-                            当前照片（每项仅一张，选择新文件将替换）
+                            当前 {row.photoPaths.length} 张照片（可多选，选择新文件将替换整组）
                           </p>
-                          <AttachmentFileLink
-                            filePath={row.photoPath}
-                            previewClassName="max-h-24 rounded-md border object-contain"
-                          />
+                          <div className="grid max-w-72 grid-cols-2 gap-2">
+                            {row.photoPaths.map((filePath) => (
+                              <AttachmentFileLink key={filePath} filePath={filePath} previewClassName="max-h-24 rounded-lg border object-contain" />
+                            ))}
+                          </div>
                         </div>
                       ) : (
                         <p className="text-xs text-muted-foreground">
-                          尚未上传，请选择一张实物照片
+                          尚未上传，可选择 1～{MAX_REIMBURSEMENT_PHOTO_COUNT} 张实物照片
                         </p>
                       )}
                       <Input
                         id={`purchase-line-${row.id}-photo`}
                         name={`photo-${row.id}`}
                         type="file"
+                        multiple
                         accept={IMAGE_UPLOAD_ACCEPT}
                         className={`h-8 w-auto min-w-[14rem] ${row.photoSourceId ? "hidden" : ""}`}
                         disabled={Boolean(row.photoSourceId)}
-                        required={!row.photoPath && !row.photoSourceId}
+                        required={row.photoPaths.length === 0 && !row.photoSourceId}
                         aria-invalid={Boolean(errors[row.id]?.photo)}
                         aria-describedby={errors[row.id]?.photo ? `purchase-line-${row.id}-photo-error` : undefined}
                         aria-label={
-                          row.photoPath
+                          row.photoPaths.length > 0
                             ? `更换「${row.name || "新物品"}」实物照片`
                             : `上传「${row.name || "新物品"}」实物照片`
                         }
@@ -398,7 +404,7 @@ export function PurchaseLineConfirm({
                           </Button>
                           {rows.some((line) => line.photoSourceId === row.id) && (
                             <p className="whitespace-normal break-words text-xs text-muted-foreground">
-                              此图用于第 {formatPhotoRowNumbers(rows.flatMap((line, index) => line.id === row.id || line.photoSourceId === row.id ? [index + 1] : []))} 行
+                              此组照片用于第 {formatPhotoRowNumbers(rows.flatMap((line, index) => line.id === row.id || line.photoSourceId === row.id ? [index + 1] : []))} 行
                             </p>
                           )}
                         </div>

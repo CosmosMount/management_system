@@ -207,6 +207,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                     quantity: item.quantity,
                     unitPrice: item.unitPrice,
                     photoPath: item.photoPath,
+                    photoPaths: item.photoPaths,
                   }))}
                   status={order.status}
                   orderScope={orderScope}

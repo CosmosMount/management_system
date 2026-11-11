@@ -32,7 +32,7 @@ import {
   MAX_INVOICE_COUNT,
 } from "@/lib/upload-accept";
 import { shouldShowProcurementRejectionNotice } from "@/lib/procurement-rejection";
-import { resolvePurchaseLinePhotoSources } from "@/lib/purchase-line-photos";
+import { MAX_REIMBURSEMENT_PHOTO_COUNT, resolvePurchaseLinePhotoPaths, resolvePurchaseLinePhotoSources } from "@/lib/purchase-line-photos";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import {
@@ -242,7 +242,7 @@ function ApplicantDocsDialog({
   const retainedInvoiceCount = savedInvoices.filter((filePath) => !removedInvoicePaths.includes(filePath)).length;
   const [listError, setListError] = useState("");
   const hasSavedDocs =
-    savedInvoices.length > 0 || items.some((item) => item.photoPath);
+    savedInvoices.length > 0 || items.some((item) => resolvePurchaseLinePhotoPaths(item).length > 0);
   const isSupplement = mode === "supplement";
   const triggerLabel = isSupplement
     ? "修改凭证"
@@ -258,7 +258,7 @@ function ApplicantDocsDialog({
     ? "可增删整行、修改名称/规格/数量/价格，并补充发票；多行可共用实物照片。不会重新走审批"
     : hasSavedDocs
       ? "可增删整行并修改物品条目；可上传新照片或复用其他行的照片"
-      : "核对明细后上传实物照片，多行可共用一张；Word 验收清单会在图片下方标注对应行号";
+      : "核对明细后上传实物照片，每行可选多张，多行可共用一组；Word 验收清单会在图片下方标注对应行号";
   const submitLabel = isSupplement ? "保存修改" : "提交给报销员";
   const successMessage = isSupplement
     ? "凭证已更新"
@@ -327,9 +327,13 @@ function ApplicantDocsDialog({
       const photoInput = form.querySelector(
         `input[name="photo-${item.id}"]`,
       ) as HTMLInputElement | null;
-      const hasNewPhoto = (photoInput?.files?.length ?? 0) > 0;
-      if (!hasNewPhoto && !existing?.photoPath) {
-        nextLineErrors[item.id] = { ...nextLineErrors[item.id], photo: `请为「${item.name || "未命名物品"}」上传一张实物照片` };
+      const newPhotos = Array.from(photoInput?.files ?? []);
+      if (newPhotos.length > MAX_REIMBURSEMENT_PHOTO_COUNT) {
+        nextLineErrors[item.id] = { ...nextLineErrors[item.id], photo: `每行或共用组最多上传 ${MAX_REIMBURSEMENT_PHOTO_COUNT} 张实物照片` };
+      } else if (newPhotos.some((file) => file.size > 20 * 1024 * 1024)) {
+        nextLineErrors[item.id] = { ...nextLineErrors[item.id], photo: "单张照片不能超过 20MB" };
+      } else if (newPhotos.length === 0 && resolvePurchaseLinePhotoPaths(existing).length === 0) {
+        nextLineErrors[item.id] = { ...nextLineErrors[item.id], photo: `请为「${item.name || "未命名物品"}」上传至少一张实物照片` };
       }
     }
 
