@@ -36,10 +36,12 @@ export type OrderRow = {
   reimbursementOpenId: string | null | undefined;
   reimbursementAccountId: string | null;
   updatedAt: string;
+  canWithdraw: boolean;
   team: string;
   techGroup: string;
   totalPrice: number;
   status: OrderStatus;
+  statusEnteredAt: string;
   teamApproved: boolean;
   techGroupApproved: boolean;
   purchaseApprovalKind: PurchaseApprovalKind | null;
@@ -154,7 +156,10 @@ export function OrdersTable({
                 <TableCell data-wide data-label="操作">
                   <div className="flex flex-wrap items-center gap-2">
                     <OrderDraftActions
+                      key={order.updatedAt}
                       orderId={order.id}
+                      updatedAt={order.updatedAt}
+                      canWithdraw={order.canWithdraw}
                       status={order.status}
                       userOpenId={userOpenId}
                       initiatorOpenId={order.initiatorOpenId}
@@ -162,6 +167,7 @@ export function OrdersTable({
                     />
                     <OrderActions
                       orderId={order.id}
+                      statusEnteredAt={order.statusEnteredAt}
                       status={order.status}
                       order={orderScope}
                       userRoles={userRoles}

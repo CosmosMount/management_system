@@ -11,6 +11,7 @@ import { collectOrderNotificationRecipientOpenIds } from "../lib/procurement-not
 import { collectReminderRecipientOpenIds } from "../lib/procurement-reminder-recipients";
 import { getProcurementPendingOrders } from "../lib/procurement-pending-orders";
 import { procurementNotificationChannel } from "../lib/notification-channels/procurement";
+import { ensureProcurementOrderEditableDraft } from "../lib/procurement-order-draft";
 
 const fixtureOrderIds: string[] = [];
 const fixtureAccountIds: string[] = [];
@@ -48,6 +49,37 @@ async function fixture() {
     });
   return { owner, assignee, oldFinance, order, save };
 }
+
+test("仅采购人能撤回当前版本，并发撤回只记一次审计，旧待办和通知失效", async () => {
+  const { order, owner, assignee, save } = await fixture();
+  const where = { id: order.id };
+  const withdraw = (updatedAt: Date) => ensureProcurementOrderEditableDraft(order.id, owner.reimbursementUser.openId, updatedAt.toISOString());
+  await save();
+  const current = await prisma.purchaseOrder.findUniqueOrThrow({ where });
+  await expect(ensureProcurementOrderEditableDraft(order.id, assignee.reimbursementUser.openId, current.updatedAt.toISOString()))
+    .rejects.toThrow("当前订单不可撤回");
+  await expect(withdraw(order.updatedAt)).rejects.toThrow("订单状态已更新");
+  const results = await Promise.allSettled([withdraw(current.updatedAt), withdraw(current.updatedAt)]);
+  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  expect(await prisma.purchaseOrder.findUniqueOrThrow({ where })).toMatchObject({ status: "DRAFT", reimbursementAccountId: null });
+  expect(await prisma.domainAuditEvent.count({ where: { entityId: order.id, action: "procurement.order.withdrawn" } })).toBe(1);
+  const message = await prisma.notificationOutbox.findFirstOrThrow({ where: { eventKey: { startsWith: `procurement:order:${order.id}:` } } });
+  expect(await procurementNotificationChannel.resolveRecipientPlan(message)).toMatchObject({ openIds: [], cancelReason: expect.any(String) });
+  const pending = await getProcurementPendingOrders({ userOpenId: owner.reimbursementUser.openId, roles: [] });
+  expect(pending.map((entry) => entry.id)).not.toContain(order.id);
+});
+
+test("已提交凭证的订单即使退回重传也不可撤回，终态不可撤回", async () => {
+  const { order, owner } = await fixture();
+  const where = { id: order.id };
+  for (const status of ["PENDING_FINANCE_REVIEW", "PENDING_APPLICANT_CONFIRM", "PENDING_APPLICANT_DOCS", "REJECTED", "REIMBURSEMENT_CLOSED", "COMPLETED"] as const) {
+    const current = await prisma.purchaseOrder.update({ where, data: { status, invoicePath: "/uploads/legacy-invoice.pdf" } });
+    await expect(ensureProcurementOrderEditableDraft(order.id, owner.reimbursementUser.openId, current.updatedAt.toISOString()))
+      .rejects.toThrow("当前订单不可撤回");
+    expect(await prisma.purchaseOrder.findUniqueOrThrow({ where })).toEqual(current);
+  }
+  expect(await prisma.domainAuditEvent.count({ where: { entityId: order.id } })).toBe(0);
+});
 
 test("只有采购人可以指定在职成员，允许自己且不自动回退到车组角色", async () => {
   const f = await fixture();

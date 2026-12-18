@@ -2,6 +2,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { UserRoleType } from "@prisma/client";
 import { handleFeishuCardAction } from "../lib/feishu-card-action-handler";
+import { buildStageAwareProcurementCard } from "../lib/feishu-procurement-card-sync";
 import { approveProcurementByOpenId } from "../lib/procurement-approve-by-open-id";
 import { collectReminderRecipientOpenIds } from "../lib/procurement-reminder-recipients";
 import { assertCanRejectCurrentPurchaseTx, createPurchaseApprovalSnapshotTx } from "../lib/purchase-approval";
@@ -417,6 +418,69 @@ test("采购草稿从列表进入编辑后可再次保存草稿并提交", async
   await expectHealthyPage(page);
 });
 
+for (const status of ["PURCHASE_APPROVED", "PENDING_APPLICANT_DOCS"] as const) {
+  test(`采购人可在 ${status} 撤回并编辑原单，重提后重新审批`, async ({ page, context, baseURL }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await loginAsNormalUser(context, baseURL, normalAuth);
+    const fromList = status === "PURCHASE_APPROVED";
+    await page.setViewportSize(fromList ? { width: 1440, height: 1000 } : { width: 393, height: 851 });
+    const itemName = `PW撤回-${status}`;
+    const original = await createProcurementOrderForNormalUser({
+      orderNo: `PW-WITHDRAW-${Date.now()}`, itemName, totalPrice: 256, status: "MANAGEMENT_REVIEW",
+    });
+    const where = { id: original.id };
+    const approvedAt = new Date();
+    await prisma.purchaseApproval.updateMany({ where: { orderId: original.id }, data: { approvedAt } });
+    const order = await prisma.purchaseOrder.update({
+      where,
+      data: {
+        status, teamApproved: true, techGroupApproved: true, purchaseApprovedAt: approvedAt,
+        teamApproverAccountId: managementApprover.accountId, teamApproverOpenId: managementApprover.openId,
+        lastReminderAt: approvedAt,
+        ...(!fromList && { reimbursementStartedAt: approvedAt, reimbursementAccountId: managementApprover.accountId }),
+      },
+      include: { items: true },
+    });
+    await page.goto(fromList ? `/procurement/list?status=${status}` : `/procurement/${order.id}`);
+    const scope = fromList ? page.getByTestId(`procurement-order-${order.id}`) : page;
+    const withdraw = scope.getByRole("button", { name: "撤回并编辑", exact: true });
+    await expect(withdraw).toBeVisible();
+    await withdraw.click();
+    const dialog = page.getByRole("dialog", { name: "确认撤回并编辑？" });
+    await expect(dialog).toBeVisible();
+    await expectHealthyPage(page);
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await expect(dialog).toBeHidden();
+    expect((await prisma.purchaseOrder.findUniqueOrThrow({ where })).status).toBe(status);
+    await page.setViewportSize({ width: 360, height: 851 });
+    await withdraw.click();
+    await expectHealthyPage(page);
+    await dialog.getByRole("button", { name: "确认撤回并编辑" }).click();
+    await expect(page).toHaveURL(new RegExp(`/procurement/${order.id}/edit$`));
+    await expect(page.getByLabel("物品名称")).toHaveValue(itemName);
+    await expectHealthyPage(page);
+    const draft = await prisma.purchaseOrder.findUniqueOrThrow({ where, include: { items: true, purchaseApprovals: true } });
+    expect(draft).toMatchObject({
+      status: "DRAFT", orderNo: order.orderNo, totalPrice: 256, items: order.items,
+      purchaseApprovalRound: 1, teamApproved: false, techGroupApproved: false,
+      teamApproverAccountId: null, teamApproverOpenId: null, purchaseApprovedAt: null,
+      reimbursementStartedAt: null, reimbursementAccountId: null, lastReminderAt: null,
+    });
+    expect(draft.purchaseApprovals.length).toBeGreaterThan(0);
+    expect(await prisma.domainAuditEvent.findMany({ where: { entityId: order.id, action: "procurement.order.withdrawn" } }))
+      .toMatchObject([{ before: { status }, after: { status: "DRAFT" } }]);
+    await page.getByLabel("物品名称").fill(`${itemName}-修改`);
+    await page.getByRole("button", { name: "提交申请" }).click();
+    await expect.poll(() => prisma.purchaseOrder.findUniqueOrThrow({ where, include: { items: true } }))
+      .toMatchObject({ status: "MANAGEMENT_REVIEW", purchaseApprovalRound: 2, items: [{ name: `${itemName}-修改` }] });
+    const approvals = await prisma.purchaseApproval.findMany({ where: { orderId: order.id } });
+    expect(approvals.filter((entry) => entry.round === 1)).toEqual(expect.arrayContaining(draft.purchaseApprovals));
+    expect(approvals.some((entry) => entry.round === 2 && !entry.approvedAt)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
 test("采购人可在管理审核阶段修改清单并重新提交", async ({
   page,
   context,
@@ -448,8 +512,8 @@ test("采购人可在管理审核阶段修改清单并重新提交", async ({
   await page.goto(`/procurement/${order.id}`, {
     waitUntil: "networkidle",
   });
-  await expect(page.getByRole("button", { name: "修改清单" })).toBeVisible();
-  await page.getByRole("button", { name: "修改清单" }).click();
+  await page.getByRole("button", { name: "撤回并编辑", exact: true }).click();
+  await page.getByRole("button", { name: "确认撤回并编辑" }).click();
   await expect(page).toHaveURL(
     new RegExp(`/procurement/${order.id}/edit$`),
   );
@@ -485,6 +549,20 @@ test("采购人可在管理审核阶段修改清单并重新提交", async ({
       itemName: editedItemName,
     });
   await expectHealthyPage(page);
+  const current = await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: order.id } });
+  const operator = { open_id: managementApprover.openId };
+  for (const value of [
+    { action: "procurement_approve_management", orderId: order.id },
+    { action: "procurement_approve_management", orderId: order.id, stageEnteredAt: order.statusEnteredAt.toISOString() },
+    { action: "procurement_reject", orderId: order.id, stageEnteredAt: order.statusEnteredAt.toISOString() },
+  ]) {
+    const result = await handleFeishuCardAction({ operator, action: { value, input_value: "旧卡片退回" } });
+    expect(JSON.stringify(result)).toContain("已失效");
+  }
+  const stageEnteredAt = current.statusEnteredAt.toISOString();
+  expect(JSON.stringify(await buildStageAwareProcurementCard(order.id))).toContain(stageEnteredAt);
+  await handleFeishuCardAction({ operator, action: { value: { action: "procurement_approve_management", orderId: order.id, stageEnteredAt } } });
+  expect(await prisma.purchaseApproval.count({ where: { orderId: order.id, round: current.purchaseApprovalRound, approvedAt: { not: null } } })).toBe(1);
 });
 
 test("飞书采购卡片回调区分退回修改和终止采购", async () => {
@@ -747,6 +825,7 @@ test("采购报销链路可上传凭证、财务截图并由申请人确认完�
     waitUntil: "networkidle",
   });
   await expect(page.getByText("PW-FULL-REIMBURSE")).toBeVisible();
+  await expect(page.getByRole("button", { name: "撤回并编辑" })).toBeVisible();
   await page.getByRole("button", { name: "上传凭证" }).click();
 
   const applicantDialog = page.getByRole("dialog", { name: "上传报销凭证" });
@@ -800,6 +879,7 @@ test("采购报销链路可上传凭证、财务截图并由申请人确认完�
       hasPhoto: true,
     });
 
+  await expect(page.getByRole("button", { name: "撤回并编辑" })).toHaveCount(0);
   const uploadedOrder = await prisma.purchaseOrder.findUniqueOrThrow({
     where: { id: fixtures.reimbursementOrderId },
     select: { orderNo: true, invoicePath: true, listDocPath: true },
@@ -868,6 +948,7 @@ test("采购报销链路可上传凭证、财务截图并由申请人确认完�
   await page.goto(`/procurement/${fixtures.reimbursementOrderId}`, {
     waitUntil: "networkidle",
   });
+  await expect(page.getByRole("button", { name: "撤回并编辑" })).toHaveCount(0);
   await page.getByRole("button", { name: "确认收款" }).click();
   const confirmDialog = page.getByRole("dialog", { name: "确认收款" });
   await expect(confirmDialog).toBeVisible();

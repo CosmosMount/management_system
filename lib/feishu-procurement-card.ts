@@ -229,6 +229,7 @@ function buildApprovalActionRow(
     order.status === "MANAGEMENT_REVIEW"
       ? "procurement_approve_management"
       : "procurement_approve_teacher";
+  const approval = { orderId: order.id, ...(order.approvalStageEnteredAt && { stageEnteredAt: order.approvalStageEnteredAt }) };
 
   return {
     tag: "form",
@@ -261,7 +262,7 @@ function buildApprovalActionRow(
             elements: [
               formSubmitButton("approve_btn", "通过", "primary", {
                 action: approveAction,
-                orderId: order.id,
+                ...approval,
               }),
             ],
           },
@@ -271,7 +272,7 @@ function buildApprovalActionRow(
             elements: [
               formSubmitButton("reject_btn", "退回修改", "danger", {
                 action: "procurement_reject",
-                orderId: order.id,
+                ...approval,
               }),
             ],
           },

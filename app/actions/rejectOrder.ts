@@ -36,6 +36,7 @@ const inputSchema = z.object({
   orderId: z.string().min(1),
   reason: z.string().trim().min(1, "请填写说明").max(500),
   outcome: z.enum(["terminate", "resubmit"]),
+  statusEnteredAt: z.string().optional(),
 });
 
 function toOrderCardPayload(order: {
@@ -91,6 +92,7 @@ export async function rejectProcurementOrder(input: {
   orderId: string;
   reason: string;
   outcome: ProcurementRejectOutcome;
+  statusEnteredAt?: string;
 }) {
   const session = await auth();
   if (!session?.user?.openId) {
@@ -98,7 +100,7 @@ export async function rejectProcurementOrder(input: {
   }
   await requireActiveProcurementUser(session.user.openId);
 
-  const { orderId, reason, outcome } = inputSchema.parse(input);
+  const { orderId, reason, outcome, statusEnteredAt } = inputSchema.parse(input);
   const userRoles = await getUserRoles(session.user.openId);
   const order = await prisma.purchaseOrder.findUnique({
     where: { id: orderId },
@@ -110,6 +112,9 @@ export async function rejectProcurementOrder(input: {
 
   const scope = { team: order.team, techGroup: order.techGroup, reimbursementOpenId: order.reimbursementAccount?.person?.status === "ACTIVE" ? order.reimbursementAccount.reimbursementUser?.openId : null };
   assertRejectPermission(order.status, userRoles, scope, session.user.openId);
+  if ((order.status !== "PENDING_FINANCE_REVIEW" || statusEnteredAt !== undefined) && order.statusEnteredAt.toISOString() !== statusEnteredAt) {
+    throw new Error("订单状态已更新，请刷新后重试");
+  }
 
   const user = await prisma.user.findUnique({
     where: { openId: session.user.openId },
@@ -130,7 +135,7 @@ export async function rejectProcurementOrder(input: {
           await assertCanRejectCurrentPurchaseTx(tx, orderId, session.user.openId);
         }
         const locked = await tx.purchaseOrder.updateMany({
-          where: { id: orderId, status: order.status },
+          where: { id: orderId, status: order.status, statusEnteredAt: order.statusEnteredAt },
           data: {
             status: OrderStatus.REJECTED,
             teamApproved: false,
@@ -166,7 +171,7 @@ export async function rejectProcurementOrder(input: {
           await assertCanRejectCurrentPurchaseTx(tx, orderId, session.user.openId);
         }
         const updated = await tx.purchaseOrder.updateMany({
-          where: { id: orderId, status: order.status },
+          where: { id: orderId, status: order.status, statusEnteredAt: order.statusEnteredAt },
           data: {
             status: OrderStatus.DRAFT,
             teamApproved: false,

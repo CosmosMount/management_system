@@ -202,7 +202,7 @@ test.describe("普通用户主功能面板", () => {
     await expect(page.getByText("加工费", { exact: true })).toBeVisible();
     await expect(page.getByText("PW历史工坊", { exact: true })).toBeVisible();
     for (const actionName of [
-      "修改清单",
+      "撤回并编辑",
       "确认收款",
       "上传凭证",
       "催促当前审批人",

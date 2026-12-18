@@ -25,7 +25,7 @@ import {
   requireActiveProcurementUser,
 } from "@/lib/active-account";
 
-export async function updateOrderStatus(orderId: string) {
+export async function updateOrderStatus(orderId: string, statusEnteredAt: string) {
   const session = await auth();
   if (!session?.user?.openId) {
     throw new Error("未登录");
@@ -44,6 +44,7 @@ export async function updateOrderStatus(orderId: string) {
   if (!order) {
     throw new Error("订单不存在");
   }
+  if (statusEnteredAt !== order.statusEnteredAt.toISOString()) throw new Error("订单状态已更新，请刷新后重试");
 
   const scope = { team: order.team, techGroup: order.techGroup };
 
@@ -65,7 +66,7 @@ export async function updateOrderStatus(orderId: string) {
   const { updated, shouldDrain } = await prisma.$transaction(async (tx) => {
     await lockActiveProcurementUserTx(tx, session.user.openId);
     const locked = await tx.purchaseOrder.updateMany({
-      where: { id: orderId, status: order.status },
+      where: { id: orderId, status: order.status, statusEnteredAt: order.statusEnteredAt },
       data: {
         status: transition.next,
         ...(transition.next === OrderStatus.PURCHASE_APPROVED

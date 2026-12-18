@@ -5,6 +5,7 @@ export function revalidateProcurement(orderId?: string) {
   revalidatePath("/");
   revalidatePath(routes.procurement.root);
   revalidatePath(routes.procurement.list);
+  revalidatePath(routes.procurement.pending);
   revalidatePath(routes.procurement.dashboard);
   if (orderId) {
     revalidatePath(routes.procurement.detail(orderId));

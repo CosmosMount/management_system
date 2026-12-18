@@ -12,7 +12,7 @@ import { approvePurchaseByOpenId } from "@/lib/purchase-approval";
 import { requireApproverSignature } from "@/lib/user-signature";
 import { lockActiveProcurementUserTx, requireActiveProcurementUser } from "@/lib/active-account";
 
-type ApproveOptions = { teacherOnly?: boolean };
+type ApproveOptions = { teacherOnly?: boolean; expectedStatusEnteredAt?: Date };
 
 export async function approveProcurementByOpenId(
   openId: string,
@@ -24,10 +24,13 @@ export async function approveProcurementByOpenId(
     where: { id: orderId }, include: { items: true },
   });
   if (!order) throw new Error("订单不存在");
+  if (options.expectedStatusEnteredAt && order.statusEnteredAt.getTime() !== options.expectedStatusEnteredAt.getTime()) {
+    throw new Error("该审批卡片已失效，请打开系统查看最新状态");
+  }
 
   if (order.status === OrderStatus.MANAGEMENT_REVIEW) {
     if (options.teacherOnly) throw new Error("当前为采购联合审核，不能使用老师审核操作");
-    return approvePurchaseByOpenId(openId, orderId);
+    return approvePurchaseByOpenId(openId, orderId, order.statusEnteredAt.toISOString());
   }
   if (order.status !== OrderStatus.TEACHER_REVIEW) {
     throw new Error("当前订单状态不支持在飞书中审批");
@@ -41,7 +44,7 @@ export async function approveProcurementByOpenId(
   const updated = await prisma.$transaction(async (tx) => {
     await lockActiveProcurementUserTx(tx, openId);
     const locked = await tx.purchaseOrder.updateMany({
-      where: { id: orderId, status: OrderStatus.TEACHER_REVIEW },
+      where: { id: orderId, status: OrderStatus.TEACHER_REVIEW, statusEnteredAt: order.statusEnteredAt },
       data: {
         status: OrderStatus.PURCHASE_APPROVED,
         purchaseApprovedAt: new Date(),

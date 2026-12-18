@@ -5,7 +5,7 @@ import { withActionLogging } from "@/lib/logger";
 import { approvePurchaseByOpenId } from "@/lib/purchase-approval";
 import { revalidateProcurement } from "@/lib/revalidate";
 
-export async function approveManagementReview(orderId: string) {
+export async function approveManagementReview(orderId: string, statusEnteredAt: string) {
   const session = await auth();
   if (!session?.user?.openId) throw new Error("未登录");
   const result = await withActionLogging(
@@ -18,7 +18,7 @@ export async function approveManagementReview(orderId: string) {
       entityType: "PurchaseOrder",
       entityId: orderId,
     },
-    () => approvePurchaseByOpenId(session.user.openId, orderId),
+    () => approvePurchaseByOpenId(session.user.openId, orderId, statusEnteredAt),
   );
   revalidateProcurement(orderId);
   return result;

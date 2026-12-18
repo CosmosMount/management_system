@@ -56,6 +56,7 @@ export async function rejectProcurementByOpenId(
   orderId: string,
   reason: string,
   outcome: ProcurementRejectOutcome,
+  expectedStatusEnteredAt?: Date,
 ): Promise<{ message: string }> {
   await requireActiveProcurementUser(openId);
   const trimmedReason = reason.trim();
@@ -70,6 +71,9 @@ export async function rejectProcurementByOpenId(
   });
   if (!order) {
     throw new Error("订单不存在");
+  }
+  if (expectedStatusEnteredAt && order.statusEnteredAt.getTime() !== expectedStatusEnteredAt.getTime()) {
+    throw new Error("该审批卡片已失效，请打开系统查看最新状态");
   }
 
   const scope = { team: order.team, techGroup: order.techGroup };
@@ -95,7 +99,7 @@ export async function rejectProcurementByOpenId(
         await assertCanRejectCurrentPurchaseTx(tx, orderId, openId);
       }
       const locked = await tx.purchaseOrder.updateMany({
-        where: { id: orderId, status: order.status },
+        where: { id: orderId, status: order.status, statusEnteredAt: order.statusEnteredAt },
         data: {
           status: OrderStatus.REJECTED,
           teamApproved: false,
@@ -137,7 +141,7 @@ export async function rejectProcurementByOpenId(
       await assertCanRejectCurrentPurchaseTx(tx, orderId, openId);
     }
     const updated = await tx.purchaseOrder.updateMany({
-      where: { id: orderId, status: order.status },
+      where: { id: orderId, status: order.status, statusEnteredAt: order.statusEnteredAt },
       data: {
         status: OrderStatus.DRAFT,
         teamApproved: false,

@@ -142,7 +142,6 @@ export {
   canApproveOrder,
   canConfirmReimbursement,
   canEditDraftOrder,
-  canEditProcurementOrder,
   canNotifyProcurementApprover,
   canWithdrawProcurementOrder,
   canRejectProcurement,

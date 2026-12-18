@@ -29,6 +29,7 @@ type CardActionPayload = {
 
 type CardActionValue = {
   action?: string;
+  stageEnteredAt?: unknown;
   totalPrice?: unknown;
   orderId?: string;
   order_id?: string;
@@ -208,78 +209,39 @@ export async function handleFeishuCardAction(
 
   const { action, orderId, reason } = resolved;
 
-  if (action === "procurement_approve_management") {
-    const order = await prisma.purchaseOrder.findUnique({
-      where: { id: orderId },
-      select: { status: true },
-    });
-    if (!order) {
-      return cardToast("error", "订单不存在");
-    }
-    if (order.status !== "MANAGEMENT_REVIEW") {
-      const message = "该管理审核卡片已失效，请打开系统查看最新状态";
-      return respondWithProcessedCard("info", message, orderId, options?.botKind, "MANAGEMENT_REVIEW");
-    }
-    const result = await approveProcurementByOpenId(openId, orderId);
-    return respondWithProcessedCard(
-      "success",
-      result.message,
-      orderId,
-      options?.botKind,
-      "MANAGEMENT_REVIEW",
-    );
-  }
-
-  if (action === "procurement_approve_teacher") {
-    const order = await prisma.purchaseOrder.findUnique({
-      where: { id: orderId },
-      select: { status: true },
-    });
-    if (!order) {
-      return cardToast("error", "订单不存在");
-    }
-    if (order.status !== "TEACHER_REVIEW") {
-      const message = "该老师审核卡片已失效，请打开系统查看最新状态";
-      return respondWithProcessedCard("info", message, orderId, options?.botKind, "TEACHER_REVIEW");
-    }
-    const result = await approveProcurementByOpenId(openId, orderId, {
-      teacherOnly: true,
-    });
-    return respondWithProcessedCard(
-      "success",
-      result.message,
-      orderId,
-      options?.botKind,
-      "TEACHER_REVIEW",
-    );
-  }
-
+  const approving = action === "procurement_approve_management" || action === "procurement_approve_teacher";
   if (
+    approving ||
     action === "procurement_reject" ||
     action === "procurement_reject_resubmit" ||
     action === "procurement_reject_terminate"
   ) {
     const order = await prisma.purchaseOrder.findUnique({
       where: { id: orderId },
-      select: { status: true },
+      select: { status: true, statusEnteredAt: true },
     });
     if (!order) {
       return cardToast("error", "订单不存在");
     }
-    if (
-      order.status !== "MANAGEMENT_REVIEW" &&
-      order.status !== "TEACHER_REVIEW"
-    ) {
-      const message = "该审批卡片已失效，请打开系统查看最新状态";
-      return respondWithProcessedCard(
-        "info",
-        message,
-        orderId,
-        options?.botKind,
-        order.status,
-      );
+    const stageEnteredAt = parseActionValue(data.action?.value)?.stageEnteredAt;
+    const expired = stageEnteredAt === undefined
+      ? await prisma.domainAuditEvent.findFirst({
+          where: { entityType: "PurchaseOrder", entityId: orderId, action: "procurement.order.withdrawn" },
+          select: { id: true },
+        })
+      : stageEnteredAt !== order.statusEnteredAt.toISOString();
+    if (expired || (order.status !== "MANAGEMENT_REVIEW" && order.status !== "TEACHER_REVIEW") ||
+        (action === "procurement_approve_management" && order.status !== "MANAGEMENT_REVIEW") ||
+        (action === "procurement_approve_teacher" && order.status !== "TEACHER_REVIEW")) {
+      return cardToast("info", "该审批卡片已失效，请打开系统查看最新状态");
     }
-    const rejectCardStage = order.status;
+    if (approving) {
+      const result = await approveProcurementByOpenId(openId, orderId, {
+        teacherOnly: action === "procurement_approve_teacher",
+        expectedStatusEnteredAt: order.statusEnteredAt,
+      });
+      return respondWithProcessedCard("success", result.message, orderId, options?.botKind, order.status);
+    }
     if (!reason) {
       logger.info("feishu.card_action.reject_reason_missing", {
         module: "feishu",
@@ -296,13 +258,14 @@ export async function handleFeishuCardAction(
       orderId,
       reason,
       action === "procurement_reject_terminate" ? "terminate" : "resubmit",
+      order.statusEnteredAt,
     );
     return respondWithProcessedCard(
       "success",
       result.message,
       orderId,
       options?.botKind,
-      rejectCardStage,
+      order.status,
     );
   }
 

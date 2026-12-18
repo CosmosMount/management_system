@@ -118,7 +118,7 @@ export async function assertCanRejectCurrentPurchaseTx(
   if (completed) throw new Error("该类别已完成审批");
 }
 
-export async function approvePurchaseByOpenId(openId: string, orderId: string) {
+export async function approvePurchaseByOpenId(openId: string, orderId: string, expectedStatusEnteredAt: string) {
   await requireActiveProcurementUser(openId);
   await requireApproverSignature(openId);
   const result = await prisma.$transaction(async (tx) => {
@@ -129,7 +129,7 @@ export async function approvePurchaseByOpenId(openId: string, orderId: string) {
       include: { items: true },
     });
     if (!order) throw new Error("订单不存在");
-    if (order.status !== OrderStatus.MANAGEMENT_REVIEW) {
+    if (order.status !== OrderStatus.MANAGEMENT_REVIEW || order.statusEnteredAt.toISOString() !== expectedStatusEnteredAt) {
       throw new Error("当前状态不允许此操作");
     }
     const user = await tx.user.findUnique({

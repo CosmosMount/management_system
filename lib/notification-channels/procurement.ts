@@ -73,6 +73,9 @@ function parseRow(row: NotificationOutbox): {
       `采购通知机器人类型无效：${data.kind} 应使用 ${expected}`,
     );
   }
+  if (data.kind === "order" && data.expectedStatusEnteredAt) {
+    data.order.approvalStageEnteredAt = data.expectedStatusEnteredAt;
+  }
   return { data, botKind: actual };
 }
 

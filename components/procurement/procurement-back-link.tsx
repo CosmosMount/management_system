@@ -59,7 +59,7 @@ export function EditDraftHeader({ orderNo }: { orderNo: string }) {
   return (
     <OrdersBackHeader
       title={`编辑采购清单 ${orderNo}`}
-      description="老师审核通过前可修改明细，保存或重新提交申请"
+      description="修改采购明细后，可保存草稿或重新提交申请"
     />
   );
 }

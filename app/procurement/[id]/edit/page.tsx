@@ -4,7 +4,7 @@ import { EditDraftHeader } from "@/components/procurement/procurement-back-link"
 import { OrderRejectionNotice } from "@/components/procurement/order-rejection-notice";
 import { ProcurementPageLayout } from "@/components/procurement/procurement-page-layout";
 import { auth } from "@/lib/auth";
-import { canEditProcurementOrder } from "@/lib/permissions";
+import { canEditDraftOrder, canWithdrawProcurementOrder } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { routes } from "@/lib/routes";
 import { toOrderFormInput } from "@/lib/validations/order";
@@ -37,18 +37,11 @@ export default async function EditOrderPage({ params }: Props) {
     notFound();
   }
 
-  if (
-    !canEditProcurementOrder(
-      order.status,
-      session.user.openId,
-      order.initiator.openId,
-    )
-  ) {
-    notFound();
-  }
-
-  if (order.status !== "DRAFT") {
+  if (canWithdrawProcurementOrder(order, session.user.openId)) {
     redirect(routes.procurement.detail(id));
+  }
+  if (!canEditDraftOrder(order.status, session.user.openId, order.initiator.openId)) {
+    notFound();
   }
 
   const hasSignature = await userHasSignature(session.user.openId);

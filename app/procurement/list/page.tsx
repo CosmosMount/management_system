@@ -11,7 +11,7 @@ import { procurementListWhere } from "@/lib/procurement-visibility";
 import { userHasSignature } from "@/lib/user-signature";
 import { isActiveFeishuOpenId } from "@/lib/active-account";
 import { OrderStatus, type Prisma } from "@prisma/client";
-import { statusLabels } from "@/lib/permissions-client";
+import { canWithdrawProcurementOrder, statusLabels } from "@/lib/permissions-client";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 
@@ -58,8 +58,8 @@ export default async function OrdersPage({ searchParams }: Props) {
     take: pageSize,
     select: {
       updatedAt: true, reimbursementAccountId: true, id: true, orderNo: true, initiatorName: true, team: true, techGroup: true,
-      totalPrice: true, status: true, teamApproved: true, techGroupApproved: true,
-      purchaseApprovalRound: true, invoicePaths: true, invoicePath: true,
+      totalPrice: true, status: true, statusEnteredAt: true, teamApproved: true, techGroupApproved: true,
+      purchaseApprovalRound: true, invoicePaths: true, invoicePath: true, isWorkshopFee: true, rejectedAt: true,
       listDocPath: true, screenshotPath: true, createdAt: true,
       items: { select: {
         id: true, name: true, spec: true, itemKind: true, purchaseLink: true,
@@ -79,10 +79,12 @@ export default async function OrdersPage({ searchParams }: Props) {
     reimbursementOpenId: order.reimbursementAccount?.person?.status === "ACTIVE" ? order.reimbursementAccount.reimbursementUser?.openId : null,
     reimbursementAccountId: order.reimbursementAccountId,
     updatedAt: order.updatedAt.toISOString(),
+    canWithdraw: canWithdrawProcurementOrder(order, actionOpenId),
     team: order.team,
     techGroup: order.techGroup,
     totalPrice: order.totalPrice,
     status: order.status,
+    statusEnteredAt: order.statusEnteredAt.toISOString(),
     teamApproved: order.teamApproved,
     techGroupApproved: order.techGroupApproved,
     purchaseApprovalKind: order.status === "MANAGEMENT_REVIEW"

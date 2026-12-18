@@ -22,6 +22,7 @@ import {
 type Props = {
   orderId: string;
   status: OrderStatus;
+  statusEnteredAt: string;
   order: OrderScope;
   userRoles: UserRoleRecord[];
   purchaseApprovalKind: PurchaseApprovalKind | null;
@@ -31,6 +32,7 @@ type Props = {
 export function OrderActions({
   orderId,
   status,
+  statusEnteredAt,
   order,
   userRoles,
   purchaseApprovalKind,
@@ -64,7 +66,7 @@ export function OrderActions({
       setLoading(true);
       startTransition(async () => {
         try {
-          const result = await approveManagementReview(orderId);
+          const result = await approveManagementReview(orderId, statusEnteredAt);
           toast.success(result.message);
           router.refresh();
         } catch (err) {
@@ -77,7 +79,7 @@ export function OrderActions({
 
     async function handleReject(reason: string, outcome: "terminate" | "resubmit") {
       try {
-        await rejectProcurementOrder({ orderId, reason, outcome });
+        await rejectProcurementOrder({ orderId, reason, outcome, statusEnteredAt });
         toast.success(
           outcome === "terminate" ? "已驳回，已通知采购人" : "已退回草稿，已通知采购人修改",
         );
@@ -136,7 +138,7 @@ export function OrderActions({
     setLoading(true);
     startTransition(async () => {
       try {
-        await updateOrderStatus(orderId);
+        await updateOrderStatus(orderId, statusEnteredAt);
         toast.success("操作成功");
         router.refresh();
       } catch (err) {
@@ -149,7 +151,7 @@ export function OrderActions({
 
   async function handleReject(reason: string, outcome: "terminate" | "resubmit") {
     try {
-      await rejectProcurementOrder({ orderId, reason, outcome });
+      await rejectProcurementOrder({ orderId, reason, outcome, statusEnteredAt });
       toast.success(
         outcome === "terminate" ? "已驳回，已通知采购人" : "已退回草稿，已通知采购人修改",
       );

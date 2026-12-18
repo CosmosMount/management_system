@@ -120,11 +120,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
     order.initiator.openId,
   );
 
-  const canWithdrawForEdit = canWithdrawProcurementOrder(
-    order.status,
-    actionOpenId,
-    order.initiator.openId,
-  );
+  const canWithdrawForEdit = canWithdrawProcurementOrder(order, actionOpenId);
   const canNotifyApprover = canNotifyProcurementApprover(
     order.status,
     actionOpenId,
@@ -173,6 +169,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               <>
                 <OrderActions
                   orderId={order.id}
+                  statusEnteredAt={order.statusEnteredAt.toISOString()}
                   status={order.status}
                   order={orderScope}
                   userRoles={userRoles}
@@ -180,7 +177,10 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                   hasSignature={hasSignature}
                 />
                 <OrderDraftActions
+                  key={order.updatedAt.toISOString()}
                   orderId={order.id}
+                  updatedAt={order.updatedAt.toISOString()}
+                  canWithdraw={canWithdrawForEdit}
                   status={order.status}
                   userOpenId={actionOpenId}
                   initiatorOpenId={order.initiator.openId}
@@ -254,7 +254,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           ) : null}
           {canWithdrawForEdit ? (
             <p className="text-sm text-muted-foreground">
-              老师审核通过前，你可点击「修改清单」编辑采购明细并重新提交，已进行的审批将清零。
+              首次提交报销凭证前，可撤回订单修改采购明细，重新提交后需重新审批。
             </p>
           ) : null}
         </div>

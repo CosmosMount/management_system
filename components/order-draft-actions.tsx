@@ -8,17 +8,19 @@ import { submitDraftOrder } from "@/app/actions/updateOrder";
 import { withdrawProcurementOrderForEdit } from "@/app/actions/withdrawProcurementOrder";
 import { SignatureRequiredDialog } from "@/components/signature-required-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
 import type { OrderStatus } from "@prisma/client";
 import { getActionErrorMessage } from "@/lib/action-error-message";
-import {
-  canEditProcurementOrder,
-  canWithdrawProcurementOrder,
-} from "@/lib/permissions-client";
+import { canEditDraftOrder } from "@/lib/permissions-client";
 import { cn } from "@/lib/utils";
 import { routes } from "@/lib/routes";
 
 type Props = {
   orderId: string;
+  updatedAt: string;
+  canWithdraw: boolean;
   status: OrderStatus;
   userOpenId?: string;
   initiatorOpenId: string;
@@ -27,6 +29,8 @@ type Props = {
 
 export function OrderDraftActions({
   orderId,
+  updatedAt,
+  canWithdraw,
   status,
   userOpenId,
   initiatorOpenId,
@@ -37,16 +41,8 @@ export function OrderDraftActions({
   const [loading, setLoading] = useState(false);
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
 
-  if (!canEditProcurementOrder(status, userOpenId, initiatorOpenId)) {
-    return null;
-  }
-
-  const isDraft = status === "DRAFT";
-  const isInReview = canWithdrawProcurementOrder(
-    status,
-    userOpenId,
-    initiatorOpenId,
-  );
+  const isDraft = canEditDraftOrder(status, userOpenId, initiatorOpenId);
+  if (!isDraft && !canWithdraw) return null;
 
   function handleSubmit() {
     if (!hasSignature) {
@@ -75,7 +71,7 @@ export function OrderDraftActions({
     setLoading(true);
     startTransition(async () => {
       try {
-        await withdrawProcurementOrderForEdit(orderId);
+        await withdrawProcurementOrderForEdit(orderId, updatedAt);
         toast.success("已撤回为草稿，可修改后重新提交");
         router.push(routes.procurement.edit(orderId));
         router.refresh();
@@ -89,16 +85,27 @@ export function OrderDraftActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      {isInReview ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleWithdrawForEdit}
-          disabled={pending || loading}
-        >
-          修改清单
-        </Button>
+      {canWithdraw ? (
+        <Dialog>
+          <DialogTrigger render={<Button variant="outline" size="sm" disabled={pending || loading} />}>
+            撤回并编辑
+          </DialogTrigger>
+          <DialogContent showCloseButton={false}>
+            <DialogHeader>
+              <DialogTitle>确认撤回并编辑？</DialogTitle>
+              <DialogDescription>
+                订单将返回草稿，保留原单号和采购明细，重新提交后需重新审批。
+                {status === "PENDING_APPLICANT_DOCS" && "再次发起报销时需重新选择报销员。"}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" disabled={pending || loading} />}>取消</DialogClose>
+              <Button onClick={handleWithdrawForEdit} disabled={pending || loading}>
+                {pending || loading ? "撤回中…" : "确认撤回并编辑"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       ) : (
         <Link
           href={routes.procurement.edit(orderId)}

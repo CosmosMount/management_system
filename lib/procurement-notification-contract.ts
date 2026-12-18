@@ -32,6 +32,7 @@ export type OrderCardPayload = {
   initiatorName: string;
   totalPrice: number;
   status: ProcurementOrderStatus;
+  approvalStageEnteredAt?: string;
   team: string;
   techGroup: string;
   items?: OrderItemSummary[];

@@ -1,4 +1,5 @@
-import type { OrderStatus, UserRoleType } from "@prisma/client";
+import type { OrderStatus, PurchaseOrder, UserRoleType } from "@prisma/client";
+import { groupOrderAttachments, hasReimbursementAttachments } from "@/lib/order-attachments";
 
 export type UserRoleRecord = {
   role: UserRoleType;
@@ -71,31 +72,17 @@ export function canEditDraftOrder(
   return status === "DRAFT" && isOrderInitiator(userOpenId, initiatorOpenId);
 }
 
-/** 老师审核通过前，采购人可编辑清单并重新提交 */
-export function canEditProcurementOrder(
-  status: OrderStatus,
-  userOpenId: string | undefined,
-  initiatorOpenId: string,
-): boolean {
-  if (!isOrderInitiator(userOpenId, initiatorOpenId)) {
-    return false;
-  }
-  return (
-    status === "DRAFT" ||
-    status === "MANAGEMENT_REVIEW" ||
-    status === "TEACHER_REVIEW"
-  );
-}
-
 export function canWithdrawProcurementOrder(
-  status: OrderStatus,
+  order: Pick<PurchaseOrder, "status" | "isWorkshopFee" | "rejectedAt" | "invoicePaths" | "invoicePath" | "listDocPath" | "screenshotPath"> & {
+    initiator: { openId: string };
+  },
   userOpenId: string | undefined,
-  initiatorOpenId: string,
 ): boolean {
-  if (!isOrderInitiator(userOpenId, initiatorOpenId)) {
-    return false;
+  if (order.isWorkshopFee || !isOrderInitiator(userOpenId, order.initiator.openId)) return false;
+  if (order.status === "PENDING_APPLICANT_DOCS") {
+    return !order.rejectedAt && !hasReimbursementAttachments(groupOrderAttachments(order));
   }
-  return status === "MANAGEMENT_REVIEW" || status === "TEACHER_REVIEW";
+  return order.status === "MANAGEMENT_REVIEW" || order.status === "TEACHER_REVIEW" || order.status === "PURCHASE_APPROVED";
 }
 
 export function canUploadApplicantDocs(

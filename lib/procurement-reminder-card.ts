@@ -23,6 +23,7 @@ export function toReminderOrderCardPayload(order: {
   initiatorName: string;
   totalPrice: number;
   status: OrderStatus;
+  statusEnteredAt: Date;
   team: string;
   techGroup: string;
   screenshotPath?: string | null;
@@ -34,6 +35,7 @@ export function toReminderOrderCardPayload(order: {
     initiatorName: order.initiatorName,
     totalPrice: order.totalPrice,
     status: order.status,
+    approvalStageEnteredAt: order.statusEnteredAt.toISOString(),
     team: order.team,
     techGroup: order.techGroup,
     screenshotPath: order.screenshotPath,

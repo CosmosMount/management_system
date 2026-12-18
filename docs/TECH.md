@@ -244,9 +244,11 @@ Task 成员角色枚举只包含 `OWNER` 和 `PARTICIPANT`。同一 Person 在�
 **状态机：**
 
 ```
-DRAFT → MANAGEMENT_REVIEW → TEACHER_REVIEW → PENDING_APPLICANT_DOCS
+DRAFT → MANAGEMENT_REVIEW → TEACHER_REVIEW → PURCHASE_APPROVED → PENDING_APPLICANT_DOCS
       → PENDING_FINANCE_REVIEW → PENDING_APPLICANT_CONFIRM（待采购人确认收款）→ COMPLETED
 ```
+
+`lib/procurement-order-draft.ts` 在事务中复核在职采购人、订单状态及 `updatedAt`，将首次提交凭证前的订单撤回 `DRAFT`，清除本轮审批结果、采购通过时间、报销发起时间、报销员及催办计时，写入 `procurement.order.withdrawn` 审计。`PENDING_APPLICANT_DOCS` 若有退回时间或报销附件则不可整单撤回。草稿不计入支出和预算已用额。重提沿用原单号并增加审批轮次；网页和飞书审批按 `statusEnteredAt` 识别当前环节。
 
 状态变更与审批逻辑在 `app/actions/updateOrderStatus.ts`、`approveManagementReview.ts` 等。
 

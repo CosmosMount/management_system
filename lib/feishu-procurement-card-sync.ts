@@ -73,6 +73,7 @@ async function loadEnrichedOrderCard(orderId: string): Promise<{
     initiatorName: record.initiator.name,
     totalPrice: record.totalPrice,
     status: record.status,
+    approvalStageEnteredAt: record.statusEnteredAt.toISOString(),
     team: record.team,
     techGroup: record.techGroup,
     screenshotPath: record.screenshotPath,
@@ -113,6 +114,7 @@ async function buildCardForSnapshot(
   orderId: string,
   cardStage: OrderStatus,
   options?: {
+    snapshotTime?: Date;
     notice?: string;
     headerTemplate?: "blue" | "red" | "orange" | "green";
   },
@@ -137,7 +139,9 @@ async function buildCardForSnapshot(
 
   const stage = cardStage;
 
-  if (stageStillActionable(stage, order.status)) {
+  const oldStage = options?.snapshotTime && order.approvalStageEnteredAt &&
+    options.snapshotTime.toISOString() < order.approvalStageEnteredAt;
+  if (!oldStage && stageStillActionable(stage, order.status)) {
     return buildProcurementCardKitCard(
       { ...order, status: stage },
       {
@@ -215,9 +219,10 @@ export async function recordProcurementFeishuCard(input: {
 export async function refreshProcurementFeishuCards(
   orderId: string,
   notice?: string,
+  withdrawal?: OrderCardPayload & { statusEnteredAt: Date },
 ): Promise<void> {
   const snapshots = await prisma.procurementFeishuCard.findMany({
-    where: { orderId },
+    where: { orderId, ...(withdrawal && { updatedAt: { lte: withdrawal.statusEnteredAt } }) },
   });
   if (snapshots.length === 0) {
     logger.warn("feishu.procurement.card_refresh.empty", {
@@ -230,6 +235,7 @@ export async function refreshProcurementFeishuCards(
     return;
   }
 
+  const closedCard = withdrawal && notice ? buildClosedProcurementCardKitCard(withdrawal, notice) : null;
   for (const snapshot of snapshots) {
     if (
       (await filterActiveFeishuOpenIds([snapshot.openId])).length === 0
@@ -245,7 +251,7 @@ export async function refreshProcurementFeishuCards(
       continue;
     }
     const cardStage = (snapshot.cardStage || "") as OrderStatus;
-    const card = await buildCardForSnapshot(orderId, cardStage, { notice });
+    const card = closedCard ?? await buildCardForSnapshot(orderId, cardStage, { notice, snapshotTime: snapshot.updatedAt });
     if (!card) continue;
 
     const startSequence = snapshot.sequence + 1;
@@ -257,8 +263,8 @@ export async function refreshProcurementFeishuCards(
         startSequence,
         botKind,
       );
-      await prisma.procurementFeishuCard.update({
-        where: { id: snapshot.id },
+      await prisma.procurementFeishuCard.updateMany({
+        where: { id: snapshot.id, cardId: snapshot.cardId, sequence: { lt: sequence } },
         data: { sequence },
       });
       logger.info("feishu.procurement.card_refresh.completed", {
