@@ -1243,7 +1243,7 @@ test.describe("project management UI project-management-ui-composer", () => {
       const draft = await createTaskDraft(actor(user), {
         title: draftTitle,
         description: "停用前创建的历史 Task 仍可读取，但不能新增投入",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         members: [{ personId: user.person.id, role: "OWNER" }],
@@ -1324,7 +1324,7 @@ test.describe("project management UI project-management-ui-composer", () => {
       const hiddenTask = await createTaskDraft(actor(hiddenCreator), {
         title: hiddenTitle,
         description: "不可枚举的关联 Task",
-        team: "工程",
+        team: "哨兵",
         techGroup: "机械",
         members: [{ personId: hiddenCreator.person.id, role: "OWNER" }],
         plannedStartAt: "2026-09-01T01:00:00.000Z",
@@ -1528,7 +1528,7 @@ test.describe("project management UI project-management-ui-composer", () => {
       const template = await createTaskDraft(actor(creator), {
         title: `S5 Inactive Template ${randomUUID()}`,
         description: "复制时必须恢复模板成员的真实人员状态",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         members: [

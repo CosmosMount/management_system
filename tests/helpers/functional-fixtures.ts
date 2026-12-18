@@ -218,14 +218,14 @@ export async function prepareFunctionalFixtures(
   });
   await prisma.userRole.createMany({
     data: [
-      { accountId: adminIdentity.account.id, openId: adminOpenId, role: UserRoleType.TEAM_ADMIN, team: "英雄" },
+      { accountId: adminIdentity.account.id, openId: adminOpenId, role: UserRoleType.TEAM_ADMIN, team: "重装" },
       {
         accountId: adminIdentity.account.id,
         openId: adminOpenId,
         role: UserRoleType.TECH_GROUP_ADMIN,
         techGroup: "电控",
       },
-      { accountId: adminIdentity.account.id, openId: adminOpenId, role: UserRoleType.FINANCE, team: "英雄" },
+      { accountId: adminIdentity.account.id, openId: adminOpenId, role: UserRoleType.FINANCE, team: "重装" },
       { accountId: adminIdentity.account.id, openId: adminOpenId, role: UserRoleType.TEACHER, techGroup: "电控" },
     ],
   });
@@ -249,7 +249,7 @@ export async function prepareFunctionalFixtures(
     where: {
       description_team_techGroup_period: {
         description: `${TEST_PREFIX}-预算池`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         period: "playwright",
       },
@@ -257,7 +257,7 @@ export async function prepareFunctionalFixtures(
     update: { budgetAmount: 10000, sortOrder: 0 },
     create: {
       description: `${TEST_PREFIX}-预算池`,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       period: "playwright",
       budgetAmount: 10000,
@@ -283,7 +283,7 @@ export async function prepareFunctionalFixtures(
         initiatorId: initiator.id,
         reimbursementAccountId: adminIdentity.account.id,
         initiatorName: FALLBACK_NORMAL_NAME,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         totalPrice,
         isWorkshopFee,

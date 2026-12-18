@@ -121,7 +121,7 @@ test("伪造删除、越权、停用、审批后及重复请求在服务端拒�
   const stranger = await resolveFeishuIdentityForUser({ openId: `ou_invoice_other_${randomUUID()}`, name: "其他采购人" });
   await loginAsTestUser(context, baseURL, { openId: stranger.reimbursementUser.openId, name: "其他采购人" });
   await expectRejected(context.request, request, baseURL, fixture.invoices[1], "无上传权限");
-  await prisma.userRole.create({ data: { accountId: stranger.account.id, openId: stranger.reimbursementUser.openId, role: "FINANCE", team: "英雄", techGroup: "" } });
+  await prisma.userRole.create({ data: { accountId: stranger.account.id, openId: stranger.reimbursementUser.openId, role: "FINANCE", team: "重装", techGroup: "" } });
   await expectRejected(context.request, request, baseURL, fixture.invoices[1], "无上传权限");
   await prisma.systemRoleAssignment.create({ data: { accountId: stranger.account.id, role: "SUPER_ADMINISTRATOR", team: "", techGroup: "" } });
   await expectRejected(context.request, request, baseURL, fixture.invoices[1], "无上传权限");
@@ -236,7 +236,7 @@ async function createFixture() {
   await prisma.user.update({ where: { id: identity.reimbursementUser.id }, data: { signaturePath: signature } });
   const order = await prisma.purchaseOrder.create({ data: {
     orderNo: `PW-INVOICE-${randomUUID()}`, initiatorId: identity.reimbursementUser.id, initiatorName: user.name,
-    team: "英雄", techGroup: "电控", totalPrice: 10, status: "PENDING_FINANCE_REVIEW",
+    team: "重装", techGroup: "电控", totalPrice: 10, status: "PENDING_FINANCE_REVIEW",
     teamApproved: true, techGroupApproved: true,
     teamApproverAccountId: identity.account.id, techGroupApproverAccountId: identity.account.id,
     items: { create: { name: "发票删除测试物品", spec: "规格", quantity: 1, unitPrice: 10 } },

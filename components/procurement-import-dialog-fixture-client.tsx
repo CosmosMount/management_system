@@ -69,7 +69,7 @@ async function parseBudgetFixture(file: File): Promise<BudgetPoolImportResult> {
     rows: [
       {
         description: file.name,
-        team: "英雄",
+        team: "重装",
         techGroup: "机械",
         budgetAmount: 100,
         period: "2026",

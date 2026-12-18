@@ -116,7 +116,7 @@ test("super administrator eligibility and preferences apply even without origina
       await createRecipient(tx, { role: "PROJECT_ADMINISTRATOR" }),
       await createRecipient(tx, { role: "SUPER_ADMINISTRATOR", revoked: true }),
       await createRecipient(tx, { role: "SUPER_ADMINISTRATOR", inactive: true }),
-      await createRecipient(tx, { role: "SUPER_ADMINISTRATOR", team: "英雄", revoked: true }),
+      await createRecipient(tx, { role: "SUPER_ADMINISTRATOR", team: "重装", revoked: true }),
       await createRecipient(tx, { role: "SUPER_ADMINISTRATOR", techGroup: "电控", revoked: true }),
     ];
     await tx.notificationPreference.create({ data: { accountId: administrator.accountId, category: "TASK", channel: "FEISHU", enabled: false } });

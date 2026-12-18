@@ -22,7 +22,11 @@ import type {
   ChartSlice,
   DashboardChartsData,
 } from "@/lib/procurement-dashboard-stats";
-import { TEAM_OPTIONS } from "@/lib/constants";
+import {
+  PROCUREMENT_BUDGET_BOARD_ENABLED,
+  PROCUREMENT_DELAY_BOARD_ENABLED,
+  TEAM_OPTIONS,
+} from "@/lib/constants";
 
 const ALL_TEAMS_VALUE = "__all_teams__";
 
@@ -39,9 +43,11 @@ function formatMoney(value: number): string {
 function DonutChart({
   slices,
   emptyLabel,
+  showAmounts = false,
 }: {
   slices: ChartSlice[];
   emptyLabel: string;
+  showAmounts?: boolean;
 }) {
   const total = slices.reduce((s, x) => s + x.value, 0);
   if (total <= 0) {
@@ -70,7 +76,7 @@ function DonutChart({
         }}
       >
         <div className="absolute inset-[22%] flex flex-col items-center justify-center rounded-full bg-card text-center">
-          <span className="text-xs text-muted-foreground">合计</span>
+          <span className="text-xs text-muted-foreground">{showAmounts ? "花费（元）" : "合计"}</span>
           <span className="text-sm font-semibold">
             {total >= 10000
               ? `${(total / 10000).toFixed(1)}万`
@@ -80,13 +86,15 @@ function DonutChart({
       </div>
       <ul className="w-full min-w-0 flex-1 space-y-2 text-sm">
         {slices.map((slice) => (
-          <li key={slice.label} className="flex items-center gap-2">
+          <li key={slice.label} className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: slice.color }}
             />
             <span className="min-w-0 flex-1 break-words">{slice.label}</span>
-            <span className="shrink-0 text-muted-foreground">
+            {slice.amount !== undefined && <span className="break-all font-medium tabular-nums">{slice.value} 单 · {formatMoney(slice.amount)}</span>}
+            {showAmounts && <span className="break-all font-medium tabular-nums">{formatMoney(slice.value)}</span>}
+            <span className="shrink-0 text-muted-foreground tabular-nums">
               {((slice.value / total) * 100).toFixed(1)}%
             </span>
           </li>
@@ -252,13 +260,11 @@ function BudgetPoolChart({
 
 export function ProcurementDashboardCharts({ data }: Props) {
   const [teamFilter, setTeamFilter] = useState(ALL_TEAMS_VALUE);
-  const [spendScope, setSpendScope] = useState<SpendScope>("completed");
+  const [spendScope, setSpendScope] = useState<SpendScope>("all");
 
   const spend = data.spendByScope[spendScope];
   const spendScopeLabel =
     spendScope === "completed" ? "仅已完成" : "全部已提交";
-  const spendTotalLabel =
-    spendScope === "completed" ? "已完成支出" : "全部支出";
   const spendEmptyLabel =
     spendScope === "completed" ? "暂无已完成订单" : "暂无已提交订单";
 
@@ -281,7 +287,7 @@ export function ProcurementDashboardCharts({ data }: Props) {
         <Select
           value={spendScope}
           onValueChange={(value) =>
-            setSpendScope((value as SpendScope | null) ?? "completed")
+            setSpendScope((value as SpendScope | null) ?? "all")
           }
         >
           <SelectTrigger
@@ -302,17 +308,26 @@ export function ProcurementDashboardCharts({ data }: Props) {
         </Select>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription data-testid="procurement-spend-total-label">
-              {spendTotalLabel}
+              总支出
             </CardDescription>
             <CardTitle
-              className="text-2xl"
+              className="text-base break-all tabular-nums sm:text-2xl"
               data-testid="procurement-spend-total"
             >
-              {formatMoney(spend.total)}
+              {formatMoney(data.spendByScope.all.total)}
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">含在途，不含草稿和驳回</p>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>已完成支出</CardDescription>
+            <CardTitle className="text-base break-all tabular-nums sm:text-2xl" data-testid="procurement-completed-spend-total">
+              {formatMoney(data.spendByScope.completed.total)}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -324,7 +339,7 @@ export function ProcurementDashboardCharts({ data }: Props) {
         </Card>
       </div>
 
-      <Card>
+      {PROCUREMENT_BUDGET_BOARD_ENABLED && <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle className="text-base">预算池使用率</CardTitle>
@@ -363,10 +378,10 @@ export function ProcurementDashboardCharts({ data }: Props) {
             emptyLabel="暂无预算池，请由超级管理员导入"
           />
         </CardContent>
-      </Card>
+      </Card>}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="flex h-full flex-col">
+        <Card className="flex h-full flex-col" data-testid="procurement-team-spending">
           <CardHeader>
             <CardTitle className="text-base">车组支出占比</CardTitle>
             <CardDescription>
@@ -374,19 +389,23 @@ export function ProcurementDashboardCharts({ data }: Props) {
                 ? "已完成报销订单，按车组汇总"
                 : "全部已提交订单，按车组汇总"}
             </CardDescription>
+            <p className="break-all text-sm font-medium tabular-nums" data-testid="procurement-team-spend-total">
+              总花费：{formatMoney(spend.total)}
+            </p>
           </CardHeader>
           <CardContent className="flex min-h-52 flex-1 flex-col">
             <DonutChart
               slices={spend.teamSpending}
               emptyLabel={spendEmptyLabel}
+              showAmounts
             />
           </CardContent>
         </Card>
 
-        <Card className="flex h-full flex-col">
+        <Card className="flex h-full flex-col" data-testid="procurement-status-distribution">
           <CardHeader>
             <CardTitle className="text-base">在途状态分布</CardTitle>
-            <CardDescription>未完结订单各环节数量</CardDescription>
+            <CardDescription>未完结订单各环节数量与金额，占比按订单数计算</CardDescription>
           </CardHeader>
           <CardContent className="flex min-h-52 flex-1 flex-col">
             <DonutChart
@@ -414,7 +433,7 @@ export function ProcurementDashboardCharts({ data }: Props) {
           </CardContent>
         </Card>
 
-        <Card className="flex h-full flex-col">
+        {PROCUREMENT_DELAY_BOARD_ENABLED && <Card className="flex h-full flex-col">
           <CardHeader>
             <CardTitle className="text-base">处理拖延排行</CardTitle>
             <CardDescription>当前环节停留天数 Top 8（越久越靠前）</CardDescription>
@@ -426,7 +445,7 @@ export function ProcurementDashboardCharts({ data }: Props) {
               emptyLabel="暂无在途订单"
             />
           </CardContent>
-        </Card>
+        </Card>}
       </div>
     </div>
   );

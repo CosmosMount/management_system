@@ -1652,7 +1652,7 @@ test.describe("Project 立项与生命周期", () => {
         data: fillerTasks.map((filler) => ({
           id: filler.id,
           title: filler.title,
-          team: "英雄",
+          team: "重装",
           techGroup: "电控",
           status: "DRAFT",
           projectId: created.projectId,
@@ -1816,7 +1816,7 @@ async function draftTask(owner: ProjectManagementActor, participant: ProjectMana
   const taskId = randomUUID(); const planId = randomUUID();
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SET CONSTRAINTS ALL DEFERRED`;
-    await tx.task.create({ data: { id: taskId, title, team: "英雄", techGroup: "电控", status: "DRAFT", currentPlanVersionId: planId, createdByAccountId: owner.accountId } });
+    await tx.task.create({ data: { id: taskId, title, team: "重装", techGroup: "电控", status: "DRAFT", currentPlanVersionId: planId, createdByAccountId: owner.accountId } });
     await tx.taskPlanVersion.create({ data: { id: planId, taskId, versionNo: 1, status: "CURRENT", createdByAccountId: owner.accountId } });
     await tx.taskMember.createMany({ data: [{ taskId, personId: owner.personId, role: "OWNER", createdByAccountId: owner.accountId }, { taskId, personId: participant.personId, role: "PARTICIPANT", createdByAccountId: owner.accountId }] });
   });

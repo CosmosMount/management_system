@@ -680,7 +680,7 @@ test("S2 plan and canvas validations enforce absolute chronology, identities and
   const baseDraft = {
     title: "S2 validation Task",
     description: "契约验证",
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     priority: "HIGH",
     members: [{ personId: ownerPersonId, role: "OWNER" }],
@@ -891,7 +891,7 @@ test("S2 plan and canvas validations enforce absolute chronology, identities and
     expectedLockVersion: 3,
     title: "统一编辑 Task",
     description: "一次保存元数据、成员与计划",
-    team: "英雄" as const,
+    team: "重装" as const,
     techGroup: "电控" as const,
     priority: "HIGH" as const,
     relatedTaskId: null,
@@ -1186,7 +1186,7 @@ test("S2 plan and canvas validations enforce absolute chronology, identities and
   ).toBe(25);
   expect(searchPeopleInputSchema.safeParse({}).success).toBe(false);
   for (const disallowedInput of [
-    { purpose: "VISIBLE", team: "英雄" },
+    { purpose: "VISIBLE", team: "重装" },
     { purpose: "VISIBLE", techGroup: "电控" },
     { purpose: "VISIBLE", activeOnly: false },
     { purpose: "VISIBLE", limit: 51 },
@@ -1647,7 +1647,7 @@ test("S2 option page schemas expose only minimal public fields", () => {
     { identity: { provider: "FEISHU" } },
     { openId: `ou_${randomUUID()}` },
     { unionId: `on_${randomUUID()}` },
-    { team: "英雄" },
+    { team: "重装" },
     { techGroup: "电控" },
     { createdAt: "2026-08-01T08:00:00.000Z" },
     { updatedAt: "2026-08-01T08:00:00.000Z" },
@@ -1697,7 +1697,7 @@ test("S2 option page schemas expose only minimal public fields", () => {
         title: "可关联 Task",
         status: "ACTIVE",
         priority: "MEDIUM",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         activeMilestone: {
           nodeId: randomUUID(),
@@ -1750,7 +1750,7 @@ test("S2 structured errors and stale authoritative DTOs are stable and safe", as
     await mappedActionErrorCode(() =>
       createTaskDraftInputSchema.parse({
         title: "非法时间顺序",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [{ personId: randomUUID(), role: "OWNER" }],
         plannedStartAt: "2026-08-02T10:00:00.000Z",

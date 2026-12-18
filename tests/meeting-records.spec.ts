@@ -43,7 +43,7 @@ import { actor, atHour, createAccountPerson, createSegment, createTask, expectEr
 test("会议导出仅列指定进行中任务，汇总参会人完整区间投入且不改写会议或发送通知", async () => {
   const { admin, viewer, participant, input } = await fixture();
   const project = await prisma.project.create({ data: { name: "导出所属项目", description: "", requesterAccountId: admin.account.id } });
-  const makeTask = (title: string) => createTask({ ownerAccountId: admin.account.id, title, team: "英雄", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
+  const makeTask = (title: string) => createTask({ ownerAccountId: admin.account.id, title, team: "重装", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
   const selected = await makeTask("指定项目任务");
   const independent = await makeTask("独立指定任务");
   const unrelated = await makeTask("未指定但有投入的任务");
@@ -124,7 +124,7 @@ async function fixture() {
 test("会议展示配置只读、动态展开项目、任务迁移及删除兼容", async () => {
   const { admin, viewer, participant, input } = await fixture();
   const project = await prisma.project.create({ data: { name: `展示项目 ${randomUUID()}`, description: "会议展示", requesterAccountId: admin.account.id } });
-  const task = await createTask({ ownerAccountId: viewer.account.id, title: "会议展示任务", team: "英雄", techGroup: "电控", members: [{ personId: viewer.person.id, role: "OWNER" }] });
+  const task = await createTask({ ownerAccountId: viewer.account.id, title: "会议展示任务", team: "重装", techGroup: "电控", members: [{ personId: viewer.person.id, role: "OWNER" }] });
   await prisma.task.update({ where: { id: task.taskId }, data: { projectId: project.id } });
   const timelineDisplay = { projectIds: [project.id], taskIds: [task.taskId] };
   const created = await createMeeting(actor(admin), { ...input, timelineDisplay });
@@ -153,7 +153,7 @@ test("会议展示配置只读、动态展开项目、任务迁移及删除兼�
   const detached = await getMeetingTimeline(actor(admin), query);
   expect(detached.anchors).toHaveLength(1);
   expect(detached.anchors[0]).toMatchObject({ title: "会议展示任务", project: null });
-  const extra = await createTask({ ownerAccountId: admin.account.id, title: "动态加入任务", team: "英雄", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
+  const extra = await createTask({ ownerAccountId: admin.account.id, title: "动态加入任务", team: "重装", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
   await prisma.task.update({ where: { id: extra.taskId }, data: { projectId: project.id } });
   expect((await getMeetingTimeline(actor(admin), query)).anchors).toHaveLength(2);
   await prisma.task.update({ where: { id: extra.taskId }, data: { status: "ARCHIVED" } });
@@ -225,7 +225,7 @@ test("无本人投入的查看者得到相同的跨项目时间线，包括空�
   const segments = [];
   for (const suffix of ["甲", "乙"]) {
     const project = await prisma.project.create({ data: { name: `会议跨项目${suffix}`, description: "会议透明读取", requesterAccountId: admin.account.id } });
-    const task = await createTask({ ownerAccountId: participant.account.id, title: `会议任务${suffix}`, team: "英雄", techGroup: "电控", members: [{ personId: participant.person.id, role: "OWNER" }] });
+    const task = await createTask({ ownerAccountId: participant.account.id, title: `会议任务${suffix}`, team: "重装", techGroup: "电控", members: [{ personId: participant.person.id, role: "OWNER" }] });
     await prisma.task.update({ where: { id: task.taskId }, data: { projectId: project.id } });
     segments.push(await createSegment({ accountId: participant.account.id, personId: participant.person.id, taskId: task.taskId, startAt: atHour(9), endAt: atHour(10), content: `会议工作${suffix}` }));
   }
@@ -268,7 +268,7 @@ test("无本人投入的查看者得到相同的跨项目时间线，包括空�
 test("会议详情按逐条权限管理投入，全局管理员可代录且预览仍只读", async () => {
   const { admin, viewer, participant, input } = await fixture();
   const task = await createTask({ ownerAccountId: participant.account.id,
-    title: `非参会者展示任务 ${randomUUID()}`, team: "英雄", techGroup: "电控",
+    title: `非参会者展示任务 ${randomUUID()}`, team: "重装", techGroup: "电控",
     members: [{ personId: participant.person.id, role: "OWNER" }, { personId: viewer.person.id, role: "PARTICIPANT" }] });
   const meeting = await createMeeting(actor(admin), { ...input,
     personIds: [admin.person.id, participant.person.id],

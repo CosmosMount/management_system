@@ -36,10 +36,10 @@ async function fixture() {
     resolveFeishuIdentityForUser({ openId: `ou_reimburser_${randomUUID()}`, name })));
   const [owner, assignee, oldFinance] = people;
   fixtureAccountIds.push(...people.map((person) => person.account.id));
-  await prisma.userRole.create({ data: { accountId: oldFinance.account.id, openId: oldFinance.reimbursementUser.openId, role: "FINANCE", team: "英雄" } });
+  await prisma.userRole.create({ data: { accountId: oldFinance.account.id, openId: oldFinance.reimbursementUser.openId, role: "FINANCE", team: "重装" } });
   const order = await prisma.purchaseOrder.create({ data: {
     orderNo: `ASSIGNEE-${randomUUID()}`, initiatorId: owner.reimbursementUser.id, initiatorName: "采购人",
-    team: "英雄", techGroup: "电控", status: "PURCHASE_APPROVED", purchaseApprovedAt: new Date(),
+    team: "重装", techGroup: "电控", status: "PURCHASE_APPROVED", purchaseApprovedAt: new Date(),
   } });
   fixtureOrderIds.push(order.id);
   const save = (actor = owner, target = assignee, version = order.updatedAt, start = true) =>
@@ -55,7 +55,7 @@ test("只有采购人可以指定在职成员，允许自己且不自动回退�
   await prisma.systemRoleAssignment.create({ data: { accountId: f.oldFinance.account.id, role: "SUPER_ADMINISTRATOR" } });
   await expect(f.save(f.oldFinance)).rejects.toThrow("只有采购人可以指定报销员");
   await expect(assignReimbursementRole(f.oldFinance.account.id, {
-    targetAccountId: f.assignee.account.id, role: "FINANCE", team: "英雄", techGroup: "",
+    targetAccountId: f.assignee.account.id, role: "FINANCE", team: "重装", techGroup: "",
   })).rejects.toThrow("报销员由采购人在订单中自行指定");
   await prisma.person.update({ where: { id: f.assignee.person.id }, data: { status: "INACTIVE" } });
   await expect(f.save()).rejects.toThrow("请选择有效的在职报销员");
@@ -78,7 +78,7 @@ test("自选人员获得待办、附件、上传和退回权限，通知与催�
   const order = await prisma.purchaseOrder.update({ where: { id: f.order.id }, data: { status: "PENDING_FINANCE_REVIEW" } });
   const openId = f.assignee.reimbursementUser.openId;
   const scope = { team: order.team, techGroup: order.techGroup, reimbursementOpenId: openId };
-  const financeRoles = [{ role: "FINANCE" as const, team: "英雄", techGroup: "" }];
+  const financeRoles = [{ role: "FINANCE" as const, team: "重装", techGroup: "" }];
   for (const canHandle of [canUploadFinanceScreenshot, canRequestApplicantResubmit]) {
     expect(canHandle(order.status, [], scope, openId)).toBe(true);
     expect(canHandle(order.status, financeRoles, scope, f.oldFinance.reimbursementUser.openId)).toBe(false);

@@ -6,6 +6,7 @@ import { routes } from "@/lib/routes";
 export type ChartSlice = {
   label: string;
   value: number;
+  amount?: number;
   color: string;
 };
 
@@ -60,6 +61,7 @@ type OrderForStats = {
   team: string;
   techGroup: string;
   status: OrderStatus;
+  reimbursementClosedCountsAsCompleted?: boolean;
   totalPrice: number;
   statusEnteredAt: Date;
 };
@@ -120,6 +122,7 @@ export type DashboardOrderRollup = {
   team: string;
   initiatorName: string;
   status: OrderStatus;
+  reimbursementClosedCountsAsCompleted?: boolean;
   totalPrice: number;
   count: number;
 };
@@ -133,9 +136,9 @@ export function buildDashboardChartsData(
   rollups?: DashboardOrderRollup[],
 ): DashboardChartsData {
   const spendOrders = rollups ?? orders;
-  const completed = spendOrders.filter((o) => o.status === "COMPLETED");
+  const completed = spendOrders.filter((o) => o.status === "COMPLETED" || (o.status === "REIMBURSEMENT_CLOSED" && o.reimbursementClosedCountsAsCompleted));
   const submitted = spendOrders.filter(
-    (o) => o.status !== "REJECTED" && o.status !== "DRAFT",
+    (o) => o.status !== "REJECTED" && o.status !== "DRAFT" && (o.status !== "REIMBURSEMENT_CLOSED" || o.reimbursementClosedCountsAsCompleted === true),
   );
   const active = orders.filter(
     (o) =>
@@ -146,8 +149,10 @@ export function buildDashboardChartsData(
   );
 
   const statusCounts = new Map<string, number>();
+  const statusAmounts = new Map<string, number>();
   const activeCounts = rollups?.filter((order) => !["DRAFT", "REJECTED", "COMPLETED", "REIMBURSEMENT_CLOSED"].includes(order.status));
   for (const order of activeCounts ?? active) {
+    statusAmounts.set(order.status, (statusAmounts.get(order.status) ?? 0) + order.totalPrice);
     statusCounts.set(
       order.status,
       (statusCounts.get(order.status) ?? 0) + ("count" in order ? order.count : 1),
@@ -157,11 +162,12 @@ export function buildDashboardChartsData(
   const completedSpend = buildSpendSeries(completed);
   const allSpend = buildSpendSeries(submitted);
 
-  const statusDistribution = toSlices(
-    [...statusCounts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([status, count]) => [statusLabels[status as OrderStatus], count]),
-  );
+  const statusDistribution = [...statusCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([status, count], index) => ({
+      label: statusLabels[status as OrderStatus], value: count,
+      amount: statusAmounts.get(status) ?? 0, color: colorAt(index),
+    }));
 
   const delayRanking = [...active]
     .sort(

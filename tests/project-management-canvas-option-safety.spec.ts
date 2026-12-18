@@ -53,7 +53,7 @@ test.describe("project management canvas security project-management-canvas-opti
       const visibleTask = await createTask({
         ownerAccountId: owner.account.id,
         title: sameNameTask,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },
@@ -227,7 +227,7 @@ test.describe("project management canvas security project-management-canvas-opti
       const task = await createTask({
         ownerAccountId: owner.account.id,
         title: "成员目录可管理 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },
@@ -244,7 +244,7 @@ test.describe("project management canvas security project-management-canvas-opti
       });
       const ownerActor = actor(owner);
       const teamAdminActor = actor(teamAdmin, [
-        scopedRole("英雄", "电控"),
+        scopedRole("重装", "电控"),
       ]);
       const ordinaryActor = actor(ordinary);
       const systemActor = actor(owner, [systemAdministratorRole()]);
@@ -282,7 +282,7 @@ test.describe("project management canvas security project-management-canvas-opti
       for (const input of [
         {
           purpose: "TASK_CREATE" as const,
-          team: "英雄" as const,
+          team: "重装" as const,
           techGroup: "电控" as const,
           query: directoryQuery,
         },
@@ -419,7 +419,7 @@ test.describe("project management canvas security project-management-canvas-opti
           actor: searchActor,
           input: {
             purpose: "TASK_CREATE",
-            team: "英雄",
+            team: "重装",
             techGroup: "电控",
             query: directoryQuery,
           },
@@ -475,7 +475,7 @@ test.describe("project management canvas security project-management-canvas-opti
         resolvePeopleOptionsByIds({
           actor: ordinaryActor,
           input: {
-            scope: { purpose: "TASK_CREATE", team: "英雄", techGroup: "电控" },
+            scope: { purpose: "TASK_CREATE", team: "重装", techGroup: "电控" },
             ids: [active.person.id],
           },
         }),
@@ -517,7 +517,7 @@ test.describe("project management canvas security project-management-canvas-opti
           actor: systemActor,
           input: {
             purpose: "VISIBLE",
-            team: "英雄",
+            team: "重装",
             query: directoryQuery,
           },
         }),
@@ -547,7 +547,7 @@ test.describe("project management canvas security project-management-canvas-opti
           actor: systemActor,
           input: {
             purpose: "TASK_CREATE",
-            team: "英雄",
+            team: "重装",
             techGroup: "不存在技术组",
             query: directoryQuery,
           },
@@ -588,7 +588,7 @@ test.describe("project management canvas security project-management-canvas-opti
       const task = await createTask({
         ownerAccountId: owner.account.id,
         title: `资源计划 Task ${randomUUID()}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },
@@ -664,7 +664,7 @@ test.describe("project management canvas security project-management-canvas-opti
       const activeTask = await createTask({
         ownerAccountId: owner.account.id,
         title: `资源计划状态进行中 ${randomUUID()}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "ACTIVE",
         members: [
@@ -675,7 +675,7 @@ test.describe("project management canvas security project-management-canvas-opti
       const draftTask = await createTask({
         ownerAccountId: owner.account.id,
         title: `资源计划状态草稿 ${randomUUID()}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "DRAFT",
         members: [{ personId: owner.person.id, role: "OWNER" }],
@@ -683,7 +683,7 @@ test.describe("project management canvas security project-management-canvas-opti
       const completedTask = await createTask({
         ownerAccountId: owner.account.id,
         title: `资源计划状态已完成 ${randomUUID()}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "COMPLETED",
         members: [
@@ -973,7 +973,7 @@ test.describe("project management canvas security project-management-canvas-opti
         actor: adminActor,
         input: {
           purpose: "TASK_CREATE",
-          team: "英雄",
+          team: "重装",
           techGroup: "电控",
           limit: 1,
         },
@@ -1075,7 +1075,7 @@ test.describe("project management canvas security project-management-canvas-opti
       const unassignedPerson = await createAccountPerson("Capability 未加入 Task");
       const resourceManagerActor = actor(resourceManager, [systemAdministratorRole()]);
       const teamAdminActor = actor(teamAdmin, [
-        scopedRole("英雄", "电控"),
+        scopedRole("重装", "电控"),
       ]);
       await Promise.all([
         prisma.systemRoleAssignment.create({
@@ -1084,12 +1084,12 @@ test.describe("project management canvas security project-management-canvas-opti
             role: "PROJECT_ADMINISTRATOR",
           },
         }),
-        grantScopedRole(teamAdmin.account.id, "英雄", "电控"),
+        grantScopedRole(teamAdmin.account.id, "重装", "电控"),
       ]);
       const activeTask = await createTask({
         ownerAccountId: owner.account.id,
         title: "Capability Active",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },
@@ -1105,7 +1105,7 @@ test.describe("project management canvas security project-management-canvas-opti
       const draftTask = await createTask({
         ownerAccountId: owner.account.id,
         title: "Capability Draft",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "DRAFT",
         members: [
@@ -1119,7 +1119,7 @@ test.describe("project management canvas security project-management-canvas-opti
             createTask({
               ownerAccountId: owner.account.id,
               title: `Capability ${status}`,
-              team: "英雄",
+              team: "重装",
               techGroup: "电控",
               status,
               members: [

@@ -63,7 +63,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       const task = await createTaskDraft(actor(owner), {
         title: `P6 UI No-JS Task ${randomUUID()}`,
         description: "验证客户端脚本加载失败时的工作台导航",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         members: [{ personId: owner.person.id, role: "OWNER" }],
@@ -973,7 +973,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       const draft = await createTaskDraft(actor(owner), {
         title: `P6 ${label} ${randomUUID()}`,
         description: `验证${label}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         members: [{ personId: owner.person.id, role: "OWNER" }],
@@ -1140,7 +1140,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       const draft = await createTaskDraft(actor(owner), {
         title: `P6 待审批材料 ${label} ${randomUUID()}`,
         description: `验证待审批${label}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         members: [{ personId: owner.person.id, role: "OWNER" }],
@@ -1530,7 +1530,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       const task = await createTaskDraft(actor(editor), {
         title: `S6 Member Group Task ${randomUUID()}`,
         description: "验证成员集合错误不会错误标红角色搜索框",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         members: [{ personId: editor.person.id, role: "OWNER" }],
@@ -1888,7 +1888,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
         expectedLockVersion: 0,
         title: serverTitle,
         description: "服务端并发更新",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         relatedTaskId: null,
@@ -2053,7 +2053,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       const secondTask = await createTaskDraft(actor(fixture.admin), {
         title: secondTitle,
         description: "用于验证编辑草稿按 Task 隔离",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         relatedTaskId: null,
@@ -2496,7 +2496,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       const historicalTask = await createTaskDraft(actor(fixture.admin), {
         title: historicalTitle,
         description: "验证历史内容仍可定位今天",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         members: [{ personId: fixture.owner.person.id, role: "OWNER" }],
@@ -2651,7 +2651,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       const related = await createTaskDraft(actor(fixture.admin), {
         title: relatedTitle,
         description: "验证 Workbench 保存后的 authoritative refresh",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "MEDIUM",
         members: [{ personId: fixture.owner.person.id, role: "OWNER" }],

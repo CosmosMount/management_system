@@ -22,7 +22,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 851
     page.on("pageerror", (error) => errors.push(error.message));
     const { admin, viewer } = await fixture();
     const project = await prisma.project.create({ data: { name: `模板项目 ${randomUUID()}`, description: "", requesterAccountId: admin.account.id } });
-    const task = await createTask({ ownerAccountId: admin.account.id, title: `模板任务 ${randomUUID()}`, team: "英雄", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
+    const task = await createTask({ ownerAccountId: admin.account.id, title: `模板任务 ${randomUUID()}`, team: "重装", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
     const taskRecord = await prisma.task.findUniqueOrThrow({ where: { id: task.taskId } });
     await loginAsTestUser(context, baseURL, { openId: admin.openId, name: admin.person.displayName });
     await page.goto("/progress/meetings");

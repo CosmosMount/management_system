@@ -361,7 +361,7 @@ test.describe("project management plan mutations project-management-plan-mutatio
             expectedLockVersion: 0,
             title: `S2 association order ${first}`,
             description: "Task 关联锁顺序回归",
-            team: "英雄",
+            team: "重装",
             techGroup: "电控",
             priority: "MEDIUM",
             relatedTaskId: null,

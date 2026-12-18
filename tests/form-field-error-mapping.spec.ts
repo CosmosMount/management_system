@@ -14,7 +14,7 @@ const composerState: TaskComposerSeed = {
   draftId: "field-error-mapping",
   title: "字段错误映射",
   description: "",
-  team: "工程",
+  team: "哨兵",
   techGroup: "机械",
   priority: "MEDIUM",
   relatedTaskId: null,

@@ -124,7 +124,7 @@ test.describe("project management UI project-management-ui-resource-planner", ()
       const activeTask = await createTask({
         ownerAccountId: owner.account.id,
         title: activeTaskTitle,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "ACTIVE",
         members: [{ personId: owner.person.id, role: "OWNER" }],
@@ -133,7 +133,7 @@ test.describe("project management UI project-management-ui-resource-planner", ()
       const completedTask = await createTask({
         ownerAccountId: owner.account.id,
         title: completedTaskTitle,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "COMPLETED",
         members: [{ personId: owner.person.id, role: "OWNER" }],
@@ -370,7 +370,7 @@ test.describe("project management UI project-management-ui-resource-planner", ()
           data: taskRecords.map((record) => ({
             id: record.id,
             title: record.title,
-            team: "英雄",
+            team: "重装",
             techGroup: "电控",
             status: "ACTIVE" as const,
             currentPlanVersionId: record.planVersionId,

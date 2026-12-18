@@ -543,6 +543,7 @@ model PurchaseOrder {
   reimbursementClosedById    String?
   reimbursementClosedBy      Account?       @relation("PurchaseOrderReimbursementCloser", fields: [reimbursementClosedById], references: [id], onDelete: Restrict)
   reimbursementClosedReason  String?
+  reimbursementClosedCountsAsCompleted Boolean @default(false)
   invoicePaths               String         @default("[]")
   invoicePath                String?
   listDocPath                String?

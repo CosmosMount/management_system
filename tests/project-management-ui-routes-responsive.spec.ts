@@ -403,7 +403,7 @@ test.describe("project management UI project-management-ui-routes-responsive", (
         exact: true,
       });
       await expect(taskOption.locator(".sr-only")).toContainText("进行中 · 高");
-      await expect(taskOption.locator(".sr-only")).toContainText("英雄 / 电控");
+      await expect(taskOption.locator(".sr-only")).toContainText("重装 / 电控");
       const taskTitleBox = await taskOption
         .getByText(fixture.taskTitle, { exact: true })
         .boundingBox();
@@ -980,7 +980,7 @@ test.describe("project management UI project-management-ui-routes-responsive", (
       const task = await createTask({
         ownerAccountId: user.account.id,
         title: `S8 分页 Task ${index}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [{ personId: user.person.id, role: "OWNER" }],
       });

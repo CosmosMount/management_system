@@ -48,7 +48,7 @@ test.describe("project management canvas security project-management-canvas-scop
     const task = await createTask({
       ownerAccountId: owner.account.id,
       title: "时间线表头任务",
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       members: [{ personId: owner.person.id, role: "OWNER" }],
     });
@@ -87,7 +87,7 @@ test.describe("project management canvas security project-management-canvas-scop
 
   test("four canvas scopes enforce row domains, half-open filters, global Full visibility and ordinary record capabilities", async () => {
       const scopeKey = randomUUID();
-      const scopedTeam = `英雄-${scopeKey}`;
+      const scopedTeam = `重装-${scopeKey}`;
       const scopedTechGroup = `电控-${scopeKey}`;
       const owner = await createAccountPerson("画布 Owner");
       const member = await createAccountPerson("画布 Member");
@@ -378,7 +378,7 @@ test.describe("project management canvas security project-management-canvas-scop
       await createTask({
         ownerAccountId: owner.account.id,
         title: "半开边界可见 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },
@@ -467,7 +467,7 @@ test.describe("project management canvas security project-management-canvas-scop
       await createTask({
         ownerAccountId: owner.account.id,
         title: "Busy 稳定排序可见 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },
@@ -547,7 +547,7 @@ test.describe("project management canvas security project-management-canvas-scop
       const visibleTask = await createTask({
         ownerAccountId: owner.account.id,
         title: "Dashboard 可见 Active",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [{ personId: owner.person.id, role: "OWNER" }],
       });

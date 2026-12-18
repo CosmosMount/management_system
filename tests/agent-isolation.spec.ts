@@ -147,11 +147,11 @@ test.beforeAll(async () => {
   readonlyUrl = readonlyBusinessUrl(reader.toString());
   owner = await resolveFeishuIdentityForUser({ openId: `ou_agent_owner_${suffix}`, unionId: `on_agent_owner_${suffix}`, name: "Agent 测试本人" });
   other = await resolveFeishuIdentityForUser({ openId: `ou_agent_other_${suffix}`, unionId: `on_agent_other_${suffix}`, name: "Agent 测试他人" });
-  const order = await prisma.purchaseOrder.create({ data: { orderNo: `AGENT-${suffix}`, initiatorId: owner.reimbursementUser.id, initiatorName: "测试本人", team: "英雄", techGroup: "电控", invoicePath: "/private/never-in-model.pdf", items: { create: { name: "测试采购件", spec: "规格", quantity: 2, unitPrice: 3 } } } });
+  const order = await prisma.purchaseOrder.create({ data: { orderNo: `AGENT-${suffix}`, initiatorId: owner.reimbursementUser.id, initiatorName: "测试本人", team: "重装", techGroup: "电控", invoicePath: "/private/never-in-model.pdf", items: { create: { name: "测试采购件", spec: "规格", quantity: 2, unitPrice: 3 } } } });
   orderId = order.id;
-  otherOrderId = (await prisma.purchaseOrder.create({ data: { orderNo: `AGENT-OTHER-${suffix}`, initiatorId: other.reimbursementUser.id, initiatorName: "他人私有草稿", team: "英雄", techGroup: "电控" } })).id;
+  otherOrderId = (await prisma.purchaseOrder.create({ data: { orderNo: `AGENT-OTHER-${suffix}`, initiatorId: other.reimbursementUser.id, initiatorName: "他人私有草稿", team: "重装", techGroup: "电控" } })).id;
   await ensureFallbackAdminFixture();
-  taskId = (await createTask({ ownerAccountId: other.account.id, title: "非成员仍可读取的任务", team: "英雄", techGroup: "电控", members: [{ personId: other.person.id, role: "OWNER" }] })).taskId;
+  taskId = (await createTask({ ownerAccountId: other.account.id, title: "非成员仍可读取的任务", team: "重装", techGroup: "电控", members: [{ personId: other.person.id, role: "OWNER" }] })).taskId;
   config = { ingressSecret: secret, appId: "agent-test-app", oauthAppId: "agent-test-app", tenantKey: "agent-test-tenant", appOrigin: "https://management.invalid" };
 });
 

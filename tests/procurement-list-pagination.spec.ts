@@ -19,7 +19,7 @@ test("采购订单分页保留状态筛选、后页草稿操作和明细，停�
   const orders = await Promise.all(Array.from({ length: 23 }, (_, index) => prisma.purchaseOrder.create({ data: {
     orderNo: `${marker}-${String(index).padStart(2, "0")}`,
     initiatorId: identity.reimbursementUser.id, initiatorName: user.name,
-    team: "英雄", techGroup: "电控", status: "DRAFT", totalPrice: 12,
+    team: "重装", techGroup: "电控", status: "DRAFT", totalPrice: 12,
     createdAt: new Date(now - index * 1_000),
     items: { create: {
       name: `分页明细-${index}-${"长名称".repeat(20)}`, spec: "窄屏完整规格".repeat(10),
@@ -28,7 +28,7 @@ test("采购订单分页保留状态筛选、后页草稿操作和明细，停�
   } })));
   const otherOrder = await prisma.purchaseOrder.create({ data: {
     orderNo: `${marker}-OTHER`, initiatorId: other.reimbursementUser.id,
-    initiatorName: otherUser.name, team: "英雄", techGroup: "电控", status: "DRAFT",
+    initiatorName: otherUser.name, team: "重装", techGroup: "电控", status: "DRAFT",
   } });
   try {
     await loginAsTestUser(context, baseURL, user);

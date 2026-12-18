@@ -17,7 +17,7 @@ export async function createLinkPreviewFixtures(name = `链接预览 ${randomUUI
     },
   });
   const task = await createTask({
-    ownerAccountId: owner.account.id, title: name, team: "英雄", techGroup: "电控",
+    ownerAccountId: owner.account.id, title: name, team: "重装", techGroup: "电控",
     members: [{ personId: owner.person.id, role: "OWNER" }],
   });
   await prisma.task.update({

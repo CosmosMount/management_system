@@ -11,7 +11,7 @@ test("会议组合筛选包含停用历史人员、直接关联和北京时间�
   const viewer = await createAccountPerson(`筛选查看人 ${randomUUID()}`);
   await prisma.systemRoleAssignment.create({ data: { accountId: viewer.account.id, role: "SUPER_ADMINISTRATOR", team: "", techGroup: "" } });
   const project = await prisma.project.create({ data: { name: `筛选项目 ${randomUUID()}`, description: "", requesterAccountId: owner.account.id } });
-  const task = await createTask({ ownerAccountId: owner.account.id, title: "筛选任务", team: "英雄", techGroup: "电控", members: [{ personId: owner.person.id, role: "OWNER" }] });
+  const task = await createTask({ ownerAccountId: owner.account.id, title: "筛选任务", team: "重装", techGroup: "电控", members: [{ personId: owner.person.id, role: "OWNER" }] });
   const prefix = `组合筛选 ${randomUUID()}`;
   const record = await prisma.meetingRecord.create({ data: {
     topic: prefix, rangeStart: new Date("2026-08-31T16:00:00Z"), rangeEnd: new Date("2026-09-02T16:00:00Z"),

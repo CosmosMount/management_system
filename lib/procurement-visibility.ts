@@ -29,9 +29,9 @@ export function procurementListWhere(
   };
 }
 
-/** 看板明细汇总：仅已提交（非草稿、非驳回） */
+/** 支出汇总排除草稿、驳回及选择不计支出的关闭订单。 */
 export function procurementSummaryWhere(): Prisma.PurchaseOrderWhereInput {
-  return { status: { notIn: ["DRAFT", "REJECTED"] } };
+  return { status: { notIn: ["DRAFT", "REJECTED"] }, NOT: { status: "REIMBURSEMENT_CLOSED", reimbursementClosedCountsAsCompleted: false } };
 }
 
 export function canViewProcurementOrder(

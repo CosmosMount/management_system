@@ -294,7 +294,7 @@ async function createActivatedFixture(
     extraMembers?: Array<{ personId: string; role: TaskMemberRole }>;
   } = {},
 ) {
-  const team = options.team ?? "英雄";
+  const team = options.team ?? "重装";
   const techGroup = options.techGroup ?? "电控";
   const admin = await createAccountPerson("P5 Team Admin");
   const owner = await createAccountPerson("P5 Owner");

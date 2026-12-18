@@ -19,7 +19,7 @@ export async function createUiFixture() {
   const draft = await createTaskDraft(actor(admin), {
     title: taskTitle,
     description: "P6 UI 集成测试 Task",
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     priority: "HIGH",
     members: [
@@ -149,7 +149,7 @@ export async function createLargeTaskWorkbenchFixture() {
   const task = await createTaskDraft(actor(owner), {
     title: taskTitle,
     description: "验证大量节点、超长 Task 和人员名称不会撑破三层详情页布局",
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     priority: "HIGH",
     members: [{ personId: owner.person.id, role: "OWNER" }],
@@ -184,7 +184,7 @@ export async function createDraftWorkbenchFixture() {
   const task = await createTaskDraft(actor(admin), {
     title: taskTitle,
     description: "S6 Draft 工作台测试",
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     priority: "MEDIUM",
     members: [

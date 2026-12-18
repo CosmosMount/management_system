@@ -110,7 +110,7 @@ for (const ownerCount of [0, 1, 2, 4]) {
       name: title, description: "负责人头像叠放", status: "ACTIVE", requesterAccountId: viewer.account.id,
       members: { create: members.map((member, index) => ({ ...member, createdByAccountId: viewer.account.id, createdAt: new Date(Date.UTC(2026, 7, 1) + index), removedAt: member.personId === removedOwner.person.id ? new Date() : null })) },
     } });
-    const task = await createTask({ ownerAccountId: viewer.account.id, title, team: "英雄", techGroup: "电控", members, status: "DRAFT" });
+    const task = await createTask({ ownerAccountId: viewer.account.id, title, team: "重装", techGroup: "电控", members, status: "DRAFT" });
     for (const [index, member] of members.entries()) {
       await prisma.taskMember.updateMany({ where: { taskId: task.taskId, personId: member.personId }, data: { createdAt: new Date(Date.UTC(2026, 7, 1) + index), removedAt: member.personId === removedOwner.person.id ? new Date() : null } });
     }

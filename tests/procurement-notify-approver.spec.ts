@@ -10,9 +10,9 @@ import {
 
 const noRoles: UserRoleRecord[] = [];
 const financeRoles: UserRoleRecord[] = [
-  { role: "FINANCE", team: "英雄", techGroup: "" },
+  { role: "FINANCE", team: "重装", techGroup: "" },
 ];
-const scope = { team: "英雄", techGroup: "电控", reimbursementOpenId: "finance-open-id" };
+const scope = { team: "重装", techGroup: "电控", reimbursementOpenId: "finance-open-id" };
 
 test("只有申请人在报销员处理完成前可删除发票", () => {
   for (const status of ["PENDING_APPLICANT_DOCS", "PENDING_FINANCE_REVIEW"] as const) {

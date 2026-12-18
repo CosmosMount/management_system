@@ -41,7 +41,7 @@ test("Excel和订单校验接受200行，拒绝201行", () => {
   const result = parseProcurementItemsFromWorkbook(workbook);
   assert.equal(result.items.length, 200);
   assert.deepEqual(result.errors, []);
-  const order = { team: "英雄", techGroup: "机械", items: result.items, submit: false };
+  const order = { team: "重装", techGroup: "机械", items: result.items, submit: false };
   assert.equal(createOrderSchema.safeParse(order).success, true);
   assert.equal(createOrderSchema.safeParse({ ...order, items: [...result.items, result.items[0]] }).success, false);
   workbook.Sheets["明细"] = XLSX.utils.json_to_sheet([...rows, rows[0]]);

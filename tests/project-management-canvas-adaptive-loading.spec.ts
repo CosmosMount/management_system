@@ -31,7 +31,7 @@ test.describe("project management canvas security project-management-canvas-adap
       const visibleTask = await createTask({
         ownerAccountId: owner.account.id,
         title: "5000 Full 可见 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },
@@ -101,7 +101,7 @@ test.describe("project management canvas security project-management-canvas-adap
       const task = await createTask({
         ownerAccountId: owner.account.id,
         title: "内容驱动自动细分 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },
@@ -217,7 +217,7 @@ test.describe("project management canvas security project-management-canvas-adap
       const task = await createTask({
         ownerAccountId: owner.account.id,
         title: "空计划开始兼容 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [{ personId: owner.person.id, role: "OWNER" }],
         plannedStartAt: null,
@@ -254,7 +254,7 @@ test.describe("project management canvas security project-management-canvas-adap
       const task = await createTask({
         ownerAccountId: owner.account.id,
         title: "投入范围 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [{ personId: owner.person.id, role: "OWNER" }],
         plannedStartAt: new Date("2026-08-01T09:00:00.000+08:00"),
@@ -337,7 +337,7 @@ test.describe("project management canvas security project-management-canvas-adap
       const task = await createTask({
         ownerAccountId: owner.account.id,
         title: "历史默认范围 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [{ personId: owner.person.id, role: "OWNER" }],
         plannedStartAt: historicalStart,
@@ -420,7 +420,7 @@ test.describe("project management canvas security project-management-canvas-adap
       const visibleTask = await createTask({
         ownerAccountId: owner.account.id,
         title: "5001 Busy 画布 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },
@@ -467,7 +467,7 @@ test.describe("project management canvas security project-management-canvas-adap
       const visibleTask = await createTask({
         ownerAccountId: owner.account.id,
         title: "4999 Full + 2 Busy 可见 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [
           { personId: owner.person.id, role: "OWNER" },

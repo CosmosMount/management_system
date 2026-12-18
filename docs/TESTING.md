@@ -808,3 +808,9 @@ Playwright 结果：
 Agent 接收提示与 Markdown 回归：`npm run test:node` 验证卡片内容、模型推理字段不透传、慢身份校验不误触熔断及两条后台转发上限；`npm run test:e2e -- tests/agent-isolation.spec.ts` 在官方隔离数据库中验证旧版回复保留迁移、慢模型完成前创建卡片、重启后使用同一消息 ID 更新 Markdown、重复回调、目标签名与事务回滚、禁发/收件限制/停用、创建缺失 ID 和更新失败不补发、失败答复原位替换、撤权和配置 epoch。自动化使用模拟模型/投递或禁发路径，不联系真实飞书或模型 API。完成门禁仍为 `npm run check`、完整 `npm run test:e2e` 和部署构建；飞书客户端实际排版需在 dev 手动发送消息验收。
 
 Agent 通信隔离回归：`tests/agent-communication.node.ts` 随官方 Node 入口覆盖非法输入/个人拒绝不触发全局熔断、基础设施故障仍熔断、内部 HTTP 错误分类和脱敏、查询与回复独立限流、明确发送前拥塞的有界退避/取消，以及普通错误和不确定结果禁止重试。`tests/agent-isolation.spec.ts` 在隔离库和真实 loopback HTTP 中覆盖回复槽位拥塞时模型仍能完成、接收与最终回复重排后仅一次创建及同目标更新，以及重排后的撤权、epoch、次数和年龄限制。飞书传输全部 mock；已有真实发送/更新超时的 `UNCERTAIN` 回归继续保留。
+
+## 重装车组与采购看板
+
+定向入口：`npm run test:e2e -- tests/heavy-team-migration.spec.ts tests/procurement-dashboard-spend.spec.ts tests/procurement-budget-pool-dashboard.spec.ts`。迁移用例在官方 runner 的随机隔离 PostgreSQL 部署旧链、写入两组订单与重叠授权，再执行两次 `npm run db:deploy` 和 schema drift 校验；覆盖历史保留、权限合并、预算名称冲突和无通知写入。UI 在 1440×1000、393×851、360px 检查隐藏看板、双统计口径的精确金额与占比、新车组选项、页面异常与溢出。完成门禁为 `npm run check` 和完整 `npm run test:e2e`。
+
+关闭报销统计选择回归：`npm run test:e2e -- tests/procurement-split-workflow.spec.ts tests/procurement-dashboard-spend.spec.ts tests/procurement-summary-pagination.spec.ts tests/heavy-team-migration.spec.ts`。使用官方隔离数据库验证必选项、两种统计口径、导出过滤、事务审计与通知，以及迁移重复部署与 schema drift；不得使用开发或生产数据库运行。

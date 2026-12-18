@@ -348,7 +348,7 @@ async function createPendingApprovalFixture() {
   const draft = await createTaskDraft(actor(owner), {
     title: `Notification repair ${randomUUID()}`,
     description: "待审批通知修复回归",
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     priority: "HIGH",
     members: [

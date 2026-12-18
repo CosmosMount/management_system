@@ -28,7 +28,7 @@ test.describe("project management canvas security project-management-canvas-rout
       const task = await createTask({
         ownerAccountId: owner.account.id,
         title: "Action 边界可见 Task",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [{ personId: owner.person.id, role: "OWNER" }],
       });
@@ -157,14 +157,14 @@ test.describe("project management canvas security project-management-canvas-rout
       const activeTask = await createTask({
         ownerAccountId: owner.account.id,
         title: activeTaskTitle,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         members: [{ personId: owner.person.id, role: "OWNER" }],
       });
       const terminalTask = await createTask({
         ownerAccountId: owner.account.id,
         title: `Create Action Completed ${randomUUID()}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "COMPLETED",
         members: [{ personId: owner.person.id, role: "OWNER" }],

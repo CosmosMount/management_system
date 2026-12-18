@@ -53,6 +53,7 @@ export async function getSummaryPage(filter: SummaryFilter) {
       SELECT COUNT(*) AS count, COALESCE(SUM(i.quantity * i."unitPrice"), 0)::float8 AS total
       FROM "PurchaseItem" i JOIN "PurchaseOrder" o ON o.id = i."orderId"
       WHERE o.status NOT IN ('DRAFT', 'REJECTED')
+        AND (o.status <> 'REIMBURSEMENT_CLOSED' OR o."reimbursementClosedCountsAsCompleted")
       ${filter.team ? Prisma.sql`AND o.team = ${filter.team}` : Prisma.empty}
       ${filter.techGroup ? Prisma.sql`AND o."techGroup" = ${filter.techGroup}` : Prisma.empty}
     `);

@@ -29,17 +29,17 @@ test.beforeAll(async () => {
 
 test("canHandleProcurementOrder 按当前环节处理人过滤", () => {
   const adminRoles = [
-    { role: "TEAM_ADMIN" as const, team: "英雄", techGroup: "" },
+    { role: "TEAM_ADMIN" as const, team: "重装", techGroup: "" },
     { role: "TECH_GROUP_ADMIN" as const, team: "", techGroup: "电控" },
     { role: "TEACHER" as const, team: "", techGroup: "电控" },
-    { role: "FINANCE" as const, team: "英雄", techGroup: "" },
+    { role: "FINANCE" as const, team: "重装", techGroup: "" },
   ];
 
   expect(
     canHandleProcurementOrder(
       {
         status: OrderStatus.MANAGEMENT_REVIEW,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         teamApproved: false,
         techGroupApproved: false,
@@ -54,7 +54,7 @@ test("canHandleProcurementOrder 按当前环节处理人过滤", () => {
     canHandleProcurementOrder(
       {
         status: OrderStatus.PENDING_APPLICANT_DOCS,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         teamApproved: true,
         techGroupApproved: true,
@@ -69,7 +69,7 @@ test("canHandleProcurementOrder 按当前环节处理人过滤", () => {
     canHandleProcurementOrder(
       {
         status: OrderStatus.PENDING_APPLICANT_DOCS,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         teamApproved: true,
         techGroupApproved: true,

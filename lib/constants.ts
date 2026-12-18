@@ -1,6 +1,5 @@
 export const TEAM_OPTIONS = [
-  "英雄",
-  "工程",
+  "重装",
   "步兵",
   "哨兵",
   "无人机",
@@ -8,6 +7,10 @@ export const TEAM_OPTIONS = [
   "雷达",
   "通用",
 ] as const;
+
+// 暂时关闭采购预算与处理拖延看板，保留配置和业务数据。
+export const PROCUREMENT_BUDGET_BOARD_ENABLED = false;
+export const PROCUREMENT_DELAY_BOARD_ENABLED = false;
 
 export const TECH_GROUP_OPTIONS = [
   "机械",

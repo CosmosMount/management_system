@@ -174,7 +174,7 @@ export async function createTaskOptionFixtures({
       data: records.map((record) => ({
         id: record.taskId,
         title: record.title,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "ACTIVE",
         currentPlanVersionId: record.planVersionId,
@@ -268,7 +268,7 @@ export async function createAnchorTaskBatch({
       data: tasks.map((task) => ({
         id: task.id,
         title: task.title,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "ACTIVE" as const,
         currentPlanVersionId: task.planVersionId,

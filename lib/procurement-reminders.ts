@@ -128,9 +128,14 @@ function daysStuck(statusEnteredAt: Date): number {
 }
 
 function shouldSendReminder(order: {
+  status: OrderStatus;
   statusEnteredAt: Date;
   lastReminderAt: Date | null;
 }, now: Date): boolean {
+  if (order.status === "PENDING_APPLICANT_CONFIRM") {
+    return reimbursementReminderDueAt(order.statusEnteredAt) <= now &&
+      (!order.lastReminderAt || shanghaiDateSlot(order.lastReminderAt) < shanghaiDateSlot(now));
+  }
   const stuckMs = now.getTime() - order.statusEnteredAt.getTime();
   if (stuckMs < REMINDER_INTERVAL_MS) return false;
   if (!order.lastReminderAt) return true;
@@ -201,11 +206,11 @@ async function notifyCurrentApproversStale(
   return successCount;
 }
 
-/** 在途订单当前环节停留超过 24h 且距上次入队已满 24h 时，为当前处理人入队催办 */
+/** 确认收款满一个自然月后按北京时间每日催办，其他在途环节每隔 24h 催办。 */
 export async function runProcurementStaleReminders(
   context?: NotificationContext,
+  now = new Date(),
 ): Promise<number> {
-  const now = new Date();
   const cutoff = new Date(now.getTime() - REMINDER_INTERVAL_MS);
   let enqueued = 0;
   let afterId: string | undefined;
@@ -216,7 +221,7 @@ export async function runProcurementStaleReminders(
         ...(afterId ? { id: { gt: afterId } } : {}),
         status: { in: REMINDABLE_STATUSES },
         statusEnteredAt: { lte: cutoff },
-        OR: [{ lastReminderAt: null }, { lastReminderAt: { lte: cutoff } }],
+        OR: [{ status: "PENDING_APPLICANT_CONFIRM" }, { lastReminderAt: null }, { lastReminderAt: { lte: cutoff } }],
       },
       select: { id: true, orderNo: true },
       orderBy: { id: "asc" },
@@ -241,7 +246,10 @@ export async function runProcurementStaleReminders(
           }
           const openIds = await collectReminderRecipientOpenIds(order);
           if (openIds.length === 0) return false;
-          const eventKey = `procurement:stale:${order.id}:${order.statusEnteredAt.toISOString()}:${Math.floor(now.getTime() / REMINDER_INTERVAL_MS)}`;
+          const slot = order.status === "PENDING_APPLICANT_CONFIRM"
+            ? shanghaiDateSlot(now)
+            : Math.floor(now.getTime() / REMINDER_INTERVAL_MS);
+          const eventKey = `procurement:stale:${order.id}:${order.statusEnteredAt.toISOString()}:${slot}`;
           const result = await enqueueNotificationTx(tx, {
             eventKey,
             channel: "procurement",

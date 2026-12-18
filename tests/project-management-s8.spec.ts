@@ -1202,7 +1202,7 @@ async function createActiveTaskWithMilestone(
       data: {
         id: taskId,
         title: `S8 Task ${randomUUID()}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         status: "ACTIVE",
         currentPlanVersionId: planId,

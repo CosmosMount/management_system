@@ -204,7 +204,7 @@ async function createActor(role?: "SUPER_ADMINISTRATOR" | "PROJECT_ADMINISTRATOR
 
 async function createTask(owner: Awaited<ReturnType<typeof createActor>>, participants: Array<Awaited<ReturnType<typeof createActor>>> = [], activate = true) {
   const task = await createTaskDraft(owner.actor, {
-    title: `催促任务 ${"长名称".repeat(12)} ${randomUUID()}`, description: "催促回归", team: "英雄", techGroup: "电控", priority: "HIGH",
+    title: `催促任务 ${"长名称".repeat(12)} ${randomUUID()}`, description: "催促回归", team: "重装", techGroup: "电控", priority: "HIGH",
     members: [{ personId: owner.actor.personId, role: "OWNER" }, ...participants.map((person) => ({ personId: person.actor.personId, role: "PARTICIPANT" }))],
     plannedStartAt: new Date(Date.now() - 86_400_000).toISOString(),
     milestones: [{ goal: "完成联调", completionCriteria: "完成定向验收", expectedCompletedAt: new Date(Date.now() + 86_400_000).toISOString(), reviewRequirements: "测试证据", businessDescription: "联调" }],

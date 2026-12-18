@@ -19,6 +19,7 @@ const orderIdSchema = z.string().uuid();
 const closeSchema = z.object({
   orderId: orderIdSchema,
   reason: z.string().trim().min(1, "请填写关闭原因").max(500),
+  countsAsCompleted: z.boolean(),
 });
 
 export async function saveReimbursementAssignee(input: ReimburserInput) {
@@ -63,12 +64,12 @@ export async function searchReimbursementAssignees(input: { orderId: string; que
   })), hasMore: users.length > 50 };
 }
 
-export async function closeReimbursement(input: { orderId: string; reason: string }) {
+export async function closeReimbursement(input: { orderId: string; reason: string; countsAsCompleted: boolean }) {
   const session = await auth();
   if (!session?.user?.openId) throw new Error("未登录");
   const parsed = closeSchema.safeParse(input);
-  if (!parsed.success) throw new Error("请填写有效的订单和关闭原因（最多 500 字）");
-  const { orderId, reason } = parsed.data;
+  if (!parsed.success) throw new Error("请选择关闭后的支出统计方式，并填写有效的订单和关闭原因（最多 500 字）");
+  const { orderId, reason, countsAsCompleted } = parsed.data;
   const openId = session.user.openId;
   await requireActiveProcurementUser(openId);
   if (!(await isSuperAdmin(openId))) throw new Error("只有超级管理员可以关闭报销");
@@ -100,17 +101,24 @@ export async function closeReimbursement(input: { orderId: string; reason: strin
     ];
     if (!closeable.includes(order.status)) throw new Error("当前订单没有可关闭的报销流程");
     const changed = await tx.purchaseOrder.updateMany({
-      where: { id: orderId, status: order.status },
+      where: { id: orderId, status: order.status, updatedAt: order.updatedAt },
       data: {
         status: OrderStatus.REIMBURSEMENT_CLOSED,
         reimbursementClosedAt: new Date(),
         reimbursementClosedById: actor.accountId,
         reimbursementClosedReason: reason,
+        reimbursementClosedCountsAsCompleted: countsAsCompleted,
         ...stepTimerResetFields(),
       },
     });
     if (changed.count !== 1) throw new Error("订单状态已更新，请刷新后重试");
     const updated = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } });
+    await tx.domainAuditEvent.create({ data: {
+      actorAccountId: actor.accountId, action: "procurement.reimbursement.closed",
+      entityType: "PurchaseOrder", entityId: orderId,
+      before: { status: order.status },
+      after: { status: updated.status, countsAsCompleted }, reason,
+    } });
     await enqueueOrderNotificationTx(tx, orderNotificationEventKey(updated), {
       id: updated.id,
       orderNo: updated.orderNo,
@@ -121,7 +129,7 @@ export async function closeReimbursement(input: { orderId: string; reason: strin
       team: updated.team,
       techGroup: updated.techGroup,
       operatorName: actor.name,
-      actionSummary: `管理员关闭报销：${reason}`,
+      actionSummary: `管理员关闭报销（${countsAsCompleted ? "计入已完成支出" : "不计入支出"}）：${reason}`,
       items: mapOrderItems(order.items),
     }, context);
   }));

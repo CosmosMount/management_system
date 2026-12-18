@@ -18,7 +18,7 @@ test("参考图片先显示受保护缩略图，展开与键盘预览可访问�
   const identity = await resolveFeishuIdentityForUser(owner);
   const order = await prisma.purchaseOrder.create({ data: {
     orderNo: `PW-THUMBNAIL-${suffix}`, initiatorId: identity.reimbursementUser.id,
-    initiatorName: owner.name, team: "英雄", techGroup: "电控", status: "DRAFT",
+    initiatorName: owner.name, team: "重装", techGroup: "电控", status: "DRAFT",
   } });
   const paths = ["front.png", "back.png", "invoice-photo.png"].map((name) => `/uploads/${order.id}/${name}`);
   const original = await sharp({ create: { width: 1200, height: 600, channels: 3, background: "red" } }).png().toBuffer();
