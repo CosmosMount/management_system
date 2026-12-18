@@ -81,7 +81,7 @@ export async function reviewTerminationTx(
     orderBy: { createdAt: "desc" },
   });
   if (newerReview) {
-    throw stateConflictError("只能处理最新的 Terminal 结束审批记录");
+    throw stateConflictError("只能处理最新的终点结束审批记录");
   }
   if (review.result !== "PENDING") {
     if (review.result === parsed.result) {

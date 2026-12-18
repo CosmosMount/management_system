@@ -10,7 +10,11 @@ import {
   LOCAL_DRAFT_SCHEMA_VERSION,
   type LocalTaskDraft,
 } from "@/components/project-management/task-composer-local-draft";
-import { sortMilestones } from "@/components/project-management/task-composer-plan-state";
+import {
+  milestonePayload,
+  sortMilestonesByRenderTime,
+  terminationPayload,
+} from "@/components/project-management/task-composer-plan-state";
 import { memberSubmissionFingerprint } from "@/components/project-management/task-composer-validation";
 import type {
   TaskComposerMode,
@@ -58,13 +62,16 @@ export async function submitTaskComposer({
     projectId: state.projectId ?? null,
     plannedStartAt: shanghaiDateTimeLocalToIso(state.plannedStartAt),
   };
+  const sorted = sortMilestonesByRenderTime(state);
+  const terminal = sorted.at(-1)!;
+  const milestones = sorted.slice(0, -1);
 
   if (mode.kind === "CREATE") {
     const result = await createTaskDraft({
       ...commonPayload,
       members: state.members,
-      milestones: milestonePayload(sortMilestones(state.milestones)),
-      termination: terminationPayload(state),
+      milestones: milestonePayload(milestones),
+      termination: terminationPayload(terminal),
       idempotencyKey: "task-composer:" + state.draftId,
     });
     return result.ok
@@ -78,8 +85,13 @@ export async function submitTaskComposer({
 
   if (mode.kind === "EDIT_DRAFT") {
     const existingNodeIds = new Set(mode.existingNodeIds);
-    const nodeIdentity = (id: string) =>
-      existingNodeIds.has(id) ? { nodeId: id } : { clientKey: id };
+    const initialTerminationId = sortMilestonesByRenderTime(initialState).at(-1)?.id;
+    const nodeIdentity = (id: string, kind: "MILESTONE" | "TERMINATION") => {
+      const canReuse = kind === "TERMINATION"
+        ? id === initialTerminationId
+        : existingNodeIds.has(id) && id !== initialTerminationId;
+      return canReuse ? { nodeId: id } : { clientKey: id };
+    };
     const membersChanged =
       memberSubmissionFingerprint(state.members) !==
       memberSubmissionFingerprint(initialState.members);
@@ -89,13 +101,13 @@ export async function submitTaskComposer({
       planVersionId: mode.planVersionId,
       expectedLockVersion: mode.expectedLockVersion,
       ...(canManageMembers && membersChanged ? { members: state.members } : {}),
-      milestones: sortMilestones(state.milestones).map((milestone) => ({
-        ...nodeIdentity(milestone.id),
+      milestones: milestones.map((milestone) => ({
+        ...nodeIdentity(milestone.id, "MILESTONE"),
         ...milestonePayload([milestone])[0]!,
       })),
       termination: {
-        ...nodeIdentity(state.termination.id),
-        ...terminationPayload(state),
+        ...nodeIdentity(terminal.id, "TERMINATION"),
+        ...terminationPayload(terminal),
       },
     });
     if (result.ok) {
@@ -127,11 +139,11 @@ export async function submitTaskComposer({
     reason: state.revision.reason,
     description: state.revision.description,
     replacementMilestones: milestonePayload(
-      sortMilestones(state.milestones).filter(
+      milestones.filter(
         (milestone) => !lockedMilestoneIds.has(milestone.id),
       ),
     ),
-    termination: terminationPayload(state),
+    termination: terminationPayload(terminal),
   };
   const result =
     mode.kind === "CREATE_REVISION"
@@ -158,27 +170,6 @@ export async function submitTaskComposer({
   )
     ? { ...result, conflictDraft: draftEnvelope(state, editContext) }
     : result;
-}
-
-function milestonePayload(milestones: TaskComposerSeed["milestones"]) {
-  return milestones.map((milestone) => ({
-    goal: milestone.goal,
-    completionCriteria: milestone.completionCriteria,
-    expectedCompletedAt: shanghaiDateTimeLocalToIso(
-      milestone.expectedCompletedAt,
-    ),
-    reviewRequirements: milestone.reviewRequirements,
-    businessDescription: milestone.businessDescription,
-  }));
-}
-
-function terminationPayload(state: TaskComposerSeed) {
-  return {
-    name: state.termination.name,
-    plannedAt: shanghaiDateTimeLocalToIso(state.termination.plannedAt),
-    plannedOutcomeCriteria: state.termination.plannedOutcomeCriteria,
-    businessDescription: state.termination.businessDescription,
-  };
 }
 
 function draftEnvelope(

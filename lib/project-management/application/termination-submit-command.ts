@@ -104,7 +104,7 @@ export async function submitTerminationForReview(
         outcome: review.outcome,
         result: review.result,
       }),
-      reason: parsed.reason || "提交 Terminal 结束审批",
+      reason: parsed.reason || "提交终点结束审批",
     });
     await notifyGlobalAdministratorsTx(tx, {
       actor: refreshedActor,

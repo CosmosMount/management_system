@@ -123,6 +123,6 @@ export async function assertTaskApprovalAvailableTx(
       ? "当前 Task 已有 Milestone 验收待审批，请先处理后再试"
       : gate.pendingApproval.kind === "REVISION"
         ? "当前 Task 已有 Revision 待审批，请先处理后再试"
-        : "当前 Task 已有 Terminal 结束申请待审批，请先处理后再试",
+        : "当前 Task 已有终点结束申请待审批，请先处理后再试",
   );
 }

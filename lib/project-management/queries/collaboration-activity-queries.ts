@@ -233,11 +233,11 @@ async function loadActivityEntityNames(
     ] as const),
     ...terminationReviews.map((review) => [
       `TerminationReview:${review.id}`,
-      `Terminal：${review.terminationNode.name}`,
+      `终点：${review.terminationNode.name}`,
     ] as const),
     ...terminations.map((termination) => [
       `TerminationNode:${termination.id}`,
-      `Terminal：${termination.name}`,
+      `终点：${termination.name}`,
     ] as const),
     ...segments.map((segment) => [
       `WorkSegment:${segment.id}`,

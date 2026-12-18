@@ -51,13 +51,6 @@ export type TaskComposerSeed = {
   members: Array<{ personId: string; role: TaskMemberRoleValue }>;
   plannedStartAt: string;
   milestones: TaskComposerMilestone[];
-  termination: {
-    id: string;
-    name: string;
-    plannedAt: string;
-    plannedOutcomeCriteria: string;
-    businessDescription: string;
-  };
   selectedEntityId: string | null;
   revision?: TaskComposerRevisionContext;
   /** Composer-only presentation state. It is never included in the server payload. */
@@ -76,12 +69,6 @@ export type TaskComposerInspectorDraft =
       entityId: string;
       milestone: TaskComposerMilestone;
       isNew: boolean;
-      returnEntityId: string | null;
-    }
-  | {
-      kind: "TERMINATION";
-      entityId: string;
-      termination: TaskComposerSeed["termination"];
       returnEntityId: string | null;
     }
   | {

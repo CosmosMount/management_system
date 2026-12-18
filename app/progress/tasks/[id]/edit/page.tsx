@@ -142,8 +142,16 @@ function editSeed(workspace: TaskWorkspace): TaskComposerSeed {
   const terminationEntry = workspace.currentPlan.nodes.find(
     (entry) => entry.termination,
   );
-  const terminationId =
-    terminationEntry?.nodeId ?? `draft-termination-${randomUUID()}`;
+  if (terminationEntry?.termination) {
+    milestones.push({
+      id: terminationEntry.nodeId,
+      goal: terminationEntry.termination.name,
+      completionCriteria: terminationEntry.termination.plannedOutcomeCriteria,
+      expectedCompletedAt: isoToShanghaiDateTimeLocal(terminationEntry.termination.plannedAt),
+      reviewRequirements: "",
+      businessDescription: terminationEntry.businessDescription,
+    });
+  }
 
   return {
     draftId: randomUUID(),
@@ -161,16 +169,6 @@ function editSeed(workspace: TaskWorkspace): TaskComposerSeed {
     ),
     plannedStartAt,
     milestones,
-    termination: {
-      id: terminationId,
-      name: terminationEntry?.termination?.name ?? "Terminal",
-      plannedAt: terminationEntry?.termination
-        ? isoToShanghaiDateTimeLocal(terminationEntry.termination.plannedAt)
-        : addDaysLocal(plannedStartAt, 1),
-      plannedOutcomeCriteria:
-        terminationEntry?.termination?.plannedOutcomeCriteria ?? "",
-      businessDescription: terminationEntry?.businessDescription ?? "",
-    },
     selectedEntityId: TASK_COMPOSER_START_ID,
   };
 }
@@ -203,11 +201,4 @@ async function resolveVisiblePeople(
     );
   }
   return people;
-}
-
-function addDaysLocal(value: string, days: number) {
-  const parsed = new Date(`${value}:00+08:00`);
-  return isoToShanghaiDateTimeLocal(
-    new Date(parsed.getTime() + days * 24 * 60 * 60 * 1_000),
-  );
 }

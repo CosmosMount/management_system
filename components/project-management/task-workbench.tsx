@@ -415,7 +415,7 @@ export function TaskWorkbench({
               ? `里程碑「${approvalGate.pendingApproval.title}」正在等待审批。`
               : approvalGate.pendingApproval?.kind === "REVISION"
                 ? `计划修订「${approvalGate.pendingApproval.title || "未命名修订"}」正在等待审批。`
-                : `结束节点「${approvalGate.pendingApproval?.title || "结束节点"}」的结束申请正在等待审批。`}</span>
+                : `终点「${approvalGate.pendingApproval?.title || "终点"}」的结束申请正在等待审批。`}</span>
           {!approvalGate.pendingApprovalConflict && approvalGate.pendingApproval && (
             <ApprovalUrgeButton kind={approvalGate.pendingApproval.kind} approvalId={approvalGate.pendingApproval.id} disabled={busy} />
           )}

@@ -325,7 +325,7 @@ export async function advanceCurrentPlanAfterNodeTx(
       return { activeMilestoneNodeId: null };
     }
   }
-  throw stateConflictError("计划缺少结束节点");
+  throw stateConflictError("计划缺少终点");
 }
 
 export async function assertNodeInCurrentPlanTx(

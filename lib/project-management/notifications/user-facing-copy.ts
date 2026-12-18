@@ -92,7 +92,7 @@ const CONTEXT_LABELS: Record<string, string> = {
   targetName: "相关账号",
   taskCount: "任务数量",
   taskStatus: "任务状态",
-  terminalName: "结束节点",
+  terminalName: "终点",
   requestedOutcome: "拟定结束结果",
   revisionName: "计划修订",
   reviewComment: "审批意见",
@@ -196,7 +196,7 @@ export function normalizeProjectManagementNotificationText(
         const prefix = `Task「${options.taskTitle}」已开始执行，当前节点：`;
         if (value.startsWith(prefix) && value.length > prefix.length) {
           const nodeName = value.slice(prefix.length);
-          return `任务「${options.taskTitle}」已开始执行，当前节点：${nodeName === "Terminal" ? "结束节点" : nodeName}`;
+          return `任务「${options.taskTitle}」已开始执行，当前节点：${nodeName === "Terminal" ? "终点" : nodeName}`;
         }
       }
       const started = value.match(/^Task「([\s\S]*)」已开始执行$/);
@@ -414,7 +414,7 @@ function normalizeLegacyTerminationSummary(
         /^([\s\S]*)）：(SUCCESS|FAILED|CANCELLED|TIMEOUT)$/,
       );
       if (ending) {
-        const nodeName = ending[1] === "Terminal" ? "结束节点" : ending[1];
+        const nodeName = ending[1] === "Terminal" ? "终点" : ending[1];
         return `任务「${taskTitle}」已结束（${nodeName}）：${terminationOutcomeLabel(ending[2])}`;
       }
     }
@@ -423,7 +423,7 @@ function normalizeLegacyTerminationSummary(
     /^任务已结束（([\s\S]*)）：(SUCCESS|FAILED|CANCELLED|TIMEOUT)$/,
   );
   if (!withoutTask) return value;
-  const nodeName = withoutTask[1] === "Terminal" ? "结束节点" : withoutTask[1];
+  const nodeName = withoutTask[1] === "Terminal" ? "终点" : withoutTask[1];
   return `任务已结束（${nodeName}）：${terminationOutcomeLabel(withoutTask[2])}`;
 }
 

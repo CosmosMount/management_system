@@ -43,7 +43,7 @@ export async function buildApprovalSnapshotTx(tx: Tx, ref: ApprovalReference, ta
     submittedAt = review.createdAt;
     title = review.terminationNode.name;
     const unfinished = await tx.planVersionNode.count({ where: { planVersionId: task.currentPlanVersionId, nodeId: { not: review.terminationNode.nodeId }, node: { status: { in: ["PENDING", "ACTIVE"] }, type: { not: "REVISION" } } } });
-    details.push({ label: "结束节点", value: title }, { label: "拟定结果", value: terminationOutcomeLabel(review.outcome) },
+    details.push({ label: "终点", value: title }, { label: "拟定结果", value: terminationOutcomeLabel(review.outcome) },
       { label: "申请原因", value: review.reason }, { label: "总结", value: review.summary },
       { label: "影响", value: `通过后任务将结束，${unfinished} 个尚未完成的计划节点将取消。` });
   } else {

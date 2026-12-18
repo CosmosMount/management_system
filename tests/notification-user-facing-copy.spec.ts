@@ -67,7 +67,7 @@ test.describe("用户可见通知文案", () => {
         field: "summary",
         kind: "task_terminated",
       }),
-    ).toBe("任务已结束（结束节点）：成功结束");
+    ).toBe("任务已结束（终点）：成功结束");
     expect(
       normalizeProjectManagementNotificationText(
         "Task「名称」的 Current Plan 已切换」的 Current Plan 已切换",
@@ -205,7 +205,7 @@ test.describe("用户可见通知文案", () => {
       { label: "成员变更", value: "调整角色", maxLength: 120 },
       { label: "变更前角色", value: "负责人", maxLength: 120 },
       { label: "变更后角色", value: "参与人", maxLength: 120 },
-      { label: "结束节点", value: "交付终点", maxLength: 120 },
+      { label: "终点", value: "交付终点", maxLength: 120 },
     ]);
     expect(JSON.stringify(lines)).not.toContain("PERSON_INACTIVE");
     expect(JSON.stringify(lines)).not.toContain("GLOBAL_ADMINISTRATORS_V2");

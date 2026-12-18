@@ -29,14 +29,6 @@ export function inspectorDraftForEntity(
       returnEntityId: entityId,
     };
   }
-  if (entityId === state.termination.id) {
-    return {
-      kind: "TERMINATION",
-      entityId: state.termination.id,
-      termination: { ...state.termination },
-      returnEntityId: entityId,
-    };
-  }
   if (state.revision && entityId === state.revision.markerId) {
     return {
       kind: "REVISION",
@@ -81,8 +73,6 @@ export function applyLiveInspectorUpdate(
   let nextState: TaskComposerSeed;
   if (draft.kind === "START") {
     nextState = { ...state, plannedStartAt: draft.plannedStartAt };
-  } else if (draft.kind === "TERMINATION") {
-    nextState = { ...state, termination: { ...draft.termination } };
   } else if (draft.kind === "MILESTONE") {
     nextState = {
       ...state,
@@ -152,31 +142,6 @@ export function validateInspector(
       : [{ key: "plannedStartAt", entityId: draft.entityId, message: "开始节点必须严格早于下一个节点。" }];
   }
 
-  if (draft.kind === "TERMINATION") {
-    const issues: ValidationIssue[] = [];
-    const name = draft.termination.name.trim();
-    if (!name) {
-      issues.push({ key: "termination-name", entityId: draft.entityId, message: "请输入结束节点名称。" });
-    } else if (name.length > 200) {
-      issues.push({ key: "termination-name", entityId: draft.entityId, message: "结束节点名称不能超过 200 个字符。" });
-    }
-    if (!validLocalDateTime(draft.termination.plannedAt)) {
-      issues.push({ key: "termination-plannedAt", entityId: draft.entityId, message: "请选择有效的计划结束时间。" });
-    } else if (
-      !isNodeTimeStrictlyLegal(
-        state,
-        draft.entityId,
-        draft.termination.plannedAt,
-      )
-    ) {
-      issues.push({ key: "termination-plannedAt", entityId: draft.entityId, message: "结束节点必须严格晚于前一个节点。" });
-    }
-    if (!draft.termination.plannedOutcomeCriteria.trim()) {
-      issues.push({ key: "termination-outcome", entityId: draft.entityId, message: "请输入结束条件。" });
-    }
-    return issues;
-  }
-
   const issues: ValidationIssue[] = [];
   const milestone = draft.milestone;
   if (!milestone.goal.trim()) {
@@ -191,11 +156,10 @@ export function validateInspector(
     );
     if (
       !validLocalDateTime(state.plannedStartAt) ||
-      !validLocalDateTime(state.termination.plannedAt) ||
       at <= localMs(state.plannedStartAt) ||
-      at >= localMs(state.termination.plannedAt)
+      !Number.isFinite(at)
     ) {
-      issues.push({ key: `expected-${draft.entityId}`, entityId: draft.entityId, message: "里程碑必须严格位于开始节点与结束节点之间。" });
+      issues.push({ key: `expected-${draft.entityId}`, entityId: draft.entityId, message: "里程碑必须严格晚于开始节点。" });
     } else if (occupied) {
       issues.push({ key: `expected-${draft.entityId}`, entityId: draft.entityId, message: "里程碑不能与其他节点处于同一时刻。" });
     }
@@ -203,10 +167,18 @@ export function validateInspector(
   if (!milestone.completionCriteria.trim()) {
     issues.push({ key: `criteria-${draft.entityId}`, entityId: draft.entityId, message: "请输入完成条件。" });
   }
-  if (!milestone.reviewRequirements.trim()) {
+  const terminalMilestoneId = sortMilestonesByRenderTime(state).at(-1)?.id;
+  if (milestone.id !== terminalMilestoneId && !milestone.reviewRequirements.trim()) {
     issues.push({ key: `review-${draft.entityId}`, entityId: draft.entityId, message: "请输入验收要求。" });
   }
+  if (milestone.id === terminalMilestoneId && milestone.goal.trim().length > 200) {
+    issues.push({ key: `goal-${draft.entityId}`, entityId: draft.entityId, message: "终点 Milestone 目标不能超过 200 个字符。" });
+  }
   return issues;
+}
+
+export function isTerminalMilestone(state: TaskComposerSeed, entityId: string) {
+  return sortMilestonesByRenderTime(state).at(-1)?.id === entityId;
 }
 
 export function nodeMetaFor(
@@ -218,10 +190,8 @@ export function nodeMetaFor(
   const revisionAt = revisionAnchorAt(state, entityId);
   const currentAt = revisionAt ?? (entityId === TASK_COMPOSER_START_ID
     ? state.plannedStartAt
-    : entityId === state.termination.id
-      ? state.termination.plannedAt
-      : state.milestones.find((milestone) => milestone.id === entityId)
-          ?.expectedCompletedAt ?? state.plannedStartAt);
+    : state.milestones.find((milestone) => milestone.id === entityId)
+        ?.expectedCompletedAt ?? state.plannedStartAt);
   return {
     lifecycle: "ESTABLISHED",
     lastValidAt: validLocalDateTime(currentAt) ? currentAt : state.plannedStartAt,
@@ -280,26 +250,13 @@ export function isNodeTimeStrictlyLegal(
   const at = localMs(candidate);
   if (entityId === TASK_COMPOSER_START_ID) {
     return at < Math.min(
-      comparisonAtMs(state, state.termination.id),
-      ...state.milestones.map((milestone) => comparisonAtMs(state, milestone.id)),
-    );
-  }
-  if (entityId === state.termination.id) {
-    return at > Math.max(
-      comparisonAtMs(state, TASK_COMPOSER_START_ID),
       ...state.milestones.map((milestone) => comparisonAtMs(state, milestone.id)),
     );
   }
   if (!state.milestones.some((milestone) => milestone.id === entityId)) return false;
-  if (
-    !validLocalDateTime(state.plannedStartAt) ||
-    !validLocalDateTime(state.termination.plannedAt)
-  ) {
-    return false;
-  }
+  if (!validLocalDateTime(state.plannedStartAt)) return false;
   return (
     at > localMs(state.plannedStartAt) &&
-    at < localMs(state.termination.plannedAt) &&
     (isLockedRevisionMilestone(state, entityId) ||
       (state.revision?.lockedMilestoneIds ?? []).every((id) => at > comparisonAtMs(state, id))) &&
     !state.milestones.some(
@@ -312,7 +269,6 @@ export function nodeInputAtLocal(state: TaskComposerSeed, entityId: string) {
   const revisionAt = revisionAnchorAt(state, entityId);
   if (revisionAt) return revisionAt;
   if (entityId === TASK_COMPOSER_START_ID) return state.plannedStartAt;
-  if (entityId === state.termination.id) return state.termination.plannedAt;
   return state.milestones.find((milestone) => milestone.id === entityId)
     ?.expectedCompletedAt ?? "";
 }
@@ -332,7 +288,6 @@ export function isMilestoneTimeAvailable(
   const at = localMs(candidate);
   return (
     at > renderAtMs(state, TASK_COMPOSER_START_ID) &&
-    at < renderAtMs(state, state.termination.id) &&
     !state.milestones.some((milestone) => renderAtMs(state, milestone.id) === at)
   );
 }
@@ -357,7 +312,6 @@ export function sortMilestonesByRenderTime(state: TaskComposerSeed) {
 export function reconcileStrictlyLegalTimes(state: TaskComposerSeed) {
   if (
     !validLocalDateTime(state.plannedStartAt) ||
-    !validLocalDateTime(state.termination.plannedAt) ||
     state.milestones.some(
       (milestone) => !validLocalDateTime(milestone.expectedCompletedAt),
     )
@@ -368,9 +322,8 @@ export function reconcileStrictlyLegalTimes(state: TaskComposerSeed) {
   const times = milestones.map((milestone) => comparisonAtMs(state, milestone.id));
   const editableTimes = milestones.filter((milestone) => !hasRecordedCompletion(state, milestone.id))
     .map((milestone) => comparisonAtMs(state, milestone.id));
-  if (localMs(state.termination.plannedAt) <= localMs(state.plannedStartAt) ||
-      editableTimes.some((at) => at <= localMs(state.plannedStartAt)) ||
-      times.some((at) => at >= localMs(state.termination.plannedAt)) ||
+  if (editableTimes.some((at) => at <= localMs(state.plannedStartAt)) ||
+      times.some((at) => at <= localMs(state.plannedStartAt)) ||
       editableTimes.some((at) => times.filter((other) => other === at).length > 1) ||
       milestones.some((milestone) => !isLockedRevisionMilestone(state, milestone.id) &&
         state.revision?.lockedMilestoneIds.some((id) =>
@@ -389,10 +342,6 @@ export function reconcileStrictlyLegalTimes(state: TaskComposerSeed) {
       lastValidAt: milestone.expectedCompletedAt,
     };
   });
-  nodeMeta[state.termination.id] = {
-    ...nodeMetaFor(state, state.termination.id),
-    lastValidAt: state.termination.plannedAt,
-  };
   return { ...state, milestones, nodeMeta };
 }
 
@@ -401,7 +350,6 @@ export function reconcileComposerPlanState(state: TaskComposerSeed) {
   const entityIds = [
     TASK_COMPOSER_START_ID,
     ...state.milestones.map((milestone) => milestone.id),
-    state.termination.id,
   ];
   for (const entityId of entityIds) {
     const inputAt = nodeInputAtLocal(nextState, entityId);
@@ -470,17 +418,6 @@ export function applyAnchorMove(
       },
     };
   }
-  if (request.anchorId === state.termination.id) {
-    return {
-      ok: true,
-      state: {
-        ...state,
-        termination: { ...state.termination, plannedAt: localValue },
-        selectedEntityId: request.anchorId,
-        nodeMeta: updateLastValidAt(state, request.anchorId, localValue),
-      },
-    };
-  }
   const nextState: TaskComposerSeed = {
     ...state,
     milestones: state.milestones.map((milestone) =>
@@ -526,7 +463,6 @@ export function editableComposerEntityIds(state: TaskComposerSeed) {
   return [
     TASK_COMPOSER_START_ID,
     ...state.milestones.map((milestone) => milestone.id),
-    state.termination.id,
   ].filter((entityId) => !isReadOnlyRevisionEntity(state, entityId));
 }
 
@@ -765,11 +701,6 @@ function applyEntityTimeDelta(
   for (const [entityId, localValue] of updates) {
     if (entityId === TASK_COMPOSER_START_ID) {
       nextState = { ...nextState, plannedStartAt: localValue };
-    } else if (entityId === nextState.termination.id) {
-      nextState = {
-        ...nextState,
-        termination: { ...nextState.termination, plannedAt: localValue },
-      };
     } else {
       nextState = {
         ...nextState,
@@ -791,7 +722,6 @@ function applyEntityTimeDelta(
 function hasLegalRenderedPlanTimes(state: TaskComposerSeed) {
   if (!hasStrictRenderChronology(state)) return false;
   const startAt = renderAtMs(state, TASK_COMPOSER_START_ID);
-  const terminalAt = renderAtMs(state, state.termination.id);
   if (!state.revision) return true;
   const lockedMilestoneBoundary = Math.max(
     startAt,
@@ -815,8 +745,7 @@ function hasLegalRenderedPlanTimes(state: TaskComposerSeed) {
   );
   return (
     Number.isFinite(revisionAt) &&
-    revisionAt >= lowerBoundary &&
-    revisionAt <= terminalAt
+    revisionAt >= lowerBoundary
   );
 }
 
@@ -843,12 +772,6 @@ export function resolveAnchorMoveCandidate(
   let occupied = new Set<number>();
   if (request.anchorId === TASK_COMPOSER_START_ID) {
     upperExclusive = Math.min(
-      renderAtMs(state, state.termination.id),
-      ...state.milestones.map((milestone) => renderAtMs(state, milestone.id)),
-    );
-  } else if (request.anchorId === state.termination.id) {
-    lowerExclusive = Math.max(
-      renderAtMs(state, TASK_COMPOSER_START_ID),
       ...state.milestones.map((milestone) => renderAtMs(state, milestone.id)),
     );
   } else {
@@ -860,7 +783,6 @@ export function resolveAnchorMoveCandidate(
         renderAtMs(state, id),
       ) ?? []),
     );
-    upperExclusive = renderAtMs(state, state.termination.id);
     occupied = new Set(
       state.milestones
         .filter((item) => item.id !== request.anchorId)
@@ -939,12 +861,32 @@ export function sortMilestones(milestones: TaskComposerMilestone[]) {
     .map((entry) => entry.milestone);
 }
 
+export function milestonePayload(milestones: TaskComposerMilestone[]) {
+  return milestones.map((milestone) => ({
+    goal: milestone.goal,
+    completionCriteria: milestone.completionCriteria,
+    expectedCompletedAt: shanghaiDateTimeLocalToIso(
+      milestone.expectedCompletedAt,
+    ),
+    reviewRequirements: milestone.reviewRequirements,
+    businessDescription: milestone.businessDescription,
+  }));
+}
+
+export function terminationPayload(milestone: TaskComposerMilestone) {
+  return {
+    name: milestone.goal,
+    plannedAt: shanghaiDateTimeLocalToIso(milestone.expectedCompletedAt),
+    plannedOutcomeCriteria: milestone.completionCriteria,
+    businessDescription: milestone.businessDescription,
+  };
+}
+
 
 export function normalizeComposerSeed(seed: TaskComposerSeed): TaskComposerSeed {
   const fallbackAt = [
     seed.plannedStartAt,
     ...seed.milestones.map((milestone) => milestone.expectedCompletedAt),
-    seed.termination.plannedAt,
   ].find(validLocalDateTime) ?? "2000-01-01T00:00";
   const normalizedMeta: Record<string, TaskComposerNodeMeta> = {};
   const normalizeMeta = (
@@ -966,7 +908,6 @@ export function normalizeComposerSeed(seed: TaskComposerSeed): TaskComposerSeed 
   seed.milestones.forEach((milestone) =>
     normalizeMeta(milestone.id, milestone.expectedCompletedAt, "ESTABLISHED"),
   );
-  normalizeMeta(seed.termination.id, seed.termination.plannedAt, "ESTABLISHED");
   if (seed.revision) {
     normalizeMeta(
       seed.revision.markerId,
@@ -978,7 +919,6 @@ export function normalizeComposerSeed(seed: TaskComposerSeed): TaskComposerSeed 
     );
   }
   normalizedMeta[TASK_COMPOSER_START_ID]!.lifecycle = "ESTABLISHED";
-  normalizedMeta[seed.termination.id]!.lifecycle = "ESTABLISHED";
   const normalized: TaskComposerSeed = {
     ...seed,
     projectId: seed.projectId ?? null,
@@ -1008,7 +948,7 @@ export function hasStrictRenderChronology(state: TaskComposerSeed) {
     if (!Number.isFinite(at) || (!hasRecordedCompletion(state, milestone.id) && at <= boundary)) return false;
     boundary = Math.max(boundary, at);
   }
-  return renderAtMs(state, state.termination.id) > boundary;
+  return state.milestones.length > 0;
 }
 
 export function createFallbackRenderChronology(state: TaskComposerSeed) {
@@ -1031,12 +971,6 @@ export function createFallbackRenderChronology(state: TaskComposerSeed) {
       ),
     };
   });
-  nodeMeta[state.termination.id] = {
-    lifecycle: "ESTABLISHED",
-    lastValidAt: isoToShanghaiDateTimeLocal(
-      new Date(startAt + (milestones.length + 1) * minuteMs),
-    ),
-  };
   return { ...state, milestones, nodeMeta };
 }
 

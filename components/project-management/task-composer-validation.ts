@@ -11,6 +11,7 @@ import {
   localMs,
   nodeMetaFor,
   sortMilestones,
+  sortMilestonesByRenderTime,
   validLocalDateTime,
 } from "@/components/project-management/task-composer-plan-state";
 
@@ -25,11 +26,7 @@ export function validateComposer(
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const startValid = validLocalDateTime(state.plannedStartAt);
-  const terminationValid = validLocalDateTime(state.termination.plannedAt);
   const startAt = startValid ? localMs(state.plannedStartAt) : Number.NaN;
-  const terminationAt = terminationValid
-    ? localMs(state.termination.plannedAt)
-    : Number.NaN;
   const milestoneTimeCounts = new Map<number, number>();
   for (const milestone of state.milestones) {
     if (!validLocalDateTime(milestone.expectedCompletedAt)) continue;
@@ -40,11 +37,6 @@ export function validateComposer(
     startValid &&
     state.milestones.some((milestone) =>
       !hasRecordedCompletion(state, milestone.id) && comparisonAtMs(state, milestone.id) <= startAt,
-    );
-  const hasMilestoneAtOrAfterTermination =
-    terminationValid &&
-    [...milestoneTimeCounts.keys()].some(
-      (milestoneAt) => milestoneAt >= terminationAt,
     );
   if (!state.title.trim()) issues.push({ key: "title", message: "请输入任务名称。" });
   if (!state.revision) {
@@ -61,14 +53,11 @@ export function validateComposer(
       entityId: TASK_COMPOSER_START_ID,
       message: "请选择有效的计划开始时间。",
     });
-  } else if (
-    hasMilestoneAtOrBeforeStart ||
-    (terminationValid && terminationAt <= startAt)
-  ) {
+  } else if (hasMilestoneAtOrBeforeStart) {
     issues.push({
       key: "plannedStartAt",
       entityId: TASK_COMPOSER_START_ID,
-      message: "开始节点必须严格早于全部里程碑和结束节点。",
+      message: "开始节点必须严格早于全部 Milestone。",
     });
   }
   const memberPersonIds = state.members.map((member) => member.personId);
@@ -78,7 +67,12 @@ export function validateComposer(
   if (state.milestones.length > 200) {
     issues.push({ key: "plannedStartAt", entityId: TASK_COMPOSER_START_ID, message: "计划最多包含 200 个里程碑。" });
   }
+  if (state.milestones.length === 0) {
+    issues.push({ key: "milestones", message: "计划至少需要 1 个 Milestone。" });
+  }
+  const terminalMilestoneId = sortMilestonesByRenderTime(state).at(-1)?.id;
   for (const milestone of sortMilestones(state.milestones)) {
+    const terminal = milestone.id === terminalMilestoneId;
     if (nodeMetaFor(state, milestone.id).lifecycle === "TEMPORARY") {
       issues.push({
         key: `goal-${milestone.id}`,
@@ -100,7 +94,14 @@ export function validateComposer(
         message: `请填写「${milestone.goal || "未命名里程碑"}」的完成条件。`,
       });
     }
-    if (!milestone.reviewRequirements.trim()) {
+    if (terminal && milestone.goal.trim().length > 200) {
+      issues.push({
+        key: `goal-${milestone.id}`,
+        entityId: milestone.id,
+        message: "终点 Milestone 目标不能超过 200 个字符。",
+      });
+    }
+    if (!terminal && !milestone.reviewRequirements.trim()) {
       issues.push({
         key: `review-${milestone.id}`,
         entityId: milestone.id,
@@ -115,14 +116,11 @@ export function validateComposer(
         entityId: milestone.id,
         message: "请选择有效的里程碑完成时间。",
       });
-    } else if (
-      (!completed && startValid && at <= startAt) ||
-      (terminationValid && at >= terminationAt)
-    ) {
+    } else if (!completed && startValid && at <= startAt) {
       issues.push({
         key: `expected-${milestone.id}`,
         entityId: milestone.id,
-        message: "里程碑必须严格位于开始节点与结束节点之间。",
+        message: "Milestone 必须严格晚于开始节点。",
       });
     } else if (!completed && (milestoneTimeCounts.get(at) ?? 0) > 1) {
       issues.push({
@@ -138,42 +136,6 @@ export function validateComposer(
         message: "后续里程碑必须晚于已完成里程碑。",
       });
     }
-  }
-  if (!terminationValid) {
-    issues.push({
-      key: "termination-plannedAt",
-      entityId: state.termination.id,
-      message: "请选择有效的计划结束时间。",
-    });
-  } else if (
-    hasMilestoneAtOrAfterTermination ||
-    (startValid && terminationAt <= startAt)
-  ) {
-    issues.push({
-      key: "termination-plannedAt",
-      entityId: state.termination.id,
-      message: "结束节点必须严格晚于开始节点和最后一个里程碑。",
-    });
-  }
-  if (!state.termination.name.trim()) {
-    issues.push({
-      key: "termination-name",
-      entityId: state.termination.id,
-      message: "请输入结束节点名称。",
-    });
-  } else if (state.termination.name.trim().length > 200) {
-    issues.push({
-      key: "termination-name",
-      entityId: state.termination.id,
-      message: "结束节点名称不能超过 200 个字符。",
-    });
-  }
-  if (!state.termination.plannedOutcomeCriteria.trim()) {
-    issues.push({
-      key: "termination-outcome",
-      entityId: state.termination.id,
-      message: "请输入结束条件。",
-    });
   }
   if (state.revision) {
     const revisionAtValid = validLocalDateTime(state.revision.revisionAt);
@@ -209,7 +171,7 @@ export function validateComposer(
         entityId: state.revision.markerId,
         message: "计划修订时间无效，请刷新页面后重试。",
       });
-    } else if (startValid && terminationValid) {
+    } else if (startValid) {
       const revisionAt = comparisonAtMs(state, state.revision.markerId);
       const lowerBoundary = Math.max(
         startAt,
@@ -222,12 +184,19 @@ export function validateComposer(
           entityId: state.revision.markerId,
           message: "计划修订时间不能早于最后一个已完成里程碑或已生效计划修订。",
         });
-      } else if (revisionAt > terminationAt) {
-        issues.push({
-          key: "termination-plannedAt",
-          entityId: state.termination.id,
-          message: "结束节点不能早于 Revision 发起时间，请调整结束时间。",
-        });
+      } else {
+        const terminalMilestone = sortMilestonesByRenderTime(state).at(-1);
+        if (
+          terminalMilestone &&
+          validLocalDateTime(terminalMilestone.expectedCompletedAt) &&
+          revisionAt > comparisonAtMs(state, terminalMilestone.id)
+        ) {
+          issues.push({
+            key: `expected-${terminalMilestone.id}`,
+            entityId: terminalMilestone.id,
+            message: "终点不能早于 Revision 发起时间，请调整终点时间。",
+          });
+        }
       }
     }
   }
@@ -283,11 +252,20 @@ function serverFieldValidationIssue(
     revisionAt: "revisionAt",
     reason: "revision-reason",
     description: state.revision ? "revision-description" : "description",
-    "termination.name": "termination-name",
-    "termination.plannedAt": "termination-plannedAt",
-    "termination.plannedOutcomeCriteria": "termination-outcome",
-    "termination.businessDescription": "termination-business",
   };
+  const terminationFieldKeys: Record<string, string> = {
+    "termination.name": "goal",
+    "termination.plannedAt": "expected",
+    "termination.plannedOutcomeCriteria": "criteria",
+    "termination.businessDescription": "business",
+  };
+  const terminationFieldKey = terminationFieldKeys[path];
+  if (terminationFieldKey) {
+    const terminal = sortMilestones(state.milestones).at(-1);
+    return terminal
+      ? { key: `${terminationFieldKey}-${terminal.id}`, entityId: terminal.id, message }
+      : null;
+  }
   const directKey = directKeys[path];
   if (directKey) {
     return {
@@ -297,9 +275,7 @@ function serverFieldValidationIssue(
         ? { entityId: TASK_COMPOSER_START_ID }
         : path === "revisionAt" || path === "reason" || (path === "description" && state.revision)
           ? { entityId: state.revision?.markerId }
-        : path.startsWith("termination.")
-          ? { entityId: state.termination.id }
-          : {}),
+        : {}),
     };
   }
   const milestoneMatch = /^(?:milestones|replacementMilestones)\.(\d+)\.(.+)$/.exec(path);
@@ -342,7 +318,6 @@ export function composerSubmissionFingerprint(state: TaskComposerSeed) {
     ),
     plannedStartAt: state.plannedStartAt,
     milestones: sortMilestones(state.milestones),
-    termination: state.termination,
     revision: state.revision
       ? {
           reason: state.revision.reason,

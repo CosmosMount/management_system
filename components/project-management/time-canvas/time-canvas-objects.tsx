@@ -437,7 +437,7 @@ export function AnchorMarker({
       )}
       style={{ left, top }}
       aria-pressed={selectedForGroup}
-      aria-label={`${anchor.kind === "TERMINATION" ? "终止节点" : "计划节点"} ${anchor.label}，${formatDateTime(displayedAtMs)}，状态 ${announcedStatus}${deadline ? `，${deadline.label}` : ""}${canMove ? "，按左右方向键可移动" : ""}`}
+      aria-label={`${anchor.kind === "TERMINATION" ? "终点" : "计划节点"} ${anchor.label}，${formatDateTime(displayedAtMs)}，状态 ${announcedStatus}${deadline ? `，${deadline.label}` : ""}${canMove ? "，按左右方向键可移动" : ""}`}
       title={`${anchor.label} · ${formatDateTime(displayedAtMs)}${deadline ? ` · ${deadline.label}` : ""}`}
       onClick={(event) => {
         if (suppressClickRef.current) {

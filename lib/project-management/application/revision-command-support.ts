@@ -453,7 +453,7 @@ async function assertRevisionTargetValidTx(
     (entry) => entry.node.type === "TERMINATION",
   )?.node.termination?.plannedAt;
   if (!terminalAt) {
-    throw stateConflictError("Revision 候选计划缺少 Terminal");
+    throw stateConflictError("Revision 候选计划缺少终点");
   }
   await assertRevisionAtValidTx(tx, {
     taskId: task.id,
@@ -490,7 +490,7 @@ export async function assertRevisionAtValidTx(
     fail("Revision 时间不能早于计划开始时间");
   }
   if (input.revisionAt > input.terminalAt) {
-    const message = "结束节点不能早于 Revision 发起时间，请调整结束时间";
+    const message = "终点不能早于 Revision 发起时间，请调整结束时间";
     throw planChronologyInvalidError(message, { "termination.plannedAt": [message] });
   }
   const lastCompletedMilestoneAt = input.completedMilestoneTimes.reduce<Date | null>(

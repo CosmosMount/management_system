@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   expect(page.viewportSize()).toEqual({ width: 1440, height: 1000 });
 });
 
-test("desktop task composer reveals invalid fields and preserves a recovered zero-milestone draft", async ({ context, page, baseURL }, testInfo) => {
+test("desktop task composer reveals invalid fields and preserves a recovered final-Milestone draft", async ({ context, page, baseURL }, testInfo) => {
   test.setTimeout(90_000);
   const errors = collectPageErrors(page);
   const creator = await createAccountPerson(`Stage4 创建 ${randomUUID()}`);
@@ -41,21 +41,27 @@ test("desktop task composer reveals invalid fields and preserves a recovered zer
   const nodes = page.getByTestId("task-plan-node-navigator");
   await nodes.getByRole("button", { name: /开始节点/ }).click();
   await page.getByLabel("计划开始时间").fill("2026-09-09T09:00");
-  await nodes.getByRole("button", { name: /Terminal/ }).click();
-  await page.getByLabel("计划结束时间").fill("2026-09-11T18:00");
-  await page.getByLabel("结束条件").fill("完成复核与交接");
-  await expect(page.getByTestId("task-composer-milestone-count")).toHaveText("0/200");
+  await nodes.getByRole("button", { name: /临时 Milestone/ }).click();
+  await page.getByLabel("目标").fill("Terminal");
+  await page.getByLabel("完成条件").fill("完成复核与交接");
+  await page.getByLabel("预期完成时间").fill("2026-09-11T18:00");
+  await expect(page.getByTestId("task-composer-milestone-count")).toHaveText("1/200");
   await expect.poll(() => page.evaluate(() => {
     const key = Object.keys(localStorage).find((candidate) => candidate.startsWith("task-draft:"));
     const raw = key ? localStorage.getItem(key) : null;
-    return raw ? (JSON.parse(raw) as { task?: { termination?: { plannedOutcomeCriteria?: string } } }).task?.termination?.plannedOutcomeCriteria : null;
-  })).toBe("完成复核与交接");
+    return raw ? (JSON.parse(raw) as { task?: { milestones?: Array<{ completionCriteria?: string }>; termination?: unknown } }).task : null;
+  })).toMatchObject({ milestones: [{ completionCriteria: "完成复核与交接" }] });
+  await expect.poll(() => page.evaluate(() => {
+    const key = Object.keys(localStorage).find((candidate) => candidate.startsWith("task-draft:"));
+    const raw = key ? localStorage.getItem(key) : null;
+    return raw ? Object.prototype.hasOwnProperty.call((JSON.parse(raw) as { task?: unknown }).task ?? {}, "termination") : true;
+  })).toBe(false);
   await page.reload();
   await page.getByRole("button", { name: "恢复草稿", exact: true }).click();
   await expect(taskName).toHaveValue(title);
   await expect(page.getByLabel("描述", { exact: true })).toHaveValue(description);
   await expect(page.getByLabel("描述", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("task-composer-milestone-count")).toHaveText("0/200");
+  await expect(page.getByTestId("task-composer-milestone-count")).toHaveText("1/200");
   await desktopEvidence(page, errors, testInfo, "task-review-zero-milestone");
   await page.getByRole("button", { name: "创建 Task 草稿", exact: true }).click();
   await expect(page).toHaveURL(/\/progress\/tasks\/(?!new(?:\?|$))[^/?]+/);

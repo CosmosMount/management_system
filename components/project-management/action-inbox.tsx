@@ -44,7 +44,7 @@ const severityLabels: Record<ActionInboxSeverity, string> = {
 const nodeTypeLabels = {
   MILESTONE: "里程碑",
   REVISION: "修订节点",
-  TERMINATION: "结束节点",
+  TERMINATION: "Milestone（终点）",
 } as const;
 
 const nodeStatusLabels = {

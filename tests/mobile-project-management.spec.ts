@@ -101,7 +101,7 @@ test("触摸 Composer 勾选整体移动、边界拒绝、撤销和旋转保留�
     await selection.getByLabel("移动天数", { exact: true }).fill("100000000");
     await selection.getByRole("button", { name: "推迟所选节点", exact: true }).tap();
     await expect(selection.getByRole("status")).toContainText("移动天数超出支持的日期范围，计划未发生任何变化");
-    await expect(page.getByLabel("计划结束时间")).toHaveValue("2026-08-05T18:00");
+    await expect(page.getByLabel("预期完成时间")).toHaveValue("2026-08-05T18:00");
     await selection.getByRole("checkbox", { name: "选择节点 Terminal", exact: true }).uncheck();
     await selection.getByRole("checkbox", { name: "选择节点 Start", exact: true }).check();
     await selection.getByRole("button", { name: "提前所选节点", exact: true }).tap();
@@ -121,10 +121,10 @@ test("触摸 Composer 勾选整体移动、边界拒绝、撤销和旋转保留�
     await expect(page.getByLabel("预期完成时间")).toHaveValue("2026-08-03T18:00");
     await selection.getByLabel("移动天数", { exact: true }).fill("4");
     await selection.getByRole("button", { name: "推迟所选节点", exact: true }).tap();
-    await expect(selection.getByRole("status")).toContainText("所有节点均已保留在原处");
-    await expect(page.getByLabel("预期完成时间")).toHaveValue("2026-08-03T18:00");
+    await expect(selection.getByRole("status")).toContainText("已整体移动所选节点");
+    await expect(page.getByLabel("预期完成时间")).toHaveValue("2026-08-07T18:00");
     await page.getByRole("button", { name: "撤销", exact: true }).tap();
-    await expect(page.getByLabel("预期完成时间")).toHaveValue("2026-08-02T18:00");
+    await expect(page.getByLabel("预期完成时间")).toHaveValue("2026-08-03T18:00");
     await page.getByLabel("Task 名称").fill("手机旋转后保留的计划名称");
     await page.setViewportSize({ width: 851, height: 393 });
     await expect(page.getByLabel("Task 名称")).toHaveValue("手机旋转后保留的计划名称");
@@ -132,7 +132,7 @@ test("触摸 Composer 勾选整体移动、边界拒绝、撤销和旋转保留�
     await page.setViewportSize({ width: 393, height: 851 });
     const marker = page.getByTestId("time-canvas-root").getByRole("button", { name: /^计划节点 手机第二阶段/ });
     await swipeOnCanvasObject(page, marker);
-    await expect(page.getByLabel("预期完成时间")).toHaveValue("2026-08-02T18:00");
+    await expect(page.getByLabel("预期完成时间")).toHaveValue("2026-08-03T18:00");
     await expect(page.getByTestId("time-canvas-anchor-marquee")).toHaveCount(0);
     await expectHealthyPage(page);
     await page.getByTestId("task-composer-anchor-multi-selection").scrollIntoViewIfNeeded();

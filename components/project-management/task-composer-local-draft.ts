@@ -152,17 +152,38 @@ export function parseLocalDraft(raw: string): LocalTaskDraft | null {
       !Array.isArray(task.milestones) ||
       task.milestones.length > 200 ||
       !task.milestones.every(isStoredMilestone) ||
-      !task.termination ||
-      !isStoredTermination(task.termination) ||
+      (task.termination !== undefined && !isStoredTermination(task.termination)) ||
       (task.nodeMeta !== undefined && !isStoredNodeMetaMap(task.nodeMeta)) ||
       (task.revision !== undefined && !isStoredRevisionContext(task.revision))
     ) {
       return null;
     }
+    const legacyTermination = task.termination as Record<string, unknown> | undefined;
+    const parsed = value as LocalTaskDraft & {
+      task: TaskComposerSeed & { termination?: Record<string, unknown> };
+    };
+    const migratedMilestones = legacyTermination
+      ? [
+          ...parsed.task.milestones,
+          {
+            id: String(legacyTermination.id),
+            goal: String(legacyTermination.name),
+            completionCriteria: String(legacyTermination.plannedOutcomeCriteria),
+            expectedCompletedAt: String(legacyTermination.plannedAt),
+            reviewRequirements: "",
+            businessDescription: String(legacyTermination.businessDescription),
+          },
+        ]
+      : parsed.task.milestones;
+    const taskSeedWithLegacy = {
+      ...parsed.task,
+      milestones: migratedMilestones,
+    };
+    delete taskSeedWithLegacy.termination;
+    const taskSeed: TaskComposerSeed = taskSeedWithLegacy;
     const nodeIds = [
       TASK_COMPOSER_START_ID,
-      ...task.milestones.map((milestone) => (milestone as Record<string, unknown>).id),
-      (task.termination as Record<string, unknown>).id,
+      ...taskSeed.milestones.map((milestone) => milestone.id),
       ...(isRecord(task.revision)
         ? [
             task.revision.markerId,
@@ -179,21 +200,19 @@ export function parseLocalDraft(raw: string): LocalTaskDraft | null {
       : null;
     if (
       new Set(nodeIds).size !== nodeIds.length ||
-      (task.selectedEntityId !== null &&
-        !nodeIds.includes(task.selectedEntityId) &&
+      (taskSeed.selectedEntityId !== null &&
+        !nodeIds.includes(taskSeed.selectedEntityId) &&
         task.selectedEntityId !== inspectorEntityId)
     ) {
       return null;
     }
-    const parsed = value as LocalTaskDraft;
-    const taskSeed = parsed.task;
-    const storedInspector = parsed.inspectorDirty ? parsed.inspectorDraft : null;
+    const storedInspector = parsed.inspectorDirty
+      ? migrateLegacyInspectorDraft(parsed.inspectorDraft, legacyTermination)
+      : null;
     if (
       storedInspector &&
       ((storedInspector.returnEntityId !== null &&
         !nodeIds.includes(storedInspector.returnEntityId)) ||
-        (storedInspector.kind === "TERMINATION" &&
-          storedInspector.entityId !== taskSeed.termination.id) ||
         (storedInspector.kind === "REVISION" &&
           !revisionAnchorAt(taskSeed, storedInspector.entityId)) ||
         (storedInspector.kind === "MILESTONE" &&
@@ -209,7 +228,6 @@ export function parseLocalDraft(raw: string): LocalTaskDraft | null {
     const rawNodeTimes = [
       [TASK_COMPOSER_START_ID, taskSeed.plannedStartAt],
       ...taskSeed.milestones.map((milestone) => [milestone.id, milestone.expectedCompletedAt]),
-      [taskSeed.termination.id, taskSeed.termination.plannedAt],
       ...(taskSeed.revision
         ? [
             [taskSeed.revision.markerId, taskSeed.revision.revisionAt] as const,
@@ -229,15 +247,15 @@ export function parseLocalDraft(raw: string): LocalTaskDraft | null {
       return null;
     }
     const normalizedTask = normalizeComposerSeed(taskSeed);
-    const normalizedInspectorDraft = parsed.inspectorDraft?.kind === "REVISION"
+    const normalizedInspectorDraft = storedInspector?.kind === "REVISION"
       ? {
-          ...parsed.inspectorDraft,
+          ...storedInspector,
           revision: {
-            ...parsed.inspectorDraft.revision,
-            description: parsed.inspectorDraft.revision.description ?? "",
+            ...storedInspector.revision,
+            description: storedInspector.revision.description ?? "",
           },
         }
-      : parsed.inspectorDraft;
+      : storedInspector;
     const restoredTask = parsed.inspectorDirty && normalizedInspectorDraft
       ? mergeStoredInspectorDraft(normalizedTask, normalizedInspectorDraft)
       : normalizedTask;
@@ -298,18 +316,42 @@ function mergeStoredInspectorDraft(
 
 function firstAvailableMilestoneAt(state: TaskComposerSeed) {
   const startAt = renderAtMs(state, TASK_COMPOSER_START_ID);
-  const terminalAt = renderAtMs(state, state.termination.id);
   const occupied = new Set(
     state.milestones.map((milestone) => renderAtMs(state, milestone.id)),
   );
   for (let offset = 1; offset <= occupied.size + 1; offset += 1) {
     const candidateAt = startAt + offset * 60_000;
-    if (candidateAt >= terminalAt) return null;
     if (!occupied.has(candidateAt)) {
       return isoToShanghaiDateTimeLocal(new Date(candidateAt));
     }
   }
   return null;
+}
+
+function migrateLegacyInspectorDraft(
+  draft: unknown,
+  termination: Record<string, unknown> | undefined,
+) {
+  if (!isRecord(draft) || draft.kind !== "TERMINATION") {
+    return draft as TaskComposerInspectorDraft | null;
+  }
+  if (!termination) return null;
+  return {
+    kind: "MILESTONE" as const,
+    entityId: String(termination.id),
+    milestone: {
+      id: String(termination.id),
+      goal: String(termination.name),
+      completionCriteria: String(termination.plannedOutcomeCriteria),
+      expectedCompletedAt: String(termination.plannedAt),
+      reviewRequirements: "",
+      businessDescription: String(termination.businessDescription),
+    },
+    isNew: false,
+    returnEntityId: typeof draft.returnEntityId === "string" || draft.returnEntityId === null
+      ? draft.returnEntityId
+      : null,
+  };
 }
 
 function isStoredMember(value: unknown) {

@@ -53,7 +53,7 @@ export const taskMemberRoleLabels: Record<TaskMemberRole, string> = {
 export const taskNodeTypeLabels: Record<TaskNodeType, string> = {
   MILESTONE: "里程碑",
   REVISION: "计划修订",
-  TERMINATION: "结束节点",
+  TERMINATION: "Milestone（终点）",
 };
 
 export const taskNodeStatusLabels: Record<TaskNodeStatus, string> = {

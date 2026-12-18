@@ -67,11 +67,9 @@ import {
   isLockedRevisionMilestone,
   isMilestoneTimeAvailable,
   isReadOnlyRevisionEntity,
-  localMs,
   normalizeComposerSeed,
   reconcileComposerPlanState,
   renderAtMs,
-  revisionAnchorTimes,
   resolveAnchorGroupMoveCandidate,
   sortMilestones,
 } from "@/components/project-management/task-composer-plan-state";
@@ -328,7 +326,7 @@ export function TaskComposerClient({
       return;
     }
     if (!isMilestoneTimeAvailable(state, at)) {
-      setServerError("当前没有可用的分钟级 Milestone 位置，请先调整相邻节点或 Terminal。");
+      setServerError("当前没有可用的 Milestone 位置，请先调整相邻节点。");
       return;
     }
     const milestone: TaskComposerMilestone = {
@@ -375,7 +373,7 @@ export function TaskComposerClient({
     commit((current) => {
       const remaining = current.milestones.filter((item) => !existingIds.includes(item.id));
       const nextSelection = current.selectedEntityId && existingIds.includes(current.selectedEntityId)
-        ? current.termination.id
+        ? null
         : current.selectedEntityId;
       const nodeMeta = { ...current.nodeMeta };
       existingIds.forEach((id) => delete nodeMeta[id]);
@@ -460,28 +458,6 @@ export function TaskComposerClient({
       `已将当前及之后的 ${result.movedEntityIds.length} 个可编辑节点整体推迟。`,
     );
     return result;
-  };
-
-  const moveTerminal = (plannedAt: string) => {
-    const at = localMs(plannedAt);
-    const boundary = Math.max(
-      renderAtMs(state, TASK_COMPOSER_START_ID),
-      ...state.milestones.map((milestone) => renderAtMs(state, milestone.id)),
-      ...revisionAnchorTimes(state),
-    );
-    if (!Number.isFinite(at) || at <= boundary) {
-      setServerError("Terminal 必须严格晚于 Start 和全部 Milestone。");
-      return;
-    }
-    endLiveEdit();
-    commit((current) =>
-      reconcileComposerPlanState({
-        ...current,
-        termination: { ...current.termination, plannedAt },
-        selectedEntityId: current.termination.id,
-      }),
-    );
-    clearServerIssueKeys(["termination-plannedAt"]);
   };
 
   const undo = () => {
@@ -1140,7 +1116,6 @@ export function TaskComposerClient({
           onBeginMilestone={beginMilestone}
           onConstrainAnchorMove={constrainAnchorMove}
           onMoveAnchor={moveAnchor}
-          onMoveTerminal={moveTerminal}
           onBatchDelay={batchDelay}
           onUpdateInspector={updateInspector}
           onDeleteMilestones={removeMilestones}
@@ -1369,26 +1344,11 @@ function changedInspectorIssueKeys(
         : null,
     ].filter((key): key is string => key !== null);
   }
-  if (current.kind === "TERMINATION" && next.kind === "TERMINATION") {
-    return [
-      current.termination.name !== next.termination.name ? "termination-name" : null,
-      current.termination.plannedAt !== next.termination.plannedAt
-        ? "termination-plannedAt"
-        : null,
-      current.termination.plannedOutcomeCriteria !== next.termination.plannedOutcomeCriteria
-        ? "termination-outcome"
-        : null,
-      current.termination.businessDescription !== next.termination.businessDescription
-        ? "termination-business"
-        : null,
-    ].filter((key): key is string => key !== null);
-  }
   return [];
 }
 
 function anchorIssueKey(state: TaskComposerSeed, anchorId: string) {
   if (anchorId === TASK_COMPOSER_START_ID) return "plannedStartAt";
-  if (anchorId === state.termination.id) return "termination-plannedAt";
   if (anchorId === state.revision?.markerId) return "revisionAt";
   return `expected-${anchorId}`;
 }

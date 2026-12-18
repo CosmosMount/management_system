@@ -47,7 +47,6 @@ test("Revision composer keeps precise completed instants through validation, mov
       id, goal: id, completionCriteria: "完成", reviewRequirements: "验收", businessDescription: "",
       expectedCompletedAt: index === 2 ? "2026-10-16T09:00" : `2026-10-${20 + index}T09:00`,
     })),
-    termination: { id: "terminal", name: "Terminal", plannedAt: "2026-10-18T09:00", plannedOutcomeCriteria: "完成", businessDescription: "" },
     revision: {
       markerId: "revision", reason: "提前计划", description: "说明", revisionAt: "2026-10-15T09:00",
       revisionAtInstant: "2026-10-15T01:00:00.124Z", reviewRound: 1, lockedMilestoneIds: ["A", "B"], carriedAnchors: [],

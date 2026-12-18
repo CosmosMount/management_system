@@ -405,7 +405,7 @@ export function TimelineRow({
           rowId: row.id,
           rowKind: row.kind,
           sourceId: row.sourceId,
-          atMs,
+          atMs: row.kind === "PLAN" ? atMs + scale.anchorSnapMs - 60_000 : atMs,
           snapMs: scale.anchorSnapMs,
         });
       }}

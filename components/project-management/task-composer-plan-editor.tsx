@@ -88,7 +88,6 @@ export function TaskComposerPlanEditor({
   onBeginMilestone,
   onConstrainAnchorMove,
   onMoveAnchor,
-  onMoveTerminal,
   onBatchDelay,
   onUpdateInspector,
   onDeleteMilestones,
@@ -114,7 +113,6 @@ export function TaskComposerPlanEditor({
     request: TimeCanvasAnchorMoveRequest,
     selectedEntityIds: readonly string[],
   ) => void;
-  onMoveTerminal: (at: string) => void;
   onBatchDelay: (
     entityId: string,
     targetAt: string,
@@ -170,7 +168,6 @@ export function TaskComposerPlanEditor({
             ),
           ]
         : []),
-      renderAtMs(state, state.termination.id),
     ];
     return (Math.min(...times) + Math.max(...times)) / 2;
   });
@@ -211,17 +208,6 @@ export function TaskComposerPlanEditor({
         (milestone) => renderAtMs(state, milestone.id) === quickAt.atMs,
       )
     : false;
-  const lastPlanNodeAt = Math.max(
-    renderAtMs(state, TASK_COMPOSER_START_ID),
-    ...state.milestones.map((milestone) => renderAtMs(state, milestone.id)),
-    ...(state.revision
-      ? [
-          renderAtMs(state, state.revision.markerId),
-          ...state.revision.carriedAnchors.map((anchor) => renderAtMs(state, anchor.id)),
-        ]
-      : []),
-  );
-  const canMoveTerminalAt = Boolean(quickAt && quickAt.atMs > lastPlanNodeAt);
   const editableAnchorIds = useMemo(
     () =>
       new Set(
@@ -473,7 +459,7 @@ export function TaskComposerPlanEditor({
                 size="sm"
                 variant="outline"
                 disabled={!canAddAt || state.milestones.length >= 200}
-                title={canAddAt ? undefined : "Milestone 必须严格位于 Start 与 Terminal 之间且不能同刻"}
+                title={canAddAt ? undefined : "Milestone 必须严格晚于 Start 且不能同刻"}
                 onClick={() => {
                   onBeginMilestone(quickAtLocal);
                   setQuickAt(null);
@@ -481,30 +467,12 @@ export function TaskComposerPlanEditor({
               >
                 在此添加 Milestone
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canMoveTerminalAt}
-                title={canMoveTerminalAt ? undefined : "Terminal 必须严格晚于所有其他节点"}
-                onClick={() => {
-                  onMoveTerminal(quickAtLocal);
-                  setQuickAt(null);
-                }}
-              >
-                移动 Terminal 到此处
-              </Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => setQuickAt(null)}>
                 取消
               </Button>
               {!canAddAt && (
                 <span className="w-full text-xs text-muted-foreground">
-                  此处不能添加 Milestone：节点必须严格位于 Start 与 Terminal 之间，且不能与其他节点同刻。
-                </span>
-              )}
-              {!canMoveTerminalAt && (
-                <span className="w-full text-xs text-muted-foreground">
-                  此处不能移动 Terminal：Terminal 必须严格晚于 Start 和全部 Milestone。
+                  此处不能添加 Milestone：节点必须严格晚于 Start，且不能与其他节点同刻。
                 </span>
               )}
             </div>
@@ -620,6 +588,7 @@ function buildComposerCanvasModel(
   navigationRange?: TimeCanvasRange | null,
 ): TimeCanvasModel {
   const sortedMilestones = sortMilestonesByRenderTime(state);
+  const terminalMilestoneId = sortedMilestones.at(-1)?.id;
   const hasIssue = (entityId: string) => issues.some((issue) => issue.entityId === entityId);
   const anchors = [
     {
@@ -641,7 +610,11 @@ function buildComposerCanvasModel(
       rowId: PLAN_ROW_ID,
       taskId: state.draftId,
       kind: "MILESTONE" as const,
-      status: isTemporary(state, milestone.id) ? "临时" : "草稿",
+      status: terminalMilestoneId === milestone.id
+        ? "终点"
+        : isTemporary(state, milestone.id)
+          ? "临时"
+          : "草稿",
       label: milestone.goal || "临时 Milestone",
       atMs: renderAtMs(state, milestone.id),
       sequence: index + 1,
@@ -688,23 +661,6 @@ function buildComposerCanvasModel(
           },
         ]
       : []),
-    {
-      id: state.termination.id,
-      rowId: PLAN_ROW_ID,
-      taskId: state.draftId,
-      kind: "TERMINATION" as const,
-      status: "草稿",
-      label: state.termination.name || "Terminal",
-      atMs: renderAtMs(state, state.termination.id),
-      sequence:
-        sortedMilestones.length +
-        (state.revision?.carriedAnchors.length ?? 0) +
-        (state.revision ? 2 : 1),
-      editable: true,
-      versionToken: state.termination.plannedAt,
-      tone: "VIOLET" as const,
-      visualState: hasIssue(state.termination.id) ? ("INVALID" as const) : undefined,
-    },
   ];
   const globalMarkers: TimeCanvasGlobalMarker[] = globalMarkerDtos.map((marker) => ({
     id: marker.id,
@@ -771,7 +727,9 @@ function buildComposerNavigatorNodes(
 ): TaskPlanNavigatorNode[] {
   const hasIssue = (entityId: string) =>
     issues.some((issue) => issue.entityId === entityId);
-  const milestoneNodes: TaskPlanNavigatorNode[] = sortMilestonesByRenderTime(state).map(
+  const sortedMilestones = sortMilestonesByRenderTime(state);
+  const terminalMilestoneId = sortedMilestones.at(-1)?.id;
+  const milestoneNodes: TaskPlanNavigatorNode[] = sortedMilestones.map(
     (milestone) => ({
       id: milestone.id,
       kind: "MILESTONE",
@@ -779,7 +737,9 @@ function buildComposerNavigatorNodes(
       at: isReadOnlyRevisionEntity(state, milestone.id)
         ? renderAtLocal(state, milestone.id)
         : milestone.expectedCompletedAt,
-      status: isTemporary(state, milestone.id)
+      status: terminalMilestoneId === milestone.id
+        ? "终点"
+        : isTemporary(state, milestone.id)
         ? "临时节点"
         : isReadOnlyRevisionEntity(state, milestone.id)
           ? "只读承接"
@@ -822,14 +782,6 @@ function buildComposerNavigatorNodes(
       (left, right) =>
         localMs(left.at) - localMs(right.at) || left.id.localeCompare(right.id),
     ),
-    {
-      id: state.termination.id,
-      kind: "TERMINAL",
-      label: state.termination.name || "Terminal",
-      at: state.termination.plannedAt,
-      status: "计划结束",
-      invalid: hasIssue(state.termination.id),
-    },
   ];
 }
 
@@ -856,6 +808,7 @@ function Inspector({
     return <p className="text-sm text-muted-foreground">从画布或节点列表选择一个节点进行编辑。</p>;
   }
   const readOnly = isReadOnlyRevisionEntity(state, draft.entityId);
+  const terminalMilestoneId = sortMilestonesByRenderTime(state).at(-1)?.id;
   const completedAt = state.revision?.lockedMilestoneTimes?.[draft.entityId]?.completedAt;
   const fieldError = (key: string) => issues.some((issue) => issue.key === key);
   const fieldMessages = (key: string) =>
@@ -876,13 +829,14 @@ function Inspector({
               ? "Start"
               : draft.kind === "REVISION"
                 ? draft.revision.reason || "Revision"
-              : draft.kind === "TERMINATION"
-                ? draft.termination.name || "Terminal"
                 : draft.milestone.goal || "未命名 Milestone"}
           </h2>
         </div>
         {draft.kind === "MILESTONE" && draft.isNew && (
           <Badge variant="outline" className="border-warning text-warning">临时</Badge>
+        )}
+        {draft.kind === "MILESTONE" && draft.entityId === terminalMilestoneId && (
+          <Badge variant="secondary">终点</Badge>
         )}
         {draft.kind === "MILESTONE" && !draft.isNew && issues.length > 0 && (
           <Badge variant="destructive">需修正</Badge>
@@ -1029,17 +983,19 @@ function Inspector({
               onChange={(event) => onChange({ ...draft, milestone: { ...draft.milestone, completionCriteria: event.target.value } })}
             />
           </PlanField>
-          <PlanField label="验收要求" required htmlFor={`review-${draft.entityId}`} error={fieldMessages(`review-${draft.entityId}`)}>
-            <Textarea
-              id={`review-${draft.entityId}`}
-              value={draft.milestone.reviewRequirements}
-              readOnly={readOnly}
-              maxLength={2_000}
-              aria-invalid={fieldError(`review-${draft.entityId}`)}
-              aria-describedby={fieldError(`review-${draft.entityId}`) ? `review-${draft.entityId}-error` : undefined}
-              onChange={(event) => onChange({ ...draft, milestone: { ...draft.milestone, reviewRequirements: event.target.value } })}
-            />
-          </PlanField>
+          {draft.entityId !== terminalMilestoneId && (
+            <PlanField label="验收要求" required htmlFor={`review-${draft.entityId}`} error={fieldMessages(`review-${draft.entityId}`)}>
+              <Textarea
+                id={`review-${draft.entityId}`}
+                value={draft.milestone.reviewRequirements}
+                readOnly={readOnly}
+                maxLength={2_000}
+                aria-invalid={fieldError(`review-${draft.entityId}`)}
+                aria-describedby={fieldError(`review-${draft.entityId}`) ? `review-${draft.entityId}-error` : undefined}
+                onChange={(event) => onChange({ ...draft, milestone: { ...draft.milestone, reviewRequirements: event.target.value } })}
+              />
+            </PlanField>
+          )}
           <PlanField label="业务说明" htmlFor={`business-${draft.entityId}`} error={fieldMessages(`business-${draft.entityId}`)}>
             <Textarea
               id={`business-${draft.entityId}`}
@@ -1049,51 +1005,6 @@ function Inspector({
               aria-invalid={fieldError(`business-${draft.entityId}`)}
               aria-describedby={fieldError(`business-${draft.entityId}`) ? `business-${draft.entityId}-error` : undefined}
               onChange={(event) => onChange({ ...draft, milestone: { ...draft.milestone, businessDescription: event.target.value } })}
-            />
-          </PlanField>
-        </>
-      )}
-
-      {draft.kind === "TERMINATION" && (
-        <>
-          <PlanField label="Terminal 名称" required htmlFor="termination-name" error={fieldMessages("termination-name")}>
-            <Input
-              id="termination-name"
-              value={draft.termination.name}
-              maxLength={200}
-              aria-invalid={fieldError("termination-name")}
-              aria-describedby={fieldError("termination-name") ? "termination-name-error" : undefined}
-              onChange={(event) => onChange({ ...draft, termination: { ...draft.termination, name: event.target.value } })}
-            />
-          </PlanField>
-          <PlanField label="计划结束时间" required htmlFor="termination-plannedAt" error={fieldMessages("termination-plannedAt")}>
-            <Input
-              id="termination-plannedAt"
-              type="datetime-local"
-              value={draft.termination.plannedAt}
-              aria-invalid={fieldError("termination-plannedAt")}
-              aria-describedby={fieldError("termination-plannedAt") ? "termination-plannedAt-error" : undefined}
-              onChange={(event) => onChange({ ...draft, termination: { ...draft.termination, plannedAt: event.target.value } })}
-            />
-          </PlanField>
-          <PlanField label="结束条件" required htmlFor="termination-outcome" error={fieldMessages("termination-outcome")}>
-            <Textarea
-              id="termination-outcome"
-              value={draft.termination.plannedOutcomeCriteria}
-              maxLength={2_000}
-              aria-invalid={fieldError("termination-outcome")}
-              aria-describedby={fieldError("termination-outcome") ? "termination-outcome-error" : undefined}
-              onChange={(event) => onChange({ ...draft, termination: { ...draft.termination, plannedOutcomeCriteria: event.target.value } })}
-            />
-          </PlanField>
-          <PlanField label="业务说明" htmlFor="termination-business" error={fieldMessages("termination-business")}>
-            <Textarea
-              id="termination-business"
-              value={draft.termination.businessDescription}
-              maxLength={2_000}
-              aria-invalid={fieldError("termination-business")}
-              aria-describedby={fieldError("termination-business") ? "termination-business-error" : undefined}
-              onChange={(event) => onChange({ ...draft, termination: { ...draft.termination, businessDescription: event.target.value } })}
             />
           </PlanField>
         </>
@@ -1125,19 +1036,15 @@ function PlanField({ label, required = false, htmlFor, error, children }: { labe
 
 function suggestMilestoneAt(state: TaskComposerSeed) {
   const startMs = renderAtMs(state, TASK_COMPOSER_START_ID);
-  const terminalMs = renderAtMs(state, state.termination.id);
   const lastMs = state.milestones.length > 0
     ? Math.max(...state.milestones.map((milestone) => renderAtMs(state, milestone.id)))
     : startMs;
-  const preferred = lastMs + 7 * DAY_MS;
-  const fallback = lastMs + Math.max(60_000, Math.floor((terminalMs - lastMs) / 2));
-  return isoToShanghaiDateTimeLocal(new Date(preferred < terminalMs ? preferred : fallback));
+  return isoToShanghaiDateTimeLocal(new Date(lastMs + 7 * DAY_MS));
 }
 
 function isStrictlyInsidePlan(state: TaskComposerSeed, atMs: number) {
   return (
-    atMs > renderAtMs(state, TASK_COMPOSER_START_ID) &&
-    atMs < renderAtMs(state, state.termination.id)
+    atMs > renderAtMs(state, TASK_COMPOSER_START_ID)
   );
 }
 

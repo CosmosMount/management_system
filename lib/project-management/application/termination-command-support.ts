@@ -41,7 +41,7 @@ export async function assertTerminationRequestStateTx(
     termination.node.status !== "PENDING" &&
     termination.node.status !== "ACTIVE"
   ) {
-    throw stateConflictError("当前 Terminal 状态不能提交结束审批");
+    throw stateConflictError("当前终点状态不能提交结束审批");
   }
   const currentPlan = await loadCurrentPlanEntriesTx(tx, task);
   assertLegacyCurrentPlanUsableAsRepairBase(currentPlan);
@@ -49,7 +49,7 @@ export async function assertTerminationRequestStateTx(
     (entry) => entry.nodeId === termination.nodeId,
   );
   if (terminationEntryIndex !== currentPlan.nodes.length - 1) {
-    throw stateConflictError("结束节点必须是当前计划最后一个节点");
+    throw stateConflictError("终点必须是当前计划最后一个节点");
   }
   if (outcome === "SUCCESS") {
     const unfinishedMilestone = currentPlan.nodes.find(
@@ -76,5 +76,5 @@ export async function loadTerminationForMutationTx(
 }
 
 export function terminationDisplayName(name: string) {
-  return name === "Terminal" ? "结束节点" : `结束节点「${name}」`;
+  return name === "Terminal" ? "终点" : `终点「${name}」`;
 }

@@ -91,7 +91,7 @@ export default async function ProgressTaskNewPage({
     <>
       <PageCommandBar
         title="新建 Task"
-        description="在一个工作台内编排元数据、成员、Milestone 与 Terminal；创建后再安排人员投入。"
+        description="在一个工作台内编排元数据、成员和 Milestone；创建后再安排人员投入。"
       />
       <TaskComposerClient
         accountId={actor.accountId}
@@ -137,27 +137,41 @@ function createSeed({
   projectId: string | null;
 }): TaskComposerSeed {
   const now = new Date();
-  const shanghaiToday = isoToShanghaiDateTimeLocal(now).slice(0, 10);
-  const defaultStartLocal = addDaysLocal(`${shanghaiToday}T09:00`, 1);
+  const plannedStartAt = isoToShanghaiDateTimeLocal(now);
+  const defaultTerminalAt = `${addDaysLocal(`${plannedStartAt.slice(0, 10)}T00:00`, 14).slice(0, 10)}T23:59`;
   const templateMilestones = template?.currentPlan.nodes
     .filter((entry) => entry.type === "MILESTONE" && entry.milestone)
     .map((entry) => ({
       id: `draft-node-${randomUUID()}`,
       goal: entry.milestone?.goal ?? "",
       completionCriteria: entry.milestone?.completionCriteria ?? "",
-      expectedCompletedAt: isoToShanghaiDateTimeLocal(
-        entry.milestone?.expectedCompletedAt ?? `${defaultStartLocal}:00+08:00`,
-      ),
+      expectedCompletedAt: isoToShanghaiDateTimeLocal(entry.milestone!.expectedCompletedAt),
       reviewRequirements: entry.milestone?.reviewRequirements ?? "",
       businessDescription: entry.businessDescription,
     }));
   const templateTermination = template?.currentPlan.nodes.find(
     (entry) => entry.type === "TERMINATION" && entry.termination,
   );
-  const plannedStartAt = template?.currentPlan.plannedStartAt
-    ? isoToShanghaiDateTimeLocal(template.currentPlan.plannedStartAt)
-    : defaultStartLocal;
-  const milestones = templateMilestones ?? [];
+  const milestones = [
+    ...(templateMilestones ?? []),
+    templateTermination?.termination
+      ? {
+          id: `draft-node-${randomUUID()}`,
+          goal: templateTermination.termination.name,
+          completionCriteria: templateTermination.termination.plannedOutcomeCriteria,
+          expectedCompletedAt: isoToShanghaiDateTimeLocal(templateTermination.termination.plannedAt),
+          reviewRequirements: "",
+          businessDescription: templateTermination.businessDescription,
+        }
+      : {
+          id: `draft-node-${randomUUID()}`,
+          goal: "",
+          completionCriteria: "",
+          expectedCompletedAt: defaultTerminalAt,
+          reviewRequirements: "",
+          businessDescription: "",
+        },
+  ];
   const templateMembers = normalizeTemplateMembers(template?.members ?? []);
 
   return {
@@ -173,16 +187,6 @@ function createSeed({
     members: templateMembers,
     plannedStartAt,
     milestones,
-    termination: {
-      id: `draft-termination-${randomUUID()}`,
-      name: templateTermination?.termination?.name ?? "Terminal",
-      plannedAt: templateTermination?.termination
-        ? isoToShanghaiDateTimeLocal(templateTermination.termination.plannedAt)
-        : addDaysLocal(plannedStartAt, 14),
-      plannedOutcomeCriteria:
-        templateTermination?.termination?.plannedOutcomeCriteria ?? "",
-      businessDescription: templateTermination?.businessDescription ?? "",
-    },
     selectedEntityId: TASK_COMPOSER_START_ID,
   };
 }
