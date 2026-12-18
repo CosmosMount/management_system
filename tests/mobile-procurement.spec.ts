@@ -120,6 +120,13 @@ test("手机报销明细可增删和校验，文件与输入随屏宽保留，�
     await page.getByRole("button", { name: "上传凭证", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "上传报销凭证", exact: true });
     await dialog.getByLabel("物品名称", { exact: true }).fill("手机报销物品");
+    await dialog.getByLabel("数量", { exact: true }).fill("3");
+    await dialog.getByLabel("单价", { exact: true }).fill("12.5");
+    await expect(dialog.getByLabel("行总价", { exact: true })).toHaveValue("37.5");
+    await dialog.getByLabel("行总价", { exact: true }).fill("50");
+    await expect(dialog.getByLabel("数量", { exact: true })).toHaveValue("4");
+    await dialog.getByLabel("数量", { exact: true }).fill("5");
+    await expect(dialog.getByLabel("单价", { exact: true })).toHaveValue("10");
     await dialog.getByRole("button", { name: "添加一行", exact: true }).click();
     await expect(dialog.getByLabel("物品名称", { exact: true })).toHaveCount(2);
     await dialog.getByRole("button", { name: "删除「该行」", exact: true }).click();
@@ -170,6 +177,39 @@ test("手机报销明细可增删和校验，文件与输入随屏宽保留，�
     await expectHealthyPage(page);
     await page.screenshot({ path: testInfo.outputPath("procurement-summary-360.png"), animations: "disabled" });
     expect(errors).toEqual([]);
+  } finally {
+    await prisma.purchaseOrder.deleteMany({ where: { id: order.id } });
+  }
+});
+
+
+test("采购明细支持三种金额组合并保存计算结果", async ({ page, context, baseURL }) => {
+  const { user, order } = await createFixture("DRAFT");
+  try {
+    await loginAsTestUser(context, baseURL, user);
+    await page.goto(`/procurement/${order.id}/edit`, { waitUntil: "networkidle" });
+    const quantity = page.getByLabel("数量", { exact: true });
+    const unitPrice = page.getByLabel("单价", { exact: true });
+    const total = page.getByLabel("行总价", { exact: true });
+    for (const width of [1440, 393, 360]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 1000 : 851 });
+      await quantity.fill("3");
+      await expect(quantity).toHaveValue("3");
+      await unitPrice.fill("12.5");
+      await expect(total).toHaveValue("37.5");
+      await total.fill("50");
+      await expect(quantity).toHaveValue("4");
+      await quantity.fill("5");
+      await expect(unitPrice).toHaveValue("10");
+      await expectWithinViewport(page, unitPrice);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    await page.getByRole("button", { name: "保存草稿", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/procurement/${order.id}$`));
+    const saved = await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: order.id }, include: { items: true } });
+    expect(saved.items[0]).toMatchObject({ quantity: 5, unitPrice: 10 });
+    expect(saved.totalPrice).toBe(50);
+    await expectHealthyPage(page);
   } finally {
     await prisma.purchaseOrder.deleteMany({ where: { id: order.id } });
   }

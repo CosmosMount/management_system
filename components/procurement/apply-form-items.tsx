@@ -1,5 +1,7 @@
 "use client";
 
+import { usePurchaseLineCalculation } from "@/components/use-purchase-line-calculation";
+import type { PurchaseAmountField } from "@/lib/purchase-line-calculation";
 import type { Dispatch, SetStateAction } from "react";
 import {
   Controller,
@@ -75,6 +77,13 @@ export function ApplyFormItems({
   onItemKindChange: (index: number, kind: PurchaseItemKind) => void;
   onOpenImport: () => void;
 }) {
+  const amounts = usePurchaseLineCalculation();
+  function changeAmount(index: number, field: PurchaseAmountField, value: number) {
+    const item = form.getValues(`items.${index}`);
+    const next = amounts.change(fields[index].id, item.quantity, item.lineTotal, field, value);
+    form.setValue(`items.${index}.quantity`, next.quantity, { shouldDirty: true, shouldValidate: true });
+    form.setValue(`items.${index}.lineTotal`, next.lineTotal, { shouldDirty: true, shouldValidate: true });
+  }
   const totalPrice = items.reduce(
     (sum, item) => sum + (Number(item.lineTotal) || 0),
     0,
@@ -374,6 +383,12 @@ export function ApplyFormItems({
               ) : null}
 
               <div className="space-y-2">
+                <Label htmlFor={`${itemPrefix}-unit-price`}>单价</Label>
+                <Input id={`${itemPrefix}-unit-price`} type="number" min={0} step="any"
+                  value={Number.isFinite(amounts.unitPrice(field.id, items[index]?.quantity, items[index]?.lineTotal)) ? amounts.unitPrice(field.id, items[index]?.quantity, items[index]?.lineTotal) : ""}
+                  onChange={(event) => changeAmount(index, "unitPrice", event.target.valueAsNumber)} />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor={`${itemPrefix}-quantity`}>数量</Label>
                 <Input
                   id={`${itemPrefix}-quantity`}
@@ -382,6 +397,7 @@ export function ApplyFormItems({
                   aria-invalid={Boolean(itemErrors?.quantity)}
                   aria-describedby={itemErrors?.quantity ? `${itemPrefix}-quantity-error` : undefined}
                   {...form.register(`items.${index}.quantity`, { valueAsNumber: true })}
+                  onChange={(event) => changeAmount(index, "quantity", event.target.valueAsNumber)}
                 />
                 {itemErrors?.quantity && (
                   <p id={`${itemPrefix}-quantity-error`} className="text-sm text-destructive" role="alert">
@@ -399,6 +415,7 @@ export function ApplyFormItems({
                   aria-invalid={Boolean(itemErrors?.lineTotal)}
                   aria-describedby={itemErrors?.lineTotal ? `${itemPrefix}-line-total-error` : undefined}
                   {...form.register(`items.${index}.lineTotal`, { valueAsNumber: true })}
+                  onChange={(event) => changeAmount(index, "lineTotal", event.target.valueAsNumber)}
                 />
                 {itemErrors?.lineTotal && (
                   <p id={`${itemPrefix}-line-total-error`} className="text-sm text-destructive" role="alert">
@@ -406,16 +423,7 @@ export function ApplyFormItems({
                   </p>
                 )}
               </div>
-              <div className="col-span-2 space-y-2 sm:col-span-6">
-                <p className="text-sm text-muted-foreground">
-                  单价（自动计算）：¥
-                  {(() => {
-                    const quantity = Number(items[index]?.quantity) || 0;
-                    const lineTotal = Number(items[index]?.lineTotal) || 0;
-                    return quantity > 0 ? (lineTotal / quantity).toFixed(2) : "0.00";
-                  })()}
-                </p>
-              </div>
+              <p className="col-span-2 text-sm text-muted-foreground sm:col-span-6">填写任意两项自动计算第三项，以最近修改的两项为准；数量须为正整数。</p>
               <div className="col-span-2 flex items-end sm:col-span-6">
                 <Button
                   type="button"

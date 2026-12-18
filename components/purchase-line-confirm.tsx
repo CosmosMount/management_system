@@ -1,5 +1,7 @@
 "use client";
 
+import { usePurchaseLineCalculation } from "@/components/use-purchase-line-calculation";
+import type { PurchaseAmountField } from "@/lib/purchase-line-calculation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
@@ -133,6 +135,7 @@ export function PurchaseLineConfirm({
   errors = {},
   onFieldChange,
 }: Props) {
+  const amounts = usePurchaseLineCalculation();
   const [lines, setLines] = useState<EditableLine[]>(() =>
     toEditableLines(items),
   );
@@ -190,6 +193,11 @@ export function PurchaseLineConfirm({
     }
   }
 
+  function changeAmount(row: EditableLine, field: PurchaseAmountField, value: number) {
+    const next = amounts.change(row.id, row.quantity, row.lineTotal, field, value);
+    patchLine(row.id, { quantity: next.quantity, lineTotal: next.lineTotal });
+  }
+
   function addLine() {
     if (!canAdd) return;
     setLines((prev) => [...prev, createNewLine()]);
@@ -242,9 +250,9 @@ export function PurchaseLineConfirm({
             <TableRow>
               <TableHead>物品</TableHead>
               <TableHead>规格</TableHead>
+              <TableHead className="text-right">单价</TableHead>
               <TableHead className="text-right">数量</TableHead>
               <TableHead className="text-right">行总价</TableHead>
-              <TableHead className="text-right">单价</TableHead>
               {showPhotoUpload && <TableHead>实物照片（可多行共用）</TableHead>}
               {allowRowEdit && editable ? <TableHead className="w-12" /> : null}
             </TableRow>
@@ -295,6 +303,12 @@ export function PurchaseLineConfirm({
                     row.spec
                   )}
                 </TableCell>
+                <TableCell data-label="单价" className="text-right text-muted-foreground">
+                  {editable ? <Input type="number" min={0} step="any" aria-label="单价"
+                    className="ml-auto h-8 w-28 text-right"
+                    value={Number.isFinite(amounts.unitPrice(row.id, row.quantity, row.lineTotal)) ? amounts.unitPrice(row.id, row.quantity, row.lineTotal) : ""}
+                    onChange={(event) => changeAmount(row, "unitPrice", event.target.valueAsNumber)} /> : `¥${row.unitPrice.toFixed(2)}`}
+                </TableCell>
                 <TableCell data-label="数量" className="text-right">
                   {editable ? (
                     <div>
@@ -305,17 +319,10 @@ export function PurchaseLineConfirm({
                         className="ml-auto h-8 w-20 text-right"
                         id={`purchase-line-${row.id}-quantity`}
                         aria-label="数量"
-                        value={row.quantity}
+                        value={Number.isFinite(row.quantity) ? row.quantity : ""}
                         aria-invalid={Boolean(errors[row.id]?.quantity)}
                         aria-describedby={errors[row.id]?.quantity ? `purchase-line-${row.id}-quantity-error` : undefined}
-                        onChange={(e) =>
-                          patchLine(row.id, {
-                            quantity: Math.max(
-                              1,
-                              Math.floor(Number(e.target.value) || 1),
-                            ),
-                          })
-                        }
+                        onChange={(event) => changeAmount(row, "quantity", event.target.valueAsNumber)}
                       />
                       <FieldError id={`purchase-line-${row.id}-quantity-error`} messages={errors[row.id]?.quantity} className="mt-1 text-left" />
                     </div>
@@ -331,19 +338,12 @@ export function PurchaseLineConfirm({
                       step="0.01"
                       className="ml-auto h-8 w-28 text-right"
                       aria-label="行总价"
-                      value={row.lineTotal}
-                      onChange={(e) =>
-                        patchLine(row.id, {
-                          lineTotal: Number(e.target.value),
-                        })
-                      }
+                      value={Number.isFinite(row.lineTotal) ? row.lineTotal : ""}
+                      onChange={(event) => changeAmount(row, "lineTotal", event.target.valueAsNumber)}
                     />
                   ) : (
                     `¥${row.lineTotal.toFixed(2)}`
                   )}
-                </TableCell>
-                <TableCell data-label="单价" className="text-right text-muted-foreground">
-                  ¥{row.unitPrice.toFixed(2)}
                 </TableCell>
                 {showPhotoUpload && (
                   <TableCell data-wide data-label="实物照片（可多行共用）">
