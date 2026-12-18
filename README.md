@@ -500,8 +500,8 @@ npm run dev
 ```env
 NEXT_PUBLIC_APP_URL="https://pnx.demonmaster.cn"
 LAN_HOST=10.4.150.222
-ALLOWED_DEV_ORIGINS=pnx.demonmaster.cn,10.4.150.222,localhost,127.0.0.1
-APP_ALLOWED_ORIGINS="https://pnx.demonmaster.cn,http://10.4.150.222:3000,http://localhost:3000,http://127.0.0.1:3000"
+ALLOWED_DEV_ORIGINS=pnx.demonmaster.cn,10.4.150.222,localhost,127.0.0.1,management.hkustgzpnx.com
+APP_ALLOWED_ORIGINS="https://pnx.demonmaster.cn,http://10.4.150.222:3000,http://localhost:3000,http://127.0.0.1:3000,https://management.hkustgzpnx.com"
 ```
 
 ### 3. 飞书后台
@@ -512,6 +512,7 @@ APP_ALLOWED_ORIGINS="https://pnx.demonmaster.cn,http://10.4.150.222:3000,http://
 https://pnx.demonmaster.cn/api/auth/callback/feishu
 http://10.4.150.222:3000/api/auth/callback/feishu
 http://localhost:3000/api/auth/callback/feishu
+https://management.hkustgzpnx.com/api/auth/callback/feishu
 ```
 
 ### 4. 重启 dev server
