@@ -49,7 +49,7 @@ export default async function EditOrderPage({ params }: Props) {
   return (
     <>
       <EditDraftHeader orderNo={order.orderNo} />
-      <ProcurementPageLayout className="mx-0 max-w-4xl space-y-3">
+      <ProcurementPageLayout className="max-w-4xl space-y-3">
         {order.rejectionReason ? (
           <OrderRejectionNotice
             reason={order.rejectionReason}

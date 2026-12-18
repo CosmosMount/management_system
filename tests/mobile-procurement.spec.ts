@@ -92,9 +92,15 @@ test("采购订单在桌面和手机保留完整动作，调整屏宽后可保�
       await expect(page.getByLabel("行总价", { exact: true })).toHaveValue("260");
       await expectWithinViewport(page, page.getByLabel("物品名称", { exact: true }));
       await expectHealthyPage(page);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: testInfo.outputPath(`procurement-draft-${width}.png`), fullPage: true, animations: "disabled" });
+      const marginDifference = await page.getByRole("main").evaluate((main) => {
+        const content = main.getBoundingClientRect();
+        const form = main.querySelector("form")!.getBoundingClientRect();
+        return Math.abs((form.left - content.left) - (content.right - form.right));
+      });
+      expect(marginDifference, `${width}px 下编辑表单应在主内容区居中`).toBeLessThanOrEqual(1);
     }
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: testInfo.outputPath("procurement-draft-360.png"), fullPage: true, animations: "disabled" });
     await page.getByRole("button", { name: "保存草稿", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/procurement/${order.id}$`));
     await expect.poll(async () => {
