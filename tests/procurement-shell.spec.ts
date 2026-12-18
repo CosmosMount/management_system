@@ -28,7 +28,7 @@ test.describe("采购管理侧栏", { tag: "@smoke" }, () => {
         orderNo: `PW-SHELL-${testInfo.project.name}-${Date.now()}`,
         initiatorId: adminUser.id,
         initiatorName: "Playwright 管理员",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         totalPrice: 12.5,
         status: "DRAFT",

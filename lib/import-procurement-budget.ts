@@ -253,13 +253,13 @@ export function downloadBudgetPoolTemplate() {
   const rows = [
     {
       项目: "第一版整车",
-      兵种组: "英雄",
+      兵种组: "重装",
       预算: 20000,
       周期: DEFAULT_BUDGET_PERIOD,
     },
     {
       项目: "减重与重画",
-      兵种组: "英雄",
+      兵种组: "重装",
       预算: 15000,
       周期: DEFAULT_BUDGET_PERIOD,
     },

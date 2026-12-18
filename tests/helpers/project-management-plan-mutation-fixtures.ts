@@ -73,7 +73,7 @@ export async function invokeMutationAction(
       ...planInput,
       title: `S2 mutation ${name}`,
       description: "unified mutation matrix",
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       priority: "HIGH",
       relatedTaskId: null,
@@ -87,7 +87,7 @@ export async function invokeMutationAction(
       metadata: {
         title: `S2 mutation ${name}`,
         description: "mutation matrix",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         priority: "HIGH",
         relatedTaskId: null,
@@ -146,7 +146,7 @@ export async function updateDraftMetadataThroughCurrentInterface(
     expectedLockVersion: number;
     title: string;
     description: string;
-    team: "英雄" | "工程";
+    team: "重装" | "哨兵";
     techGroup: "电控" | "机械";
     priority: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
     relatedTaskId: string | null;
@@ -167,7 +167,7 @@ export function updateActiveMetadataThroughCurrentInterface(
     expectedLockVersion: number;
     title: string;
     description: string;
-    team: "英雄" | "工程";
+    team: "重装" | "哨兵";
     techGroup: "电控" | "机械";
     priority: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
     relatedTaskId: string | null;
@@ -318,7 +318,7 @@ export async function createDraft(input: {
   owner: AccountPerson;
   reviewer: AccountPerson;
   title?: string;
-  team?: "英雄" | "工程";
+  team?: "重装" | "哨兵";
   techGroup?: "电控" | "机械";
   extraMembers?: Array<{ personId: string; role: TaskMemberRole }>;
 }) {
@@ -340,7 +340,7 @@ export function taskDraftInput(input: {
   ownerPersonId: string;
   reviewerPersonId: string;
   title?: string;
-  team?: "英雄" | "工程";
+  team?: "重装" | "哨兵";
   techGroup?: "电控" | "机械";
   relatedTaskId?: string | null;
   extraMembers?: Array<{ personId: string; role: TaskMemberRole }>;
@@ -348,7 +348,7 @@ export function taskDraftInput(input: {
   return {
     title: input.title ?? `S2 Task ${randomUUID()}`,
     description: "S2 plan mutations regression",
-    team: input.team ?? "英雄",
+    team: input.team ?? "重装",
     techGroup: input.techGroup ?? "电控",
     priority: "HIGH" as const,
     members: [

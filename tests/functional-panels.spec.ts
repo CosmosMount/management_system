@@ -156,7 +156,7 @@ test.describe("普通用户主功能面板", () => {
     await expect(summaryTeamFilter).toBeFocused();
     await expect(page.getByRole("alert").filter({ hasText: "请先选择要导出的车组" })).toBeVisible();
     await summaryTeamFilter.click();
-    await page.getByRole("option", { name: "英雄", exact: true }).click();
+    await page.getByRole("option", { name: "重装", exact: true }).click();
     await expect(summaryTeamFilter).not.toHaveAttribute("aria-invalid", "true");
     await expectHealthyPage(page);
 
@@ -768,7 +768,7 @@ test.describe("管理员面板", () => {
           assignmentId: `legacy-assignment-${Date.now()}`,
           accountId: target.accountId!,
           role: "GROUP_LEADER",
-          team: "英雄",
+          team: "重装",
           techGroup: "",
           createdAt: "2025-01-02T03:04:05.000Z",
           revokedAt: archivedAt,
@@ -788,7 +788,7 @@ test.describe("管理员面板", () => {
     const historyDialog = page.getByTestId("account-history-dialog");
     await expect(historyDialog).toBeVisible();
     await expect(historyDialog.getByText("项目管理员").first()).toBeVisible();
-    await expect(historyDialog.getByText("旧组长 · 英雄").first()).toBeVisible();
+    await expect(historyDialog.getByText("旧组长 · 重装").first()).toBeVisible();
     await expect(historyDialog.getByText(/已于 .* 归档/).first()).toBeVisible();
     await expect(historyDialog.getByText(/归档旧项目角色 · 系统迁移/).first()).toBeVisible();
     await expect(historyDialog.getByText(/数据迁移/).first()).toBeVisible();
@@ -821,7 +821,7 @@ test.describe("管理员面板", () => {
           create: {
             openId,
             role: "TEAM_ADMIN",
-            team: "英雄",
+            team: "重装",
             techGroup: "",
           },
         },
@@ -847,7 +847,7 @@ test.describe("管理员面板", () => {
         }),
       ).resolves.toEqual({
         person: { status: "INACTIVE" },
-        reimbursementRoles: [{ role: "TEAM_ADMIN", team: "英雄" }],
+        reimbursementRoles: [{ role: "TEAM_ADMIN", team: "重装" }],
       });
       await expectHealthyPage(page);
     } finally {
@@ -919,10 +919,10 @@ test.describe("管理员面板", () => {
   test("账号筛选组合与空结果保持服务端 URL 状态", async ({ page }) => {
     await page.goto("/admin/accounts", { waitUntil: "networkidle" });
     await page.getByLabel("角色类型").selectOption("TEAM_ADMIN");
-    await page.getByLabel("车组", { exact: true }).selectOption("英雄");
+    await page.getByLabel("车组", { exact: true }).selectOption("重装");
     await page.getByRole("button", { name: "筛选" }).click();
     await expect(page).toHaveURL(/role=TEAM_ADMIN/);
-    await expect(page).toHaveURL(/team=%E8%8B%B1%E9%9B%84/);
+    await expect(page).toHaveURL(new RegExp(`team=${encodeURIComponent("重装")}`));
     await expect(page.getByTestId("accounts-and-roles-card")).toContainText(
       "Playwright 管理员",
     );
@@ -944,9 +944,9 @@ test.describe("管理员面板", () => {
     if (!target.accountId) throw new Error("职责矩阵测试账号缺少统一账号");
 
     const financePicker = page.getByRole("combobox", {
-      name: "为工程选择报销车组组长",
+      name: "为哨兵选择报销车组组长",
     });
-    const addFinanceButton = page.getByRole("button", { name: "添加工程报销车组组长" });
+    const addFinanceButton = page.getByRole("button", { name: "添加哨兵报销车组组长" });
     await expect(financePicker).not.toHaveAttribute("aria-invalid", "true");
     await addFinanceButton.click();
     await expect(financePicker).toHaveAttribute("aria-invalid", "true");
@@ -960,7 +960,7 @@ test.describe("管理员面板", () => {
     await addFinanceButton.click();
     await expect(
       page.getByRole("button", {
-        name: "移除 李棋轩 的 报销车组组长 · 工程",
+        name: "移除 李棋轩 的 报销车组组长 · 哨兵",
         exact: true,
       }),
     ).toBeVisible();
@@ -970,7 +970,7 @@ test.describe("管理员面板", () => {
           where: {
             accountId: target.accountId,
             role: "TEAM_ADMIN",
-            team: "工程",
+            team: "哨兵",
             techGroup: "",
             revokedAt: null,
           },
@@ -982,7 +982,7 @@ test.describe("管理员面板", () => {
       where: {
         accountId: target.accountId,
         role: "TEAM_ADMIN",
-        team: "工程",
+        team: "哨兵",
         revokedAt: null,
       },
       select: { id: true },
@@ -997,7 +997,7 @@ test.describe("管理员面板", () => {
 
     await page
       .getByRole("button", {
-        name: "移除 李棋轩 的 报销车组组长 · 工程",
+        name: "移除 李棋轩 的 报销车组组长 · 哨兵",
         exact: true,
       })
       .click();
@@ -1011,7 +1011,7 @@ test.describe("管理员面板", () => {
       .toEqual({ revokedAt: expect.any(Date) });
     await expect(
       page.getByRole("button", {
-        name: "移除 李棋轩 的 报销车组组长 · 工程",
+        name: "移除 李棋轩 的 报销车组组长 · 哨兵",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -1080,7 +1080,7 @@ test.describe("管理员面板", () => {
     const visibleAccountList = (accountsCard.getByRole("table"));
     await visibleAccountList.getByRole("button", { name: "查看记录" }).click();
     const historyDialog = page.getByTestId("account-history-dialog");
-    await expect(historyDialog.getByText("报销车组组长 · 工程").first()).toBeVisible();
+    await expect(historyDialog.getByText("报销车组组长 · 哨兵").first()).toBeVisible();
     await expect(historyDialog.getByText(/授予报销角色/).first()).toBeVisible();
     await expect(historyDialog.getByText(/撤销报销角色/).first()).toBeVisible();
     await expect(page.getByText("项目访问状态")).toHaveCount(0);

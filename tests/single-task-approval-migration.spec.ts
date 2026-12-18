@@ -45,7 +45,7 @@ test("single Task approval migration withdraws pending Milestone and Revision wi
   const created = await createTaskDraft(actor, {
     title: `单一审批迁移 Task ${randomUUID()}`,
     description: "同时构造 Milestone 与 Revision 待审批",
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     priority: "HIGH",
     members: [{ personId: owner.personId, role: "OWNER" }],

@@ -104,7 +104,7 @@ for (const mode of ["CREATE", "CREATE_REVISION"] as const) {
         await inspector.getByLabel("预期完成时间").fill(middle);
       } else {
         const draft = await createTaskDraft(actor(owner), {
-          title: `修订视图回归 ${randomUUID()}`, description: "隔离测试", team: "英雄", techGroup: "电控", priority: "MEDIUM",
+          title: `修订视图回归 ${randomUUID()}`, description: "隔离测试", team: "重装", techGroup: "电控", priority: "MEDIUM",
           members: [{ personId: owner.person.id, role: "OWNER" }],
           plannedStartAt: shanghaiDateTimeLocalToIso(start),
           milestones: [{ goal: milestoneName, completionCriteria: "完成条件", reviewRequirements: "验收要求", businessDescription: "", expectedCompletedAt: shanghaiDateTimeLocalToIso(middle) }],

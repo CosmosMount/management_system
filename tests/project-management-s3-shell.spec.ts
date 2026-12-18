@@ -308,7 +308,7 @@ async function createShellFixture(requestedTitle?: string) {
     {
       title: taskTitle,
       description: "S3 Shell 长标题与路由归属测试",
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       priority: "MEDIUM",
       members: [{ personId: account.person.id, role: "OWNER" }],

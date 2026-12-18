@@ -264,7 +264,7 @@ test("全量通讯录同步停用已离职成员并恢复重新在职成员", as
             create: {
               openId: departedOpenId,
               role: "TEAM_ADMIN",
-              team: "英雄",
+              team: "重装",
               techGroup: "",
             },
           },

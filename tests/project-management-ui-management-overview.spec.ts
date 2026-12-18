@@ -183,7 +183,7 @@ test("dense workbench keeps all participating tasks in a table and retains compa
     await createTask({
       ownerAccountId: user.account.id,
       title: `紧凑任务${index}${"很长的任务标题".repeat(24)}`,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       members: [{ personId: user.person.id, role: "OWNER" }],
     });

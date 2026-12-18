@@ -4117,7 +4117,7 @@ function taskDraftInput({
   return {
     title: `生命周期 Task ${randomUUID()}`,
     description: "服务端生命周期测试",
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     priority: "HIGH",
     members: [

@@ -31,7 +31,7 @@ test("预算文件混有无效行时保留错误并原子写入有效行", async
   const period = `partial-${testInfo.project.name}-${suffix}`;
   const sheet = XLSX.utils.aoa_to_sheet([
     ["项目", "车组", "技术组", "预算", "周期"],
-    ["有效预算", "英雄", "机械", 200, period],
+    ["有效预算", "重装", "机械", 200, period],
     ["错误预算", "不存在车组", "机械", 300, period],
   ]);
   const workbook = XLSX.utils.book_new();
@@ -65,7 +65,7 @@ test("追加兵种组预算时规范行覆盖同项目旧技术方向且不重�
     await prisma.procurementBudgetPool.create({
       data: {
         description: "第一版整车",
-        team: "英雄",
+        team: "重装",
         techGroup: "机械",
         period,
         budgetAmount: 100,
@@ -76,7 +76,7 @@ test("追加兵种组预算时规范行覆盖同项目旧技术方向且不重�
         [
           {
             description: "第一版整车",
-            team: "英雄",
+            team: "重装",
             techGroup: "旧调用方也会被规范化",
             period,
             budgetAmount: 120,
@@ -88,7 +88,7 @@ test("追加兵种组预算时规范行覆盖同项目旧技术方向且不重�
 
     await expect(listBudgetPoolViews(period)).resolves.toMatchObject([
       {
-        team: "英雄",
+        team: "重装",
         projects: ["第一版整车"],
         budgetAmount: 120,
       },
@@ -117,7 +117,7 @@ test("预算覆盖导入中途失败时保留原周期数据", async ({}, testIn
   await prisma.procurementBudgetPool.create({
     data: {
       description: "原预算",
-      team: "英雄",
+      team: "重装",
       techGroup: "机械",
       period,
       budgetAmount: 100,
@@ -145,14 +145,14 @@ test("预算覆盖导入中途失败时保留原周期数据", async ({}, testIn
         [
           {
             description: "新预算",
-            team: "英雄",
+            team: "重装",
             techGroup: "机械",
             period,
             budgetAmount: 200,
           },
           {
             description: "触发失败",
-            team: "英雄",
+            team: "重装",
             techGroup: "机械",
             period,
             budgetAmount: 300,
@@ -204,7 +204,7 @@ test("同周期预算导入会等待事务锁，避免并发覆盖交错", async
       [
         {
           description: "并发预算",
-          team: "英雄",
+          team: "重装",
           techGroup: "机械",
           period,
           budgetAmount: 200,
@@ -237,7 +237,7 @@ test("并发覆盖同周期后只保留一份完整导入集合", async ({}, tes
   const makeRows = (prefix: string) =>
     ["机械", "电控"].map((techGroup, index) => ({
       description: `${prefix}-${index + 1}`,
-      team: "英雄",
+      team: "重装",
       techGroup,
       period,
       budgetAmount: 100 + index,
@@ -267,7 +267,7 @@ test("反序多周期并发覆盖不会死锁或跨导入混合", async ({}, tes
   const makeRows = (prefix: string, orderedPeriods: string[]) =>
     orderedPeriods.map((period, index) => ({
       description: `${prefix}-${index + 1}`,
-      team: "英雄",
+      team: "重装",
       techGroup: "机械",
       period,
       budgetAmount: 200 + index,
@@ -330,7 +330,7 @@ test("事务内会拒绝已撤销超级管理员覆盖预算", async ({}, testIn
       persistBudgetPoolImport(
         [{
           description: "不得写入的预算",
-          team: "英雄",
+          team: "重装",
           techGroup: "",
           period,
           budgetAmount: 100,
@@ -368,7 +368,7 @@ test("老师审核状态与邮件 outbox 可在同一事务持久化", async () 
           totalPrice: 10,
           status: "TEACHER_REVIEW",
           statusEnteredAt: new Date(),
-          team: "英雄",
+          team: "重装",
           techGroup: "机械",
         },
         { appOrigin: "http://127.0.0.1:3000" },

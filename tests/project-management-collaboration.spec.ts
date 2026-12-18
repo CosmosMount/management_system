@@ -56,7 +56,7 @@ test.describe("Project/Task 风险、评论与近期动态", () => {
     const draft = await createTaskDraft(owner.actor, {
       title: `协作功能 Task ${randomUUID()}`,
       description: "验证风险、评论和近期动态",
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       priority: "HIGH",
       members: [
@@ -420,7 +420,7 @@ test.describe("Project/Task 风险、评论与近期动态", () => {
     const draft = await createTaskDraft(owner.actor, {
       title: `协作字段校验 Task ${randomUUID()}`,
       description: "验证风险、解决说明和评论的字段错误",
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       priority: "MEDIUM",
       members: [{ personId: owner.actor.personId, role: "OWNER" }],
@@ -556,7 +556,7 @@ test.describe("Project/Task 风险、评论与近期动态", () => {
     const draft = await createTaskDraft(owner.actor, {
       title: `协作并发 Task ${randomUUID()}`,
       description: "验证评论与 Task 更新的锁顺序",
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       priority: "HIGH",
       members: [
@@ -594,7 +594,7 @@ test.describe("Project/Task 风险、评论与近期动态", () => {
           metadata: {
             title: updatedTitle,
             description: "评论并发时仍应完成元数据更新",
-            team: "英雄",
+            team: "重装",
             techGroup: "电控",
             priority: "HIGH",
             relatedTaskId: null,

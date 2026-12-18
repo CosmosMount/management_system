@@ -1079,7 +1079,7 @@ async function fillNewProcurementApplication(
   lineTotal: string,
 ) {
   await page.getByText("请选择车组").click();
-  await page.getByRole("option", { name: "英雄" }).click();
+  await page.getByRole("option", { name: "重装" }).click();
   await page.getByText("请选择技术组").click();
   await page.getByRole("option", { name: "电控" }).click();
   await fillProcurementItemFields(page, itemName, lineTotal);
@@ -1106,7 +1106,7 @@ async function createProcurementOrderForNormalUser({
       orderNo,
       initiatorId: initiator.id,
       initiatorName: normalAuth.name,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       totalPrice,
       status,

@@ -28,14 +28,14 @@ test.describe("project management person kanban query", () => {
     const activeTask = await createTask({
       ownerAccountId: target.account.id,
       title: `看板进行中 Task ${randomUUID()}`,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       members: [{ personId: target.person.id, role: "OWNER" }],
     });
     const completedTask = await createTask({
       ownerAccountId: target.account.id,
       title: `看板已完成 Task ${randomUUID()}`,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       status: "COMPLETED",
       members: [{ personId: target.person.id, role: "OWNER" }],
@@ -43,7 +43,7 @@ test.describe("project management person kanban query", () => {
     const removedTask = await createTask({
       ownerAccountId: target.account.id,
       title: `看板已退出 Task ${randomUUID()}`,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       members: [{ personId: target.person.id, role: "PARTICIPANT" }],
     });
@@ -58,7 +58,7 @@ test.describe("project management person kanban query", () => {
     const otherTask = await createTask({
       ownerAccountId: other.account.id,
       title: `看板无关 Task ${randomUUID()}`,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       members: [{ personId: other.person.id, role: "OWNER" }],
     });

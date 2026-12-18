@@ -792,3 +792,9 @@ Playwright 结果：
 - 必须运行 `npm run check`、`npm run test:e2e`、`npm run build`；`npm run db:deploy` 的迁移验证必须显式指向隔离测试库。测试保持禁发开关和官方飞书出站 guard，不访问正常开发/生产数据库或真实收件人。
 
 - `tests/project-management-creation-drag-ui.spec.ts` 在 `1440x1000`、`393x851` 和 `360x851` 验证投入草稿跨行移动：默认一小时窄草稿可从中间跨行移动且起止时间不变；松手前预览的实际纵向位置跟随指针、人员仍保持原值；非法人员行和取消拖动恢复原值并清理高亮；有效落点更新表单与最终入库人员；边缘调整不产生跨行预览。继续运行既有 `project-management-ui-routes-responsive.spec.ts` 检查键盘跨行和快速创建流程。
+
+### 重装合并、采购看板与收款提醒
+
+使用 `npm run test:e2e -- tests/heavy-team-migration.spec.ts tests/procurement-dashboard-spend.spec.ts tests/procurement-budget-pool-dashboard.spec.ts tests/procurement-split-workflow.spec.ts` 验证隔离数据库的历史订单、任务、权限和审计迁移，以及桌面和窄屏的独立总支出/已完成金额、确认收款自然月边界、每日提醒和并发去重。发布仍须执行 `npm run check` 和完整 `npm run test:e2e`。
+
+关闭报销统计选择回归：`npm run test:e2e -- tests/procurement-split-workflow.spec.ts tests/procurement-dashboard-spend.spec.ts tests/procurement-summary-pagination.spec.ts tests/heavy-team-migration.spec.ts`。使用官方隔离数据库验证必选项、两种统计口径、导出过滤、事务审计与通知，以及迁移重复部署与 schema drift；不得使用开发或生产数据库运行。

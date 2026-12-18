@@ -26,8 +26,8 @@ test("预算池看板按兵种组展示项目并汇总总量", () => {
         id: "p1",
         description: "第一版整车；减重与重画",
         projects: ["第一版整车", "减重与重画"],
-        team: "英雄",
-        label: "英雄",
+        team: "重装",
+        label: "重装",
         period: "2026",
         budgetAmount: 1000,
         usedAmount: 200,
@@ -39,8 +39,8 @@ test("预算池看板按兵种组展示项目并汇总总量", () => {
         id: "p3",
         description: "玻纤验证",
         projects: ["玻纤验证"],
-        team: "工程",
-        label: "工程",
+        team: "哨兵",
+        label: "哨兵",
         period: "2026",
         budgetAmount: 500,
         usedAmount: 100,
@@ -52,7 +52,7 @@ test("预算池看板按兵种组展示项目并汇总总量", () => {
     "2026",
   );
 
-  expect(data.budgetPools.map((row) => row.name)).toEqual(["英雄", "工程"]);
+  expect(data.budgetPools.map((row) => row.name)).toEqual(["重装", "哨兵"]);
   expect(data.budgetPools.map((row) => row.projects)).toEqual([
     ["第一版整车", "减重与重画"],
     ["玻纤验证"],
@@ -135,7 +135,7 @@ test("历史技术方向预算行在读取时合并为一个兵种组", async ()
       data: [
         {
           description: "第一版整车",
-          team: "英雄",
+          team: "重装",
           techGroup: "机械",
           period,
           budgetAmount: 200,
@@ -143,7 +143,7 @@ test("历史技术方向预算行在读取时合并为一个兵种组", async ()
         },
         {
           description: "减重与重画",
-          team: "英雄",
+          team: "重装",
           techGroup: "电控",
           period,
           budgetAmount: 300,
@@ -155,8 +155,8 @@ test("历史技术方向预算行在读取时合并为一个兵种组", async ()
     const views = await listBudgetPoolViews(period);
     expect(views).toHaveLength(1);
     expect(views[0]).toMatchObject({
-      team: "英雄",
-      label: "英雄",
+      team: "重装",
+      label: "重装",
       projects: ["第一版整车", "减重与重画"],
       budgetAmount: 500,
     });
@@ -284,22 +284,12 @@ test("旧技术方向高阈值不会抑制兵种组新口径告警", async () =>
   }
 });
 
-test("采购看板预算池按兵种组显示项目与总量", async ({ page, context, baseURL }) => {
+test("采购看板暂时关闭预算池与处理拖延排行", async ({ page, context, baseURL }) => {
   const normalAuth = await resolveNormalAuthMaterial();
   await loginAsNormalUser(context, baseURL, normalAuth);
-
   await page.goto("/procurement/dashboard", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "采购看板" })).toBeVisible();
-  await expect(page.getByText("预算池使用率")).toBeVisible();
-  await expect(page.getByText(/按兵种组汇总/)).toBeVisible();
-
-  const totals = page.getByTestId("procurement-budget-pool-totals");
-  const rows = page.getByTestId("procurement-budget-pool-row");
-  if ((await rows.count()) > 0) {
-    await expect(totals).toBeVisible();
-    await expect(totals.getByText("预算池总量")).toBeVisible();
-    await expect(totals.getByText(/\//)).toBeVisible();
-  } else {
-    await expect(page.getByText(/暂无预算池/)).toBeVisible();
-  }
+  await expect(page.getByText("预算池使用率")).toHaveCount(0);
+  await expect(page.getByText("处理拖延排行")).toHaveCount(0);
+  await expect(page.getByTestId("procurement-budget-pool-totals")).toHaveCount(0);
 });

@@ -79,7 +79,7 @@ test("触摸 Composer 勾选整体移动、边界拒绝、撤销和旋转保留�
   test.setTimeout(90_000);
   const owner = await createAccountPerson(`手机计划负责人 ${randomUUID()}`);
   const draft = await createTaskDraft(actor(owner), {
-    title: `手机计划 ${randomUUID()}`, description: "手机计划操作回归", team: "英雄", techGroup: "电控", priority: "MEDIUM",
+    title: `手机计划 ${randomUUID()}`, description: "手机计划操作回归", team: "重装", techGroup: "电控", priority: "MEDIUM",
     members: [{ personId: owner.person.id, role: "OWNER" }],
     plannedStartAt: "2026-07-31T10:00:00.000Z",
     milestones: [milestoneInput("手机第一阶段", "第一阶段完成", 1), milestoneInput("手机第二阶段", "第二阶段完成", 2)],

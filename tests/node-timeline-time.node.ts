@@ -41,7 +41,7 @@ test("a revised suffix follows actual early completion while planned baselines r
 
 test("Revision composer keeps precise completed instants through validation, movement and draft recovery", () => {
   const raw: TaskComposerSeed = {
-    draftId: "draft", title: "提前完成", description: "", team: "英雄", techGroup: "电控", priority: "MEDIUM",
+    draftId: "draft", title: "提前完成", description: "", team: "重装", techGroup: "电控", priority: "MEDIUM",
     relatedTaskId: null, members: [], plannedStartAt: "2026-10-10T09:00", selectedEntityId: "revision",
     milestones: ["A", "B", "C"].map((id, index) => ({
       id, goal: id, completionCriteria: "完成", reviewRequirements: "验收", businessDescription: "",

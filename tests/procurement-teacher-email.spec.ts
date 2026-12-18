@@ -125,7 +125,7 @@ test("订单重新进入老师审核后会取消上一轮积压邮件", async ()
       orderNo: `PW-OBSOLETE-${suffix}`,
       initiatorId: user.id,
       initiatorName: "测试申请人",
-      team: "英雄",
+      team: "重装",
       techGroup: "机械",
       status: "TEACHER_REVIEW",
       statusEnteredAt: new Date("2026-08-06T10:00:00.000Z"),

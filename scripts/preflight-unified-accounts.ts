@@ -48,14 +48,14 @@ async function main() {
         FROM "UserRole"
         WHERE "revokedAt" IS NULL
           AND NOT (
-            (role IN ('TEAM_ADMIN', 'FINANCE') AND team IN ('英雄', '工程', '步兵', '哨兵', '无人机', '飞镖', '雷达', '通用') AND "techGroup" = '')
+            (role IN ('TEAM_ADMIN', 'FINANCE') AND team IN ('重装', '英雄', '工程', '步兵', '哨兵', '无人机', '飞镖', '雷达', '通用') AND "techGroup" = '')
             OR (role IN ('TECH_GROUP_ADMIN', 'TEACHER') AND team = '' AND "techGroup" IN ('机械', '硬件', '电控', '算法', '宣运', '通用'))
           )`
     : count`SELECT count(*)::bigint AS count
         FROM "UserRole"
         WHERE NOT (
           (role = 'SUPER_ADMIN' AND team = '' AND "techGroup" = '')
-          OR (role IN ('TEAM_ADMIN', 'FINANCE') AND team IN ('英雄', '工程', '步兵', '哨兵', '无人机', '飞镖', '雷达', '通用') AND "techGroup" = '')
+          OR (role IN ('TEAM_ADMIN', 'FINANCE') AND team IN ('重装', '英雄', '工程', '步兵', '哨兵', '无人机', '飞镖', '雷达', '通用') AND "techGroup" = '')
           OR (role IN ('TECH_GROUP_ADMIN', 'TEACHER') AND team = '' AND "techGroup" IN ('机械', '硬件', '电控', '算法', '宣运', '通用'))
         )`;
 
@@ -112,7 +112,7 @@ async function main() {
             ) AND team = '' AND "techGroup" = '')
             OR (role::text = 'AUDITOR')
             OR (role::text = 'TEAM_ADMINISTRATOR' AND (
-              (team IN ('英雄', '工程', '步兵', '哨兵', '无人机', '飞镖', '雷达', '通用') AND "techGroup" = '')
+              (team IN ('重装', '英雄', '工程', '步兵', '哨兵', '无人机', '飞镖', '雷达', '通用') AND "techGroup" = '')
               OR (team = '' AND "techGroup" IN ('机械', '硬件', '电控', '算法', '宣运', '通用'))
             ))
             OR (role::text = 'RESOURCE_MANAGER' AND (length(btrim(team)) > 0 OR length(btrim("techGroup")) > 0))

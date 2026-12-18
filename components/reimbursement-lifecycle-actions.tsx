@@ -29,6 +29,7 @@ export function ReimbursementLifecycleActions({ orderId, status, userOpenId, ini
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [countsAsCompleted, setCountsAsCompleted] = useState<string>("");
   const [assignOpen, setAssignOpen] = useState(false);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [assignmentVersion, setAssignmentVersion] = useState(updatedAt);
@@ -60,10 +61,10 @@ export function ReimbursementLifecycleActions({ orderId, status, userOpenId, ini
   }
 
   async function handleClose() {
-    if (!reason.trim()) return;
+    if (!reason.trim() || !countsAsCompleted) return;
     setBusy(true);
     try {
-      await closeReimbursement({ orderId, reason });
+      await closeReimbursement({ orderId, reason, countsAsCompleted: countsAsCompleted === "completed" });
       toast.success("报销已关闭");
       setOpen(false);
       router.refresh();
@@ -116,6 +117,11 @@ export function ReimbursementLifecycleActions({ orderId, status, userOpenId, ini
               <DialogDescription>关闭后申请人无法继续提交，原审批和附件记录仍保留。</DialogDescription>
             </DialogHeader>
             <div className="space-y-2">
+              <Label>关闭后支出统计</Label>
+              <div role="radiogroup" aria-label="关闭后支出统计" className="space-y-2">
+                <label className="flex items-center gap-2"><input type="radio" name={`close-spend-${orderId}`} value="completed" checked={countsAsCompleted === "completed"} onChange={() => setCountsAsCompleted("completed")} />计入已完成支出</label>
+                <label className="flex items-center gap-2"><input type="radio" name={`close-spend-${orderId}`} value="excluded" checked={countsAsCompleted === "excluded"} onChange={() => setCountsAsCompleted("excluded")} />关闭但不计入支出</label>
+              </div>
               <Label htmlFor={`close-reimbursement-${orderId}`}>关闭原因</Label>
               <textarea
                 id={`close-reimbursement-${orderId}`}
@@ -127,7 +133,7 @@ export function ReimbursementLifecycleActions({ orderId, status, userOpenId, ini
                 aria-invalid={reason.length > 0 && !reason.trim()}
               />
             </div>
-            <Button disabled={busy || !reason.trim()} onClick={handleClose}>确认关闭</Button>
+            <Button disabled={busy || !reason.trim() || !countsAsCompleted} onClick={handleClose}>确认关闭</Button>
           </DialogContent>
         </Dialog>
       )}

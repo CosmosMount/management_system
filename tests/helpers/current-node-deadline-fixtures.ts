@@ -10,7 +10,7 @@ export async function createDeadlineTask(
   const fixture = await createTask({
     ownerAccountId: owner.account.id,
     title,
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     plannedStartAt: new Date(dueAt.getTime() - 7 * dayMs),
     members: [{ personId: owner.person.id, role: "OWNER" }],

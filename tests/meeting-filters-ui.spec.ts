@@ -96,7 +96,7 @@ test("会议关联项目任务异步搜索、回显及详情导航", async ({ pa
   const owner = await createAccountPerson(`会议关联筛选 ${randomUUID()}`);
   await prisma.systemRoleAssignment.create({ data: { accountId: owner.account.id, role: "SUPER_ADMINISTRATOR", team: "", techGroup: "" } });
   const project = await prisma.project.create({ data: { name: `关联筛选项目 ${randomUUID()}`, description: "", requesterAccountId: owner.account.id } });
-  const task = await createTask({ ownerAccountId: owner.account.id, title: `关联筛选任务 ${randomUUID()}`, team: "英雄", techGroup: "电控", members: [{ personId: owner.person.id, role: "OWNER" }] });
+  const task = await createTask({ ownerAccountId: owner.account.id, title: `关联筛选任务 ${randomUUID()}`, team: "重装", techGroup: "电控", members: [{ personId: owner.person.id, role: "OWNER" }] });
   const taskTitle = (await prisma.task.findUniqueOrThrow({ where: { id: task.taskId } })).title;
   const topic = `关联筛选会议 ${randomUUID()} ${"长会议名称".repeat(20)}`;
   const meeting = await prisma.meetingRecord.create({ data: { topic, createdByAccountId: owner.account.id, rangeStart: new Date("2026-09-01T00:00:00Z"), rangeEnd: new Date("2026-09-03T00:00:00Z"), participants: { create: { personId: owner.person.id } }, timelineDisplay: { projectIds: [project.id], taskIds: [task.taskId] } } });

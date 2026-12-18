@@ -31,7 +31,7 @@ test.describe("project management P1 schema, identity and authorization", () => 
     const task = await createTaskWithCurrentPlan({
       accountId: account.id,
       title: "P1 约束测试 Task",
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
     });
 
@@ -116,7 +116,7 @@ test.describe("project management P1 schema, identity and authorization", () => 
         accountId: first.account.id,
         openId,
         role: "TEAM_ADMIN",
-        team: "英雄",
+        team: "重装",
       },
     });
     await prisma.user.update({
@@ -138,15 +138,15 @@ test.describe("project management P1 schema, identity and authorization", () => 
     ).resolves.toBeNull();
     await expect(getUserRoles(rotatedOpenId)).resolves.toEqual(
       expect.arrayContaining([
-        { role: "TEAM_ADMIN", team: "英雄", techGroup: "" },
+        { role: "TEAM_ADMIN", team: "重装", techGroup: "" },
       ]),
     );
     await expect(
-      getOpenIdsByRole("TEAM_ADMIN", { team: "英雄", techGroup: "" }),
+      getOpenIdsByRole("TEAM_ADMIN", { team: "重装", techGroup: "" }),
     ).resolves.toContain(rotatedOpenId);
     await expect(
       resolveReimbursementListSignatures({
-        team: "工程",
+        team: "哨兵",
         techGroup: "机械",
         teamApproverAccountId: first.account.id,
         teamApproverOpenId: openId,
@@ -287,7 +287,7 @@ test.describe("project management P1 schema, identity and authorization", () => 
     const task = await createTaskWithCurrentPlan({
       accountId: owner.account.id,
       title: "权限测试 Task",
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
     });
     await prisma.taskMember.create({
@@ -324,7 +324,7 @@ test.describe("project management P1 schema, identity and authorization", () => 
     );
     const resource = {
       type: "task" as const,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       members: [
         { personId: owner.person.id, role: "OWNER" as const },
@@ -400,7 +400,7 @@ test.describe("project management P1 schema, identity and authorization", () => 
         data: {
           accountId: otherTeamAdmin.account.id,
           role: "PROJECT_ADMINISTRATOR",
-          team: "英雄",
+          team: "重装",
           techGroup: "",
         },
       }),

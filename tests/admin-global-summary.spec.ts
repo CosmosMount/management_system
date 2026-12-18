@@ -31,7 +31,7 @@ test("全局管理员生成并持久化总结，仅通知在用全局管理员�
   const superAdmin = await createActor("SUPER_ADMINISTRATOR");
   const projectAdmin = await createActor("PROJECT_ADMINISTRATOR");
   const normal = await createActor();
-  const scoped = await createActor("PROJECT_ADMINISTRATOR", "英雄");
+  const scoped = await createActor("PROJECT_ADMINISTRATOR", "重装");
   const inactive = await createActor("PROJECT_ADMINISTRATOR");
   const revoked = await createActor("PROJECT_ADMINISTRATOR");
   await prisma.person.update({ where: { id: inactive.actor.personId }, data: { status: "INACTIVE" } });
@@ -77,7 +77,7 @@ test("全局管理员生成并持久化总结，仅通知在用全局管理员�
 test("普通、局部、停用及已撤权管理员不能执行或读取全局总结", async () => {
   await createActor("SUPER_ADMINISTRATOR");
   const normal = await createActor();
-  const scoped = await createActor("PROJECT_ADMINISTRATOR", "英雄");
+  const scoped = await createActor("PROJECT_ADMINISTRATOR", "重装");
   const inactive = await createActor("SUPER_ADMINISTRATOR");
   const revoked = await createActor("PROJECT_ADMINISTRATOR");
   await prisma.person.update({ where: { id: inactive.actor.personId }, data: { status: "INACTIVE" } });
@@ -368,7 +368,7 @@ test("长总结仅发送有完整入口的单条摘要，重放不重复且持�
   const now = Date.now();
   const title = `分页总结任务 ${randomUUID()}`;
   const draft = await createTaskDraft(admin.actor, {
-    title, description: "验证完整总结与通知分页", team: "英雄", techGroup: "电控", priority: "HIGH",
+    title, description: "验证完整总结与通知分页", team: "重装", techGroup: "电控", priority: "HIGH",
     members: [{ personId: admin.actor.personId, role: "OWNER" }],
     plannedStartAt: new Date(now - 86_400_000).toISOString(),
     milestones: Array.from({ length: 8 }, (_, index) => ({
@@ -585,7 +585,7 @@ async function createSummaryTask(
   const now = Date.now();
   const title = `${label} ${randomUUID()}`;
   const draft = await createTaskDraft(owner.actor, {
-    title, description: "管理员总结过滤回归", team: "英雄", techGroup: "电控", priority: "HIGH",
+    title, description: "管理员总结过滤回归", team: "重装", techGroup: "电控", priority: "HIGH",
     members: [{ personId: owner.actor.personId, role: "OWNER" }],
     plannedStartAt: (options.start ?? new Date(now - 86_400_000)).toISOString(),
     milestones: Array.from({ length: options.milestoneCount ?? 2 }, (_, index) => ({

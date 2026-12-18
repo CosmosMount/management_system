@@ -15,7 +15,7 @@ test("采购人选择普通成员并更换为自己，旧报销员的页面提�
   const target = await resolveFeishuIdentityForUser(targetUser);
   const order = await prisma.purchaseOrder.create({ data: {
     orderNo: `ASSIGN-UI-${randomUUID()}`, initiatorId: owner.reimbursementUser.id, initiatorName: ownerUser.name,
-    team: "英雄", techGroup: "电控", status: "PENDING_FINANCE_REVIEW",
+    team: "重装", techGroup: "电控", status: "PENDING_FINANCE_REVIEW",
   } });
   await loginAsTestUser(context, baseURL, ownerUser);
   await page.goto(`/procurement/${order.id}`, { waitUntil: "networkidle" });

@@ -408,8 +408,8 @@ test("legacy history retirement archives old values, blocks active roles and rea
       `INSERT INTO "UserRole" (
          id, "accountId", "openId", role, team, "techGroup", "revokedAt", "createdAt"
        ) VALUES
-         ($1, $3, $4, 'FINANCE', '工程', '', $5, $5),
-         ($2, $3, $4, 'FINANCE', '工程', '', NULL, CURRENT_TIMESTAMP)`,
+         ($1, $3, $4, 'FINANCE', '哨兵', '', $5, $5),
+         ($2, $3, $4, 'FINANCE', '哨兵', '', NULL, CURRENT_TIMESTAMP)`,
       [randomUUID(), randomUUID(), ids.account, historicalOpenId, ids.retiredAt],
     );
     const currentHeadHistoricalRolePreflight = runTsxScript(

@@ -163,7 +163,7 @@ async function createFixture(status: "DRAFT" | "PENDING_APPLICANT_DOCS") {
   await prisma.user.update({ where: { id: identity.reimbursementUser.id }, data: { signaturePath: signature } });
   const order = await prisma.purchaseOrder.create({ data: {
     orderNo: `PW-SHARED-${randomUUID()}`, initiatorId: identity.reimbursementUser.id, initiatorName: user.name,
-    team: "英雄", techGroup: "电控", totalPrice: 30, status,
+    team: "重装", techGroup: "电控", totalPrice: 30, status,
     teamApproved: true, techGroupApproved: true, teamApproverAccountId: identity.account.id, techGroupApproverAccountId: identity.account.id,
     items: { create: Array.from({ length: 3 }, (_, i) => ({
       name: `物品${i + 1}${i === 0 ? "超长名称".repeat(10) : ""}`, spec: "M3", quantity: 1, unitPrice: 10,

@@ -16,7 +16,7 @@ async function createFixture(status: "DRAFT" | "PENDING_APPLICANT_DOCS") {
       orderNo: `PW-MOBILE-${suffix}`,
       initiatorId: identity.reimbursementUser.id,
       initiatorName: user.name,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       status,
       totalPrice: 125,
@@ -164,7 +164,7 @@ test("手机报销明细可增删和校验，文件与输入随屏宽保留，�
 
     await page.goto("/procurement/summary");
     await page.getByRole("combobox", { name: "按车组筛选" }).click();
-    await page.getByRole("option", { name: "英雄", exact: true }).click();
+    await page.getByRole("option", { name: "重装", exact: true }).click();
     const region = page.getByRole("region", { name: "采购明细汇总，可横向滚动" });
     await expect(region.getByRole("link", { name: order.orderNo, exact: true })).toBeVisible();
     await expectWithinViewport(page, region);

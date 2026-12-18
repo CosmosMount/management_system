@@ -19,7 +19,7 @@ async function fixture() {
 test("模板共享管理、幂等、独立实例化与删除审计均不发送通知", async () => {
   const { admin, second, viewer, input } = await fixture();
   const project = await prisma.project.create({ data: { name: "模板展示项目", description: "", requesterAccountId: admin.account.id } });
-  const task = await createTask({ ownerAccountId: admin.account.id, title: "模板展示任务", team: "英雄", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
+  const task = await createTask({ ownerAccountId: admin.account.id, title: "模板展示任务", team: "重装", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
   input.timelineDisplay = { projectIds: [project.id], taskIds: [task.taskId] };
   const [template, retry] = await Promise.all([createMeetingTemplate(actor(admin), input), createMeetingTemplate(actor(admin), input)]);
   expect(retry).toEqual(template);

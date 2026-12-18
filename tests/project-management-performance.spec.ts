@@ -314,7 +314,7 @@ async function createScaleFixture() {
         '81000000-0000-4000-8000-' || lpad(g::text, 12, '0'),
         'S9 Scale Task ' || g,
         '10k Task performance fixture',
-        '英雄', '电控', 'ACTIVE'::"TaskStatus", 'MEDIUM'::"TaskPriority",
+        '重装', '电控', 'ACTIVE'::"TaskStatus", 'MEDIUM'::"TaskPriority",
         '82000000-0000-4000-8000-' || lpad(g::text, 12, '0'),
         ${accountId}, now(), now()
       FROM generate_series(1, 10000) AS g

@@ -63,7 +63,7 @@ test("账号权限写与通讯录反序锁 Person 时不会死锁", async () => 
     roleWrite = assignReimbursementRole(actor.accountId, {
       targetAccountId: target.accountId,
       role: "TEAM_ADMIN",
-      team: "英雄",
+      team: "重装",
       techGroup: "",
     });
     await new Promise((resolve) => setTimeout(resolve, 75));
@@ -101,7 +101,7 @@ test("统一超管、项目角色、审计和通知保持事务一致", async ()
       data: {
         accountId: target.accountId,
         role: "PROJECT_ADMINISTRATOR",
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
       },
     }),
@@ -431,7 +431,7 @@ test("项目管理员全局放行并允许自审，普通账号保持全员读�
   const base = { accountId: randomUUID(), personId: randomUUID(), openId: "test", systemRoles: [] };
   const task = {
     type: "task" as const,
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     members: [],
   };
@@ -529,7 +529,7 @@ test("停用操作人或目标账号不能在角色事务中取得新权限", as
     assignReimbursementRole(actor.accountId, {
       targetAccountId: target.accountId,
       role: "TEAM_ADMIN",
-      team: "英雄",
+      team: "重装",
       techGroup: "",
     }),
   ).rejects.toThrow("目标账号已停用，无法授予角色");
@@ -588,7 +588,7 @@ async function createTaskForAdministratorGuard(account: {
       data: {
         id: taskId,
         title: `全局审批管理员门禁测试 ${taskId}`,
-        team: "英雄",
+        team: "重装",
         techGroup: "电控",
         currentPlanVersionId: planVersionId,
         createdByAccountId: account.accountId,

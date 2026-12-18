@@ -14,7 +14,7 @@ test("采购人在详情与列表确认收款，未到账可取消，非采购�
   const other = await resolveFeishuIdentityForUser(otherUser);
   const order = await prisma.purchaseOrder.create({ data: {
     orderNo: `RECEIPT-UI-${randomUUID()}`, initiatorId: owner.reimbursementUser.id, initiatorName: ownerUser.name,
-    team: "英雄", techGroup: "电控", status: "PENDING_APPLICANT_CONFIRM", totalPrice: 123.45,
+    team: "重装", techGroup: "电控", status: "PENDING_APPLICANT_CONFIRM", totalPrice: 123.45,
     reimbursementAccountId: other.account.id, invoicePaths: '["/uploads/receipt-invoice.png"]',
     listDocPath: "/uploads/receipt-list.docx", screenshotPath: "/uploads/receipt-screenshot.png",
     items: { create: { name: "长名称采购明细".repeat(10), spec: "收款确认规格".repeat(8), quantity: 1, unitPrice: 123.45 } },

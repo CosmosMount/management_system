@@ -144,7 +144,7 @@ test("采购 BOM 导出把加工件全部参考图片写入同一单元格", () 
     orderId: "order-1",
     orderNo: "CG-001",
     initiatorName: "测试用户",
-    team: "英雄",
+    team: "重装",
     techGroup: "电控",
     status: "DRAFT",
     itemName: "测试加工件",

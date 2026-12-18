@@ -1,7 +1,9 @@
 // @playwright-project ui
 import { expect, test } from "@playwright/test";
 import { prisma } from "../lib/prisma";
-import { reimbursementReminderDueAt, runUnstartedReimbursementReminders } from "../lib/procurement-reminders";
+import { procurementSummaryWhere } from "../lib/procurement-visibility";
+import { getSummaryExportRows } from "../lib/procurement-summary-query";
+import { reimbursementReminderDueAt, runProcurementStaleReminders, runUnstartedReimbursementReminders } from "../lib/procurement-reminders";
 import {
   expectHealthyPage,
   loginAsAdminUser,
@@ -27,7 +29,7 @@ test.beforeAll(async () => {
       orderNo: `PW-SPLIT-${suffix}-${Date.now()}`,
       initiatorId: initiator.id,
       initiatorName: normalAuth.name,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       totalPrice: 119,
       status: "PURCHASE_APPROVED",
@@ -45,7 +47,7 @@ test.beforeAll(async () => {
       orderNo: `PW-SPLIT-PENDING-${Date.now()}`,
       initiatorId: initiator.id,
       initiatorName: normalAuth.name,
-      team: "英雄",
+      team: "重装",
       techGroup: "电控",
       totalPrice: 119,
       status: "TEACHER_REVIEW",
@@ -115,15 +117,35 @@ test("列表按状态筛选，申请人发起报销后管理员可关闭", async
   await expect(page.getByRole("button", { name: "更换报销员" })).toHaveCount(0);
   await page.getByRole("button", { name: "关闭报销" }).click();
   await page.getByLabel("关闭原因").fill("该笔采购不再申请报销");
+  await expect(page.getByRole("button", { name: "确认关闭", exact: true })).toBeDisabled();
+  await page.getByRole("radio", { name: "关闭但不计入支出" }).check();
   await page.getByRole("button", { name: "确认关闭" }).click();
   await expect.poll(async () => (await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } })).status)
     .toBe("REIMBURSEMENT_CLOSED");
   const closed = await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } });
   expect(closed.reimbursementClosedAt).toBeInstanceOf(Date);
+  expect(closed.reimbursementClosedCountsAsCompleted).toBe(false);
+  expect(await prisma.purchaseOrder.count({ where: { ...procurementSummaryWhere(), id: orderId } })).toBe(0);
   expect(closed.reimbursementClosedReason).toBe("该笔采购不再申请报销");
   expect(await prisma.notificationOutbox.count({
     where: { eventKey: { startsWith: `procurement:order:${orderId}:REIMBURSEMENT_CLOSED:` } },
   })).toBe(1);
+  await page.goto(`/procurement/${reminderOrderId}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "关闭报销", exact: true }).click();
+  await page.getByLabel("关闭原因").fill("支出已发生，关闭并计入统计");
+  await page.getByRole("radio", { name: "计入已完成支出", exact: true }).check();
+  await page.getByRole("button", { name: "确认关闭", exact: true }).click();
+  await expect.poll(async () => (await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: reminderOrderId } })).status).toBe("REIMBURSEMENT_CLOSED");
+  const counted = await prisma.purchaseOrder.findUniqueOrThrow({ where: { id: reminderOrderId } });
+  expect(counted.reimbursementClosedCountsAsCompleted).toBe(true);
+  expect(counted.receiptConfirmedAt).toBeNull();
+  expect(await prisma.purchaseOrder.count({ where: { ...procurementSummaryWhere(), id: reminderOrderId } })).toBe(1);
+  expect(await prisma.domainAuditEvent.count({ where: { entityId: reminderOrderId, action: "procurement.reimbursement.closed" } })).toBe(1);
+  const closeMessage = await prisma.notificationOutbox.findFirstOrThrow({ where: { eventKey: { startsWith: `procurement:order:${reminderOrderId}:REIMBURSEMENT_CLOSED:` } } });
+  expect(closeMessage.payload).toContain("计入已完成支出");
+  const exported = await getSummaryExportRows("重装");
+  expect(exported.some((row) => row.orderId === reminderOrderId)).toBe(true);
+  expect(exported.some((row) => row.orderId === orderId)).toBe(false);
   const priorReminders = await prisma.notificationOutbox.count({
     where: { eventKey: { startsWith: `procurement:reimbursement-start:${orderId}:` } },
   });
@@ -144,4 +166,34 @@ test("列表按状态筛选，申请人发起报销后管理员可关闭", async
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expectHealthyPage(page);
   }
+});
+
+
+test("确认收款满自然月后每日催办，并发去重且完成后停止", async () => {
+  const initiator = await prisma.user.findUniqueOrThrow({ where: { openId: normalAuth.openId } });
+  const enteredAt = new Date("2026-01-30T18:30:00.000Z");
+  const dueAt = new Date("2026-02-27T18:30:00.000Z");
+  const order = await prisma.purchaseOrder.create({ data: {
+    orderNo: `PW-RECEIPT-REMINDER-${Date.now()}`,
+    initiatorId: initiator.id, initiatorName: normalAuth.name,
+    team: "重装", techGroup: "电控", totalPrice: 119,
+    status: "PENDING_APPLICANT_CONFIRM", statusEnteredAt: enteredAt,
+  } });
+  const count = () => prisma.notificationOutbox.count({ where: {
+    eventKey: { startsWith: `procurement:stale:${order.id}:` },
+  } });
+  await runProcurementStaleReminders(undefined, new Date(dueAt.getTime() - 1));
+  expect(await count()).toBe(0);
+  await Promise.all([
+    runProcurementStaleReminders(undefined, dueAt),
+    runProcurementStaleReminders(undefined, dueAt),
+  ]);
+  expect(await count()).toBe(1);
+  await runProcurementStaleReminders(undefined, new Date(dueAt.getTime() + 1 * 3600000));
+  expect(await count()).toBe(1);
+  await runProcurementStaleReminders(undefined, new Date(dueAt.getTime() + 23 * 3600000));
+  expect(await count()).toBe(2);
+  await prisma.purchaseOrder.update({ where: { id: order.id }, data: { status: "COMPLETED" } });
+  await runProcurementStaleReminders(undefined, new Date(dueAt.getTime() + 48 * 3600000));
+  expect(await count()).toBe(2);
 });

@@ -24,7 +24,7 @@ async function fixture() {
   const other = await resolveFeishuIdentityForUser({ openId: `ou_receipt_other_${randomUUID()}`, name: "其他报销员" });
   const order = await prisma.purchaseOrder.create({ data: {
     orderNo: `RECEIPT-${randomUUID()}`, initiatorId: owner.reimbursementUser.id, initiatorName: "收款采购人",
-    team: "英雄", techGroup: "电控", totalPrice: 123.45, status: "PENDING_APPLICANT_CONFIRM",
+    team: "重装", techGroup: "电控", totalPrice: 123.45, status: "PENDING_APPLICANT_CONFIRM",
     reimbursementAccountId: other.account.id, invoicePaths: '["/uploads/receipt-invoice.png"]',
     listDocPath: "/uploads/receipt-list.docx", screenshotPath: "/uploads/receipt-screenshot.png",
   } });

@@ -290,7 +290,7 @@ test("会议时间线项目名称只展示一次并保留独立任务链接", as
   await prisma.systemRoleAssignment.create({ data: { accountId: admin.account.id, role: "SUPER_ADMINISTRATOR", team: "", techGroup: "" } });
   const project = await prisma.project.create({ data: { name: `会议表头项目 ${randomUUID()}`, description: "", requesterAccountId: admin.account.id } });
   const taskTitle = "会议表头任务";
-  const task = await createTask({ ownerAccountId: admin.account.id, title: taskTitle, team: "英雄", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
+  const task = await createTask({ ownerAccountId: admin.account.id, title: taskTitle, team: "重装", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
   await prisma.task.update({ where: { id: task.taskId }, data: { projectId: project.id } });
   const meeting = await createMeeting(actor(admin), { requestId: randomUUID(), topic: "会议表头回归", personIds: [admin.person.id], rangeStart: atHour(8).toISOString(), rangeEnd: atHour(18).toISOString(), minutes: "", timelineDisplay: { projectIds: [project.id], taskIds: [task.taskId] } });
   await loginAsTestUser(context, baseURL, { openId: admin.openId, name: admin.person.displayName });
@@ -352,7 +352,7 @@ test("超管创建独立会议、预览只读时间线、保存及补充纪要�
   const viewer = await createAccountPerson(`会议 UI 旁观者 ${randomUUID()}`);
   await prisma.systemRoleAssignment.create({ data: { accountId: admin.account.id, role: "SUPER_ADMINISTRATOR", team: "", techGroup: "" } });
   const project = await prisma.project.create({ data: { name: `会议展示 UI ${randomUUID()}`, description: "会议展示", requesterAccountId: admin.account.id } });
-  const task = await createTask({ ownerAccountId: admin.account.id, title: `会议任务 UI ${randomUUID()}`, team: "英雄", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
+  const task = await createTask({ ownerAccountId: admin.account.id, title: `会议任务 UI ${randomUUID()}`, team: "重装", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
   const taskRecord = await prisma.task.update({ where: { id: task.taskId }, data: { projectId: project.id } });
   const segment = await createSegment({ accountId: member.account.id, personId: member.person.id, startAt: atHour(9), endAt: atHour(10), content: "会议只读工作" });
   await loginAsTestUser(context, baseURL, { openId: admin.openId, name: admin.person.displayName });
@@ -424,7 +424,7 @@ test("会议复用完整时间线，跨年计划本地定位且预览不丢失�
   if (!baseURL) throw new Error("会议测试缺少隔离服务地址");
   const admin = await createAccountPerson(`会议导航超管 ${randomUUID()}`);
   await prisma.systemRoleAssignment.create({ data: { accountId: admin.account.id, role: "SUPER_ADMINISTRATOR", team: "", techGroup: "" } });
-  const task = await createTask({ ownerAccountId: admin.account.id, title: `跨年展示 ${randomUUID()}`, team: "英雄", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
+  const task = await createTask({ ownerAccountId: admin.account.id, title: `跨年展示 ${randomUUID()}`, team: "重装", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
   await prisma.taskPlanVersion.update({ where: { id: task.planVersionId }, data: { plannedStartAt: new Date("2020-01-01T00:00:00Z") } });
   await prisma.milestoneNode.update({ where: { nodeId: task.milestoneNodeId }, data: { expectedCompletedAt: new Date("2035-06-01T00:00:00Z") } });
   const segment = await createSegment({ accountId: admin.account.id, personId: admin.person.id, taskId: task.taskId, startAt: atHour(9), endAt: atHour(10), content: "超管自身投入也只读" });
@@ -456,7 +456,7 @@ test("会议时间线加载失败可重试，刷新显示原任务更新且不�
   if (!baseURL) throw new Error("会议测试缺少隔离服务地址");
   const admin = await createAccountPerson(`会议刷新超管 ${randomUUID()}`);
   await prisma.systemRoleAssignment.create({ data: { accountId: admin.account.id, role: "SUPER_ADMINISTRATOR", team: "", techGroup: "" } });
-  const task = await createTask({ ownerAccountId: admin.account.id, title: `会议刷新任务 ${randomUUID()}`, team: "英雄", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
+  const task = await createTask({ ownerAccountId: admin.account.id, title: `会议刷新任务 ${randomUUID()}`, team: "重装", techGroup: "电控", members: [{ personId: admin.person.id, role: "OWNER" }] });
   const meeting = await createMeeting(actor(admin), { requestId: randomUUID(), topic: "刷新会议", personIds: [admin.person.id], rangeStart: atHour(8).toISOString(), rangeEnd: atHour(18).toISOString(), minutes: "", timelineDisplay: { projectIds: [], taskIds: [task.taskId] } });
   await loginAsTestUser(context, baseURL, { openId: admin.openId, name: admin.person.displayName });
   let failNext = true;

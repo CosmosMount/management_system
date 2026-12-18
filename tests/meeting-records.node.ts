@@ -58,7 +58,7 @@ test("会议只允许在职全局超管维护，不把项目管理员当作超�
   const admin: ProjectManagementActor = { ...actor, systemRoles: [{ role: "SUPER_ADMINISTRATOR", team: "", techGroup: "" }] };
   assert.equal(canManageMeetings(admin), true);
   assert.equal(canManageMeetings({ ...admin, isActive: false }), false);
-  assert.equal(canManageMeetings({ ...actor, systemRoles: [{ role: "SUPER_ADMINISTRATOR", team: "英雄", techGroup: "" }] }), false);
+  assert.equal(canManageMeetings({ ...actor, systemRoles: [{ role: "SUPER_ADMINISTRATOR", team: "重装", techGroup: "" }] }), false);
 });
 
 test("会议校验必填字段、重复参与人、时间边界及不接受项目归属", () => {

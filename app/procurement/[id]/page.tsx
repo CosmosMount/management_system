@@ -275,7 +275,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           </Card>
         )}
         {order.status === "REIMBURSEMENT_CLOSED" && order.reimbursementClosedReason && (
-          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">报销关闭原因：{order.reimbursementClosedReason}</p>
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">报销关闭原因：{order.reimbursementClosedReason}；{order.reimbursementClosedCountsAsCompleted ? "计入已完成支出" : "不计入支出"}</p>
         )}
 
         <Card>
