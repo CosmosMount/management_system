@@ -29,7 +29,7 @@ import {
 } from "@/lib/generate-reimbursement-docx";
 import { serializeFilePaths, resolveInvoicePaths } from "@/lib/order-attachments";
 import { resolveItemReferenceImagePaths } from "@/lib/purchase-item-images";
-import { resolvePurchaseLinePhotoSources } from "@/lib/purchase-line-photos";
+import { MAX_REIMBURSEMENT_PHOTO_COUNT, resolvePurchaseLinePhotoPaths, resolvePurchaseLinePhotoSources } from "@/lib/purchase-line-photos";
 import { stepTimerResetFields } from "@/lib/order-step-timer";
 import { clearProcurementRejectionFields } from "@/lib/procurement-rejection";
 import { prisma } from "@/lib/prisma";
@@ -166,7 +166,7 @@ export async function uploadApplicantDocs(formData: FormData) {
       filePath === order.listDocPath || filePath === order.screenshotPath ||
       order.items.some(
         (item) =>
-          item.photoPath === filePath ||
+          resolvePurchaseLinePhotoPaths(item).includes(filePath) ||
           resolveItemReferenceImagePaths(
             item.referenceImagePaths,
             item.referenceImagePath,
@@ -185,8 +185,8 @@ export async function uploadApplicantDocs(formData: FormData) {
 
   const itemMap = new Map(order.items.map((item) => [item.id, item]));
   const deletedItems = order.items.filter((item) => !confirmedIds.has(item.id));
-  /** client line id -> saved photo public path */
-  const photoByClientId = new Map<string, string>();
+  /** 共用行沿用来源行的完整照片集合。 */
+  const photosByClientId = new Map<string, string[]>();
   const invoicePaths: string[] = [];
   const newlyUploadedPaths: string[] = [];
   const previousListDocPath = order.listDocPath;
@@ -195,29 +195,37 @@ export async function uploadApplicantDocs(formData: FormData) {
     for (const confirmed of confirmedItems) {
       if (photoSources.get(confirmed.id) !== confirmed.id) continue;
       const dbItem = itemMap.get(confirmed.id);
-      const photo = formData.get(`photo-${confirmed.id}`);
-      if (photo instanceof File && photo.size > 0) {
-        if (photo.size > MAX_FILE_SIZE) {
-          throw new Error("单张照片不能超过 20MB");
+      const photos = formData.getAll(`photo-${confirmed.id}`)
+        .filter((file): file is File => file instanceof File && file.size > 0);
+      if (photos.length > MAX_REIMBURSEMENT_PHOTO_COUNT) {
+        throw new Error(`每行或共用组最多上传 ${MAX_REIMBURSEMENT_PHOTO_COUNT} 张实物照片`);
+      }
+      if (photos.length > 0) {
+        const savedPaths: string[] = [];
+        for (const photo of photos) {
+          if (photo.size > MAX_FILE_SIZE) {
+            throw new Error("单张照片不能超过 20MB");
+          }
+          const saved = await saveUpload(
+            orderId,
+            order.orderNo,
+            photo,
+            "item-photo",
+            uploadTypeSets.itemPhoto,
+          );
+          savedPaths.push(saved);
+          newlyUploadedPaths.push(saved);
         }
-        const saved = await saveUpload(
-          orderId,
-          order.orderNo,
-          photo,
-          "item-photo",
-          uploadTypeSets.itemPhoto,
-        );
-        photoByClientId.set(confirmed.id, saved);
-        newlyUploadedPaths.push(saved);
-      } else if (dbItem?.photoPath) {
-        photoByClientId.set(confirmed.id, dbItem.photoPath);
+        photosByClientId.set(confirmed.id, savedPaths);
+      } else if (resolvePurchaseLinePhotoPaths(dbItem).length > 0) {
+        photosByClientId.set(confirmed.id, resolvePurchaseLinePhotoPaths(dbItem));
       } else {
-        throw new Error(`请为「${confirmed.name}」上传一张实物照片`);
+        throw new Error(`请为「${confirmed.name}」上传至少一张实物照片`);
       }
     }
     for (const confirmed of confirmedItems) {
       const sourceId = photoSources.get(confirmed.id)!;
-      photoByClientId.set(confirmed.id, photoByClientId.get(sourceId)!);
+      photosByClientId.set(confirmed.id, photosByClientId.get(sourceId)!);
     }
 
     for (let i = 0; i < invoices.length; i++) {
@@ -236,16 +244,14 @@ export async function uploadApplicantDocs(formData: FormData) {
     const docItems: ReimbursementDocItem[] = confirmedItems.map((confirmed) => {
       const unitPrice =
         confirmed.quantity > 0 ? confirmed.lineTotal / confirmed.quantity : 0;
-      const photoPath = photoByClientId.get(confirmed.id);
+      const photoPaths = photosByClientId.get(confirmed.id)!;
       return {
         name: confirmed.name,
         spec: confirmed.spec,
         quantity: confirmed.quantity,
         unitPrice,
         lineTotal: confirmed.lineTotal,
-        photoAbsolutePath: photoPath
-          ? publicPathToAbsolute(photoPath)
-          : null,
+        photoAbsolutePaths: photoPaths.map(publicPathToAbsolute),
       };
     });
 
@@ -349,7 +355,8 @@ export async function uploadApplicantDocs(formData: FormData) {
           confirmed.quantity > 0
             ? confirmed.lineTotal / confirmed.quantity
             : 0;
-        const photoPath = photoByClientId.get(confirmed.id) ?? null;
+        const photoPaths = photosByClientId.get(confirmed.id)!;
+        const photoPath = photoPaths[0] ?? null;
         const isNew = confirmed.id.startsWith("new_");
 
         if (isNew) {
@@ -361,6 +368,7 @@ export async function uploadApplicantDocs(formData: FormData) {
               quantity: confirmed.quantity,
               unitPrice,
               photoPath,
+              photoPaths: serializeFilePaths(photoPaths),
             },
           });
           continue;
@@ -374,6 +382,7 @@ export async function uploadApplicantDocs(formData: FormData) {
             quantity: confirmed.quantity,
             unitPrice,
             photoPath,
+            photoPaths: serializeFilePaths(photoPaths),
           },
         });
       }
@@ -425,12 +434,12 @@ export async function uploadApplicantDocs(formData: FormData) {
     throw err;
   }
   // 提交后清理失败不能补偿删除本次已成功保存的文件。
-  const retainedPhotoPaths = new Set(photoByClientId.values());
+  const retainedPhotoPaths = new Set([...photosByClientId.values()].flat());
   await cleanupUploadPaths(
     [
       ...removedInvoicePaths,
       ...order.items.flatMap((item) =>
-        item.photoPath && !retainedPhotoPaths.has(item.photoPath) ? [item.photoPath] : [],
+        resolvePurchaseLinePhotoPaths(item).filter((filePath) => !retainedPhotoPaths.has(filePath)),
       ),
       ...(previousListDocPath && previousListDocPath !== listDocPath ? [previousListDocPath] : []),
     ],
@@ -509,9 +518,7 @@ export async function previewReimbursementListDoc(input: {
         quantity,
         unitPrice: quantity > 0 ? confirmed.lineTotal / quantity : 0,
         lineTotal: confirmed.lineTotal,
-        photoAbsolutePath: photoItem?.photoPath
-          ? publicPathToAbsolute(photoItem.photoPath)
-          : null,
+        photoAbsolutePaths: resolvePurchaseLinePhotoPaths(photoItem).map(publicPathToAbsolute),
       };
     },
   );

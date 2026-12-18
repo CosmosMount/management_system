@@ -86,6 +86,9 @@ const controlledEnvironment = controlledNodeTestEnvironment(
     ...process.env,
     ...mixedCaseHostileEnv,
     NODE_ENV: "test",
+    AGENT_ADMIN_URL: "http://live-agent.invalid:3013",
+    AGENT_ADMIN_SECRET: "hostile-live-admin-secret",
+    AGENT_SERVICE_SECRET: "hostile-live-service-secret",
   },
   repositoryRoot,
 );
@@ -103,6 +106,10 @@ for (const name of hostileEnvironmentNames) {
 assert.equal(controlledEnvironment.CHECKPOINT_DISABLE, "1");
 assert.equal(controlledEnvironment.CONFIRM_SEND_FEISHU, "");
 assert.equal(controlledEnvironment.NOTIFICATION_DELIVERY_DISABLED, "true");
+assert.equal(controlledEnvironment.AGENT_ENABLED, "false");
+assert.equal(controlledEnvironment.AGENT_ADMIN_URL, "");
+assert.equal(controlledEnvironment.AGENT_ADMIN_SECRET, "");
+assert.equal(controlledEnvironment.AGENT_SERVICE_SECRET, undefined);
 assert.equal(controlledEnvironment.EMAIL_DELIVERY_ALLOWED_ADDRESSES, "");
 assert.doesNotMatch(controlledEnvironment.NODE_OPTIONS ?? "", /hostile/);
 

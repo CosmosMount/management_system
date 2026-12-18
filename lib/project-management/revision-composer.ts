@@ -109,22 +109,8 @@ function baseSeed({
 }): TaskComposerSeed | null {
   const terminationEntry = plan.nodes.find((entry) => entry.termination);
   if (!terminationEntry?.termination || !plan.plannedStartAt) return null;
-  return {
-    draftId: randomUUID(),
-    title: workspace.task.title,
-    description: workspace.task.description,
-    team: workspace.task.team,
-    techGroup: workspace.task.techGroup,
-    priority: workspace.task.priority,
-    relatedTaskId: workspace.task.relatedTaskId,
-    projectId: workspace.task.projectId,
-    members: workspace.members.flatMap(({ personId, role }) =>
-      role === "OWNER" || role === "PARTICIPANT"
-        ? [{ personId, role }]
-        : [],
-    ),
-    plannedStartAt: isoToShanghaiDateTimeLocal(plan.plannedStartAt),
-    milestones: plan.nodes.flatMap((entry) =>
+  const milestones = [
+    ...plan.nodes.flatMap((entry) =>
       entry.milestone
         ? [
             {
@@ -140,16 +126,31 @@ function baseSeed({
           ]
         : [],
     ),
-    termination: {
+    {
       id: terminationEntry.nodeId,
-      name: terminationEntry.termination.name,
-      plannedAt: isoToShanghaiDateTimeLocal(
-        terminationEntry.termination.plannedAt,
-      ),
-      plannedOutcomeCriteria:
-        terminationEntry.termination.plannedOutcomeCriteria,
+      goal: terminationEntry.termination.name,
+      completionCriteria: terminationEntry.termination.plannedOutcomeCriteria,
+      expectedCompletedAt: isoToShanghaiDateTimeLocal(terminationEntry.termination.plannedAt),
+      reviewRequirements: "",
       businessDescription: terminationEntry.businessDescription,
     },
+  ];
+  return {
+    draftId: randomUUID(),
+    title: workspace.task.title,
+    description: workspace.task.description,
+    team: workspace.task.team,
+    techGroup: workspace.task.techGroup,
+    priority: workspace.task.priority,
+    relatedTaskId: workspace.task.relatedTaskId,
+    projectId: workspace.task.projectId,
+    members: workspace.members.flatMap(({ personId, role }) =>
+      role === "OWNER" || role === "PARTICIPANT"
+        ? [{ personId, role }]
+        : [],
+    ),
+    plannedStartAt: isoToShanghaiDateTimeLocal(plan.plannedStartAt),
+    milestones,
     selectedEntityId: markerId,
     revision: {
       markerId,

@@ -224,7 +224,7 @@ function nodeTypeLabel(kind: TaskPlanNavigatorNode["kind"]) {
     START: "开始节点",
     MILESTONE: "里程碑",
     REVISION: "计划修订",
-    TERMINAL: "结束节点",
+    TERMINAL: "Milestone（终点）",
   }[kind];
 }
 

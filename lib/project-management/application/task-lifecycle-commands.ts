@@ -58,7 +58,7 @@ export type DeleteTaskDraftResult = {
 };
 
 function terminationDisplayName(name: string | null | undefined) {
-  return !name || name === "Terminal" ? "结束节点" : name;
+  return !name || name === "Terminal" ? "终点" : name;
 }
 
 export async function createTaskDraft(
@@ -326,7 +326,7 @@ export async function activateTask(
       (entry) => entry.node.type === "TERMINATION",
     );
     const firstActiveNode = firstMilestone ?? termination;
-    if (!firstActiveNode) throw stateConflictError("计划缺少结束节点");
+    if (!firstActiveNode) throw stateConflictError("计划缺少终点");
 
     await tx.taskNode.update({
       where: { id: firstActiveNode.nodeId },

@@ -423,7 +423,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     // its supported three-year window or trigger out-of-range block requests.
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toHaveCount(0);
     const canvasRoot = page
@@ -442,7 +442,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await page.getByRole("button", { name: "最新内容" }).click();
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toBeVisible();
     const remoteHistoryRange = await canvasRoot.evaluate((element) => ({
@@ -477,7 +477,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await page.getByRole("button", { name: "最新内容" }).click();
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toBeVisible();
     const startNodeButton = page
@@ -505,7 +505,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await page.getByRole("button", { name: "最新内容" }).click();
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toBeVisible();
     const firstRevisionNodeButton = page
@@ -516,7 +516,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await revealTaskArea(page, "计划与投入");
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toHaveCount(0);
     await expect(firstRevisionNodeButton).toHaveAttribute("aria-pressed", "true");
@@ -524,7 +524,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await page.getByRole("button", { name: "最新内容" }).click();
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toBeVisible();
     await firstRevisionNodeButton.click();
@@ -532,7 +532,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await revealTaskArea(page, "计划与投入");
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toHaveCount(0);
 
@@ -545,14 +545,14 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await page.getByRole("button", { name: "最新内容" }).click();
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(urlBeforePopstate);
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toHaveCount(0);
 
@@ -678,7 +678,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await page.getByRole("button", { name: "最新内容" }).click();
     await expect(
       firstHistoryRow.getByRole("button", {
-        name: /终止节点 Terminal.+状态 历史计划/,
+        name: /终点 Terminal.+状态 历史计划/,
       }),
     ).toBeVisible();
     await firstCheckbox.uncheck();
@@ -1439,15 +1439,20 @@ test.describe("project management UI project-management-ui-workbench", () => {
       await draftInspector
         .getByRole("textbox", { name: /^完成条件/ })
         .fill("新增节点保存到数据库");
+      await page.getByLabel("预期完成时间").fill("2026-08-03T18:00");
       await draftInspector
         .getByRole("textbox", { name: /^验收要求/ })
         .fill("提交文本证据");
-      await page.getByLabel("预期完成时间").fill("2026-08-03T18:00");
       await page
         .getByTestId("task-plan-node-navigator")
-        .getByRole("button", { name: /Terminal/ })
+        .getByRole("button", { name: /^Terminal，/ })
         .click();
-      await page.getByLabel("Terminal 名称").fill("S6 Edited Terminal");
+      await page
+        .getByTestId("task-plan-node-navigator")
+        .getByRole("button", { name: /S6 新增 Milestone/ })
+        .click();
+      await page.getByTestId("task-plan-node-navigator").getByRole("button", { name: /Terminal.*终点/ }).click();
+      await draftInspector.getByLabel("目标").fill("S6 Edited Terminal");
       await page.getByRole("button", { name: "保存 Task" }).first().click();
       await page.getByRole("dialog", { name: "任务已保存" }).getByRole("button", { name: "暂不激活", exact: true }).click();
       await expect(page).toHaveURL(`/progress/tasks/${fixture.taskId}`);
@@ -2998,7 +3003,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       name: fixture.member.person.displayName,
     });
     await page.goto(`/progress/tasks/${fixture.taskId}`);
-    await selectExecutionNode(page, /Terminal/);
+    await selectExecutionNode(page, /Terminal.*Milestone（终点）/);
     await expect(page.getByLabel("结束结果")).toBeVisible();
     await page.getByLabel("结束结果").selectOption("CANCELLED");
     await expect(page.getByLabel("原因")).toHaveAttribute("maxlength", "2000");
@@ -3008,7 +3013,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
     await page.getByRole("button", { name: "提交结束审批" }).click();
     await expect(page.getByText("任务结束申请已提交审批。")).toBeVisible();
     await expect(page.getByTestId("task-approval-gate")).toContainText(
-      "Terminal",
+      "终点",
     );
     await expect
       .poll(() =>
@@ -3043,7 +3048,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       name: fixture.admin.person.displayName,
     });
     await page.goto(`/progress/tasks/${fixture.taskId}`);
-    await selectExecutionNode(page, /Terminal/);
+    await selectExecutionNode(page, /Terminal.*Milestone（终点）/);
     await expect(
       page.getByRole("heading", { name: "当前待审批结束申请" }),
     ).toBeVisible();
@@ -3089,7 +3094,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       name: fixture.member.person.displayName,
     });
     await page.goto(`/progress/tasks/${fixture.taskId}`);
-    await selectExecutionNode(page, /Terminal/);
+    await selectExecutionNode(page, /Terminal.*Milestone（终点）/);
     await expect(page.getByText("上一轮结束申请已驳回")).toBeVisible();
     await expect(page.getByLabel("总结")).toHaveValue(
       "Task UI v2 已补充结束总结",
@@ -3101,7 +3106,7 @@ test.describe("project management UI project-management-ui-workbench", () => {
       name: fixture.admin.person.displayName,
     });
     await page.goto(`/progress/tasks/${fixture.taskId}`);
-    await selectExecutionNode(page, /Terminal/);
+    await selectExecutionNode(page, /Terminal.*Milestone（终点）/);
     await page.getByLabel("审批说明").fill("Task UI v2 管理员批准结束");
     await page.getByRole("button", { name: "通过", exact: true }).click();
     await expect(page.getByText("任务结束申请已通过。")).toBeVisible();

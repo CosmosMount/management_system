@@ -10,7 +10,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { expandPhotoRowSelection, parsePhotoRowNumbers } from "@/lib/purchase-line-photos";
 
-type PhotoRow = { id: string; name: string; photoSourceId?: string; photoPath?: string | null };
+type PhotoRow = { id: string; name: string; photoSourceId?: string; photoPaths: string[] };
 
 export function PurchasePhotoRowsDialog({ rows, sourceId, onClose, onConfirm }: {
   rows: PhotoRow[];
@@ -22,15 +22,20 @@ export function PurchasePhotoRowsDialog({ rows, sourceId, onClose, onConfirm }: 
   const [range, setRange] = useState("");
   const [error, setError] = useState("");
   const sourceIndex = rows.findIndex((row) => row.id === sourceId);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   useEffect(() => {
     const input = document.getElementById(`purchase-line-${sourceId}-photo`) as HTMLInputElement | null;
-    const file = input?.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPreviewUrl(String(reader.result));
-    reader.readAsDataURL(file);
-    return () => { reader.onload = null; reader.abort(); };
+    const readers = Array.from(input?.files ?? []).map((file, index) => {
+      const reader = new FileReader();
+      reader.onload = () => setPreviewUrls((previous) => {
+        const next = [...previous];
+        next[index] = String(reader.result);
+        return next;
+      });
+      reader.readAsDataURL(file);
+      return reader;
+    });
+    return () => { for (const reader of readers) { reader.onload = null; reader.abort(); } };
   }, [sourceId]);
 
   function toggle(row: PhotoRow, checked: boolean) {
@@ -63,12 +68,20 @@ export function PurchasePhotoRowsDialog({ rows, sourceId, onClose, onConfirm }: 
       <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>选择照片对应行号</DialogTitle>
-          <DialogDescription>使用第 {sourceIndex + 1} 行的照片。勾选对应明细，清单只展示一张图；选择其他照片组会一并加入整组。</DialogDescription>
+          <DialogDescription>使用第 {sourceIndex + 1} 行的全部照片。勾选对应明细，清单中每张照片只展示一次；选择其他照片组会一并加入整组。</DialogDescription>
         </DialogHeader>
-        {previewUrl ? (
-          <Image src={previewUrl} alt="将共用的实物照片" width={160} height={100} unoptimized className="max-h-24 w-auto max-w-full rounded-lg border object-contain" />
-        ) : rows[sourceIndex]?.photoPath ? (
-          <AttachmentFileLink filePath={rows[sourceIndex].photoPath!} previewClassName="max-h-24 rounded-lg border object-contain" />
+        {previewUrls.length > 0 ? (
+          <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+            {previewUrls.map((url, index) => (
+              <Image key={index} src={url} alt={`将共用的实物照片 ${index + 1}`} width={160} height={100} unoptimized className="max-h-24 w-auto max-w-full rounded-lg border object-contain" />
+            ))}
+          </div>
+        ) : rows[sourceIndex]?.photoPaths.length > 0 ? (
+          <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+            {rows[sourceIndex].photoPaths.map((filePath) => (
+              <AttachmentFileLink key={filePath} filePath={filePath} previewClassName="max-h-24 rounded-lg border object-contain" />
+            ))}
+          </div>
         ) : (
           <p className="text-xs text-muted-foreground">尚未选择照片，应用后请在第 {sourceIndex + 1} 行上传。</p>
         )}

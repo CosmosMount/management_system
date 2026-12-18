@@ -32,7 +32,7 @@ test("Task Composer group move preserves selected intervals and leaves unselecte
   assert.equal(milestoneAt(result.state, "milestone-1"), "2026-09-04T09:00");
   assert.equal(milestoneAt(result.state, "milestone-2"), "2026-09-07T09:00");
   assert.equal(milestoneAt(result.state, "milestone-3"), "2026-09-09T09:00");
-  assert.equal(result.state.termination.plannedAt, "2026-09-12T18:00");
+  assert.equal(milestoneAt(result.state, "terminal"), "2026-09-12T18:00");
 });
 
 test("Task Composer rejects an illegal group collision without mutating any node", () => {
@@ -60,13 +60,13 @@ test("Task Composer batch move shifts the reference and following editable nodes
 
   assert.deepEqual(
     later.movedEntityIds,
-    ["milestone-2", "milestone-3", state.termination.id],
+    ["milestone-2", "milestone-3", "terminal"],
   );
   assert.equal(state.plannedStartAt, "2026-09-01T09:00");
   assert.equal(milestoneAt(later.state, "milestone-1"), "2026-09-03T09:00");
   assert.equal(milestoneAt(later.state, "milestone-2"), "2026-09-08T09:00");
   assert.equal(milestoneAt(later.state, "milestone-3"), "2026-09-11T09:00");
-  assert.equal(later.state.termination.plannedAt, "2026-09-14T18:00");
+  assert.equal(milestoneAt(later.state, "terminal"), "2026-09-14T18:00");
 
   const earlier = applyComposerBatchMove(state, {
     mode: "FOLLOWING",
@@ -78,7 +78,7 @@ test("Task Composer batch move shifts the reference and following editable nodes
   assert.equal(milestoneAt(earlier.state, "milestone-1"), "2026-09-03T09:00");
   assert.equal(milestoneAt(earlier.state, "milestone-2"), "2026-09-04T09:00");
   assert.equal(milestoneAt(earlier.state, "milestone-3"), "2026-09-07T09:00");
-  assert.equal(earlier.state.termination.plannedAt, "2026-09-10T18:00");
+  assert.equal(milestoneAt(earlier.state, "terminal"), "2026-09-10T18:00");
 });
 
 test("Task Composer selected batch move changes only the explicit unique selection", () => {
@@ -103,7 +103,7 @@ test("Task Composer selected batch move changes only the explicit unique selecti
   assert.equal(milestoneAt(result.state, "milestone-1"), "2026-09-04T09:00");
   assert.equal(milestoneAt(result.state, "milestone-2"), "2026-09-07T09:00");
   assert.equal(milestoneAt(result.state, "milestone-3"), "2026-09-09T09:00");
-  assert.equal(result.state.termination.plannedAt, "2026-09-12T18:00");
+  assert.equal(milestoneAt(result.state, "terminal"), "2026-09-12T18:00");
 
   const earlier = applyComposerBatchMove(state, {
     mode: "SELECTED",
@@ -115,10 +115,10 @@ test("Task Composer selected batch move changes only the explicit unique selecti
   assert.equal(milestoneAt(earlier.state, "milestone-1"), "2026-09-03T09:00");
   assert.equal(milestoneAt(earlier.state, "milestone-2"), "2026-09-05T09:00");
   assert.equal(milestoneAt(earlier.state, "milestone-3"), "2026-09-08T09:00");
-  assert.equal(earlier.state.termination.plannedAt, "2026-09-12T18:00");
+  assert.equal(milestoneAt(earlier.state, "terminal"), "2026-09-12T18:00");
 });
 
-test("Task Composer batch move supports Start and Terminal targets", () => {
+test("Task Composer batch move supports Start and final Milestone targets", () => {
   const state = composerSeed();
   assert.deepEqual(
     composerBatchMoveEntityIds(state, {
@@ -130,7 +130,7 @@ test("Task Composer batch move supports Start and Terminal targets", () => {
       "milestone-1",
       "milestone-2",
       "milestone-3",
-      state.termination.id,
+      "terminal",
     ],
   );
 
@@ -143,18 +143,18 @@ test("Task Composer batch move supports Start and Terminal targets", () => {
   if (!wholePlan.ok) assert.fail(wholePlan.message);
   assert.equal(wholePlan.state.plannedStartAt, "2026-09-02T09:00");
   assert.equal(milestoneAt(wholePlan.state, "milestone-1"), "2026-09-04T09:00");
-  assert.equal(wholePlan.state.termination.plannedAt, "2026-09-13T18:00");
+  assert.equal(milestoneAt(wholePlan.state, "terminal"), "2026-09-13T18:00");
 
   const terminalOnly = applyComposerBatchMove(state, {
     mode: "FOLLOWING",
-    referenceEntityId: state.termination.id,
+    referenceEntityId: "terminal",
     direction: "EARLIER",
     days: 1,
   });
   if (!terminalOnly.ok) assert.fail(terminalOnly.message);
-  assert.deepEqual(terminalOnly.movedEntityIds, [state.termination.id]);
+  assert.deepEqual(terminalOnly.movedEntityIds, ["terminal"]);
   assert.equal(terminalOnly.state.plannedStartAt, state.plannedStartAt);
-  assert.equal(terminalOnly.state.termination.plannedAt, "2026-09-11T18:00");
+  assert.equal(milestoneAt(terminalOnly.state, "terminal"), "2026-09-11T18:00");
 });
 
 test("Task Composer batch move rejects invalid days and collisions with zero mutation", () => {
@@ -195,7 +195,7 @@ test("Revision carry-forward nodes never join a group while editable candidate n
   const state = revisionComposerSeed();
   assert.deepEqual(
     editableComposerEntityIds(state),
-    ["milestone-2", "milestone-3", state.termination.id],
+    ["milestone-2", "milestone-3", "terminal"],
   );
 
   const result = applyAnchorGroupMove(
@@ -284,7 +284,7 @@ test("Revision batch move excludes carry-forward nodes and rejects crossing the 
   assert.deepEqual(later.movedEntityIds, [
     "milestone-2",
     "milestone-3",
-    state.termination.id,
+    "terminal",
   ]);
   assert.equal(later.state.revision?.carriedAnchors[0]?.revisionAt, "2026-09-03T09:00");
   assert.equal(later.state.revision?.revisionAt, state.revision?.revisionAt);
@@ -307,7 +307,7 @@ test("Revision following range skips the fixed marker at the reference time", ()
     [
       "milestone-2",
       "milestone-3",
-      state.termination.id,
+      "terminal",
     ],
   );
   const result = applyComposerBatchMove(state, {
@@ -386,14 +386,8 @@ function composerSeed(): TaskComposerSeed {
       milestone("milestone-1", "2026-09-03T09:00"),
       milestone("milestone-2", "2026-09-06T09:00"),
       milestone("milestone-3", "2026-09-09T09:00"),
+      milestone("terminal", "2026-09-12T18:00", ""),
     ],
-    termination: {
-      id: "terminal",
-      name: "Terminal",
-      plannedAt: "2026-09-12T18:00",
-      plannedOutcomeCriteria: "完成",
-      businessDescription: "",
-    },
     selectedEntityId: "milestone-1",
   });
 }
@@ -422,13 +416,13 @@ function revisionComposerSeed(): TaskComposerSeed {
   });
 }
 
-function milestone(id: string, expectedCompletedAt: string) {
+function milestone(id: string, expectedCompletedAt: string, reviewRequirements = "验收") {
   return {
     id,
     goal: id,
     completionCriteria: "完成",
     expectedCompletedAt,
-    reviewRequirements: "验收",
+    reviewRequirements,
     businessDescription: "",
   };
 }

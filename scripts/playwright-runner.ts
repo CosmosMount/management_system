@@ -403,7 +403,7 @@ export function createOfficialPlaywrightEnvironment(
   assertNoUncontrolledPlaywrightEnvironment(sourceEnv);
   const env: NodeJS.ProcessEnv = { ...sourceEnv };
   for (const environmentName of Object.keys(env)) {
-    if (isUncontrolledPlaywrightEnvironmentName(environmentName)) {
+    if (isUncontrolledPlaywrightEnvironmentName(environmentName) || environmentName.toUpperCase().startsWith("AGENT_")) {
       delete env[environmentName];
     }
   }
@@ -432,6 +432,10 @@ export function createOfficialPlaywrightEnvironment(
   env.CONFIRM_SEND_FEISHU = "";
   env.DATABASE_URL = ownership.target.url;
   env.NOTIFICATION_DELIVERY_DISABLED = "true";
+  env.AGENT_ENABLED = "false";
+  // Next.js loads .env too; empty values prevent restoring the live admin service.
+  env.AGENT_ADMIN_URL = "";
+  env.AGENT_ADMIN_SECRET = "";
   env.EMAIL_DELIVERY_ALLOWED_ADDRESSES = "";
   env.PLAYWRIGHT_BASE_URL = CONTROLLED_BASE_URL;
   env.PLAYWRIGHT_CONFIRM_RECREATE_DB = ownership.target.databaseName;

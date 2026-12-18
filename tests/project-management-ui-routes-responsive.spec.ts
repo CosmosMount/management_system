@@ -295,7 +295,7 @@ test.describe("project management UI project-management-ui-routes-responsive", (
       const canvasScroll = page.getByTestId("time-canvas-scroll");
       const terminalNavigatorButton = page
         .getByTestId("task-plan-node-navigator")
-        .getByRole("button", { name: /Terminal/ });
+        .getByRole("button", { name: /Terminal.*Milestone（终点）/ });
       await terminalNavigatorButton.click();
       await expectTaskExecutionLayout(page);
       await expect(

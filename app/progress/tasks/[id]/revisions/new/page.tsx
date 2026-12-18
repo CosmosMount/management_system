@@ -61,7 +61,7 @@ export default async function ProgressTaskRevisionNewPage({
     <>
       <PageCommandBar
         title="发起 Revision"
-        description="调整后续 Milestone 与 Terminal；Revision 时间在创建并送审时自动记录，此后不能修改。"
+        description="调整后续 Milestone，最后一个 Milestone 作为终点；Revision 时间在创建并送审时自动记录，此后不能修改。"
       />
       <TaskComposerClient
         accountId={actor.accountId}

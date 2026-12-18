@@ -624,6 +624,7 @@ model PurchaseItem {
   quantity           Int
   unitPrice          Float
   photoPath          String?
+  photoPaths         String           @default("[]")
   updatedAt          DateTime         @default(now()) @updatedAt
 }
 

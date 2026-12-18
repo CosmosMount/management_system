@@ -56,7 +56,7 @@
 - 无独立后端服务，业务逻辑集中在 `app/actions/` 与 `lib/`
 - 文件上传写入私有目录 `storage/uploads/`，通过 `/uploads/...` 鉴权 route 返回
 - 飞书集成拆分为 OAuth、通讯录、Webhook、统一私信传输层和 notification outbox。`lib/feishu-message.ts` 的 `sendFeishuDirectMessage()` 是 IM 私信唯一出口，支持 `text`、交互卡片和 CardKit；Webhook 保持独立。
-- `lib/notification-channels/{procurement,feedback,project-management}.ts` 分别实现业务 channel adapter，负责校验持久化 payload、计算并去重收件人、构造完整消息和明确消息用途；传输层不查询业务角色，也不理解采购、反馈或项目管理状态。项目管理 adapter 构造交互卡并通过统一私信传输层投递，Milestone/Revision/Terminal 待审批使用审批机器人，其他事件使用通知机器人；Revision 待审批在投递前额外校验当前状态和审批轮次，取消或旧轮次会转为取消投递。
+- `lib/notification-channels/{procurement,feedback,project-management}.ts` 分别实现业务 channel adapter，负责校验持久化 payload、计算并去重收件人、构造完整消息和明确消息用途；传输层不查询业务角色，也不理解采购、反馈或项目管理状态。项目管理 adapter 构造交互卡并通过统一私信传输层投递，Milestone/Revision/终点待审批使用审批机器人，其他事件使用通知机器人；Revision 待审批在投递前额外校验当前状态和审批轮次，取消或旧轮次会转为取消投递。
 - 通知 outbox 以 `NotificationOutbox` 表示业务事件、`NotificationOutboxRecipient` 表示单个收件人的投递状态；可聚合的项目普通私信额外用 `NotificationDeliveryBatch` 表示一次真实外发，源事件和 recipient 仍逐条保留。`lib/notification-outbox.ts` 保持稳定 façade，通用入队/重试、claim/heartbeat、逐收件人协调、聚合批次与状态汇总拆入 `lib/notification-outbox/`；核心只接受注入的 channel resolver，`lib/notification-delivery.ts` 作为组合入口连接 adapter registry。重试失败收件人或批次时不能把已成功内容再次发送；临时解析/网络错误退避重试，损坏 payload、未知 channel、非法 `type/botKind` 等确定性配置错误直接冻结，修正后才可人工重置。
 - 浏览器共享契约位于 `lib/project-management/composer-contract.ts` 与 `lib/project-management/time-canvas/`，服务端领域和查询不得从 `components/` 或带 `"use client"` 的模块反向导入类型或实现。`npm run check:dependencies` 使用 TypeScript AST 校验传递依赖边界、浏览器契约的服务端依赖、outbox 核心业务依赖，并从 Next 路由、脚本、测试和根配置入口遍历后拒绝 `components/`/`lib/` 中不可达的源码。
 
@@ -72,7 +72,7 @@
 
 - 采购汇总按车组、技术组在服务端筛选，每页 20 条。`lib/procurement-summary-query.ts` 在同一只读快照中计算完整筛选合计和记录数，再读取当前页；金额仍为数量乘单价之和，不以当前页代替全量。`GET /api/procurement/summary` 经登录验证后按需返回 BOM 数据并禁止缓存：车组导出包含该车组全部技术组，全部导出忽略表格筛选；草稿、驳回仍不进入汇总或 BOM。
 - 采购订单列表每页 20 条，状态筛选随翻页保留，自己的草稿和其他订单的可见性不变；只投影表格及当前操作所需字段。任务无关键词列表每页 20 条，模糊搜索仍保持最多 50 项。所有后续记录通过分页可达。
-- 采购看板在 PostgreSQL 中分组计算全部支出与状态统计，只装配拖延排行前 8 单的处理人。预算列表按车组批量聚合使用金额和已持久化告警历史；单组预算写路径及通知阈值规则不变。
+- 采购看板在 PostgreSQL 中分组计算支出与状态统计。预算池使用率和拖延排行暂时关闭，跳过对应查询。启用拖延排行时只装配前 8 单的处理人。预算列表按车组批量聚合使用金额和告警历史，单组预算写入及通知阈值规则不变。
 - `getRequestAccountAuthorizationContextForOpenId`、请求专用角色和通知读取使用 React 请求作用域复用，Route Handler 显式传授权上下文。普通权限函数和 mutation 校验继续实时读取；没有跨请求、跨账号的权限缓存。完整绑定的项目身份日常读取不更新登录时间或覆盖通讯录资料，登录同步、首次绑定、身份升级/轮换和冲突仍进入原事务解析器。
 - 项目列表保留逾期时长优先排序、501 个候选上限及既有游标语义。候选只装配排序所需的标识和进行中任务期限；所有者、完整任务展示和计数延后到选中的页面查询。该优化不宣称解除既有搜索/候选上限。
 - 人员时间线缺省人员时服务端直接渲染本人，客户端以 `history.replaceState` 补规范 URL，避免一次重复请求。非法、重复、不可见或停用人员参数仍由服务端恢复和校验。
@@ -199,10 +199,12 @@ Task 成员角色枚举只包含 `OWNER` 和 `PARTICIPANT`。同一 Person 在�
 
 采购订单文件使用 `类型-订单号-三位递增号.扩展名`，类型为 `item-ref`、`item-photo`、`invoice`、`list`、`screenshot`；`ProcurementFileSequence` 以订单 ID 和类型为键原子保留编号，失败写入可能留下编号空缺，但删除或并发上传不会复用旧路径。新建订单在暂存参考图片前取得候选订单号；订单号唯一冲突时清理本次暂存图片，再以新订单号重试。主文件仍存于订单 ID 目录，`FileAsset` 和服务端权限判定保持不变；旧时间戳文件名无需迁移。该计数表允许订单提交前写入，所以不设置订单外键；创建失败和管理员删单会清理计数行。
 
+`20261201100000_close_reimbursement_spend_choice` 增加 `PurchaseOrder.reimbursementClosedCountsAsCompleted`。关闭报销时必须选择是否计入支出。只有选择计入的关闭订单才纳入支出汇总、已完成统计和预算已使用金额。历史关闭订单默认 `false`，保留关闭状态和历史记录。
+
 **预算池**（`lib/procurement-budget.ts`、`lib/procurement-budget-alerts.ts`）：
 
 - 超级管理员在 `/admin/budget-pools` 通过 Excel 导入预算（项目、兵种组、预算、周期默认 2026，兼容旧“车组”表头）；每行一个项目，同一兵种组可有多个项目；仅「项目+兵种组+周期」完全相同才合并预算。新导入行的兼容 `techGroup` 固定为空，单次最多 300 行，支持追加或覆盖同周期数据。导入按周期排序获取事务级 advisory lock，覆盖删除与 upsert 保持在同一事务，防止并发覆盖交错或多周期导入死锁
-- 已使用金额 = 同一兵种组、状态非 `DRAFT`/`REJECTED` 的订单 `totalPrice` 之和；预算、使用率和后台列表均按「兵种组+周期」汇总。旧数据中不同技术方向的行仍保留；同一项目出现新空技术方向规范行后，计算只采用规范行，避免追加导入重复累计，其他仅有旧行的项目继续按兵种组合并，项目只作为组内说明列出
+- 已使用金额按同一兵种组的订单 `totalPrice` 求和，排除草稿、驳回和选择不计支出的关闭订单。预算、使用率和后台列表均按「兵种组+周期」汇总。旧数据中不同技术方向的行仍保留。同一项目出现新空技术方向规范行后，计算只采用规范行，避免追加导入重复累计。其他仅有旧行的项目继续按兵种组合并，项目只作为组内说明列出。
 
 #### 重装车组合并
 
@@ -268,7 +270,7 @@ Project 写入继续由 `lib/project-management/application/project-service.ts` 
 
 P2/P3 已补齐 Task 计划生命周期的服务端闭环。`lib/project-management/application/lifecycle-service.ts` 只保留稳定公共出口，Task 草稿/激活、Revision、Milestone Review 与 Termination 的完整事务分别位于独立命令模块；`revision-commands.ts` 保留五个公开事务编排，审批生效、审批通知撤销、锁后加载及基线/时间/结构守卫位于内部 `revision-command-support.ts`。`termination-commands.ts` 保留提交、审批及结果 DTO 的稳定公共出口，完整的提交事务、审批事务和共用状态校验分别位于内部 `termination-submit-command.ts`、`termination-review-command.ts` 和 `termination-command-support.ts`。共享行锁、锁后可见性、Current Plan 读取、节点推进、计划哈希/审计和通知收件人解析位于内部领域模块。查询侧由 `task-lifecycle-queries.ts` 保留生命周期历史与稳定公共出口，Revision Composer 的候选及编辑记录读取位于内部 `task-revision-queries.ts`。Task 基础查询继续由 `task-queries.ts` 提供稳定公共出口；列表、工作区和公共 DTO 类型分别位于内部 `task-list-queries.ts`、`task-workspace-queries.ts` 和 `task-query-types.ts`。外部入口仍为 `app/actions/project-management/{tasks,plans,revisions,milestones,terminations}.ts` 和 `lib/project-management/queries/task-queries.ts`：
 
-Task 工作台客户端由 `task-workbench.tsx` 统一协调 action 执行、锁版本、审批门禁、全局反馈和编辑状态；`task-detail-timeline.tsx` 独立负责节点导航、Revision 历史按需读取及候选/历史计划的只读 presentation overlay；`task-node-details.tsx` 聚合选中节点、Revision 候选、Milestone 验收及 Termination 审批面板，仍通过父协调器提供的 `runAction` 更新全局状态。工作台与节点面板共用 `task-workbench-fields.tsx` 的基础展示字段，并共享 `lib/project-management/labels.ts` 的 Revision 状态文案，避免 Project 与 Task 时间线各自维护同一映射。
+Task 工作台客户端由 `task-workbench.tsx` 统一协调 action 执行、锁版本、审批门禁、全局反馈和编辑状态；`task-detail-timeline.tsx` 独立负责节点导航、Revision 历史按需读取及候选/历史计划的只读 presentation overlay；`task-node-details.tsx` 聚合选中节点、Revision 候选、Milestone 验收及终点审批面板，仍通过父协调器提供的 `runAction` 更新全局状态。Composer 编辑器只编辑 Start 与 Milestone，排序后的最后一个 Milestone 仅在提交映射为后端 Termination，加载时再反向还原为终点 Milestone；终点 Milestone 不显示普通验收要求。工作台与节点面板共用 `task-workbench-fields.tsx` 的基础展示字段，并共享 `lib/project-management/labels.ts` 的 Revision 状态文案，避免 Project 与 Task 时间线各自维护同一映射。
 
 Revision 候选自身及后缀中的 Milestone 与 Termination 必须保持 `PENDING`，且只能归属于当前候选 Plan；基础 Plan 的未完成节点、Historical Plan 中已 `REVISED` 的节点或 ABANDONED 候选中已 `CANCELLED` 的节点即使伪装为 `isCarryForward=false`，Workspace 与批准事务也会按结构异常拒绝。
 
@@ -328,7 +330,7 @@ Action Inbox 聚合的稳定公共出口位于 `lib/project-management/queries/a
 
 采购管理沿用相同的 `PageCommandBar` 上下文命令栏模式，并通过采购模块标签与独立测试标识区分。看板、待办、新建、列表、订单详情和编辑页均不渲染返回按钮；订单状态与可用业务操作统一放在命令栏右侧，页面切换由统一侧栏或窄屏导航抽屉承担。独立工坊加工费入口已下线，旧路径返回 404；普通采购明细中的加工费种类与历史 `isWorkshopFee` 订单保持兼容。
 
-Task Composer 支持 `CREATE`、`EDIT_DRAFT`、`CREATE_REVISION`、`RESUBMIT_REVISION` 四种模式。桌面端按“基本资料 / 计划节点 / 检查保存或送审”分区，补充说明与可选关联按需展开；计划区由画布和节点编辑组成，画布与节点表使用同一受控选择和实时节点状态；Inspector 不设保存/取消，连续编辑按节点合并为一条撤销历史。桌面 TimeCanvas 另维护瞬时的可编辑锚点集合，支持 Shift 增减、空白矩形框选和整组拖动；集合不属于 `TaskComposerSeed`，不进入提交 payload、v4 本地草稿、数据库、审计或通知。桌面批量移动要求显式选择“当前及后续”或“仅已选节点”，再按正整数天前移或后移；“当前及后续”以当前焦点的移动前时间为边界并跳过只读承接节点，“仅已选节点”只接受完整的可编辑选中组。整组移动先对所有目标应用同一时间差，再校验完整计划，任一节点冲突、越界或违反 Revision 锁定边界时零修改；成功只提交一个历史项。新增 Milestone 立即成为 Composer 专用临时节点，补全后自动转正；Task 编辑保留既有 `nodeId`，新节点的 Composer ID 作为提交 `clientKey`。Revision 模式固定 Start，把已完成 Milestone 和已生效 Revision 作为只读承接节点，仅提交可替换 Milestone、当前 Revision 名称/详细内容和 Terminal；当前 Revision 时间只读且排除拖动、键盘移动和批量移动，其名称/详细内容仍可编辑。新建页仅预览当前时间，以成功送审事务记录为准；预览不再被压入计划边界。草稿恢复使用页面权威时间，重提时取已保存的原时间，忽略草稿及旧 Inspector 中的时间和位置覆盖。只读承接节点和当前 Revision 都不会加入桌面多选，Revision Marker 不参与阶段带边界。节点元数据保存临时生命周期和无效时间输入期间的最后合法画布位置，不进入服务端 DTO。Composer 只复用时间坐标与交互，不查询成员 Planned/Actual/Busy。
+Task Composer 支持 `CREATE`、`EDIT_DRAFT`、`CREATE_REVISION`、`RESUBMIT_REVISION` 四种模式。桌面端按“基本资料 / 计划节点 / 检查保存或送审”分区，补充说明与可选关联按需展开；计划区由画布和节点编辑组成，画布与节点表使用同一受控选择和实时节点状态；Inspector 不设保存/取消，连续编辑按节点合并为一条撤销历史。编辑器只维护 Start 与 Milestone，按排序后的最后一个 Milestone 在提交时映射为后端 Terminal；终点 Milestone 隐藏验收要求，计划至少保留一个 Milestone。桌面 TimeCanvas 另维护瞬时的可编辑锚点集合，支持 Shift 增减、空白矩形框选和整组拖动；集合不属于 `TaskComposerSeed`，不进入提交 payload、v4 本地草稿、数据库、审计或通知。桌面批量移动要求显式选择“当前及后续”或“仅已选节点”，再按正整数天前移或后移；“当前及后续”以当前焦点的移动前时间为边界并跳过只读承接节点，“仅已选节点”只接受完整的可编辑选中组。整组移动先对所有目标应用同一时间差，再校验完整计划，任一节点冲突、越界或违反 Revision 锁定边界时零修改；成功只提交一个历史项。新增 Milestone 立即成为 Composer 专用临时节点，补全后自动转正；Task 编辑保留既有 `nodeId`，新节点的 Composer ID 作为提交 `clientKey`。Revision 模式固定 Start，把已完成 Milestone 和已生效 Revision 作为只读承接节点，仅提交可替换 Milestone、当前 Revision 名称/详细内容和终点 Milestone；当前 Revision 时间只读且排除拖动、键盘移动和批量移动，其名称/详细内容仍可编辑。新建页仅预览当前时间，以成功送审事务记录为准；预览不再被压入计划边界。草稿恢复使用页面权威时间，重提时取已保存的原时间，忽略草稿及旧 Inspector 中的时间和位置覆盖。只读承接节点和当前 Revision 都不会加入桌面多选，Revision Marker 不参与阶段带边界。节点元数据保存临时生命周期和无效时间输入期间的最后合法画布位置，不进入服务端 DTO。Composer 只复用时间坐标与交互，不查询成员 Planned/Actual/Busy。
 
 Composer 的浏览器安全契约位于 `lib/project-management/composer-contract.ts`，服务端 seed 构造器不再依赖客户端组件。计划时间与节点变换、校验和提交指纹、v4 草稿解析、提交 payload、撤销历史、自动保存和离开保护分别由独立模块负责；客户端壳只组合表单、计划编辑器、恢复提示和业务命令。恢复边界只接受 v4 envelope；v1/v2/v3 不读取、不转换也不导出。`task-composer-legacy-draft-tombstone.ts` 只删除旧 localStorage key 与 IndexedDB 正文，首次生产发布满 30 天后删除该 tombstone 与调用点。
 
@@ -336,7 +338,7 @@ Composer 的浏览器安全契约位于 `lib/project-management/composer-contrac
 
 TimeCanvas 保持统一 `TimeCanvasProps/TimeCanvasModel` 契约：Desktop 支持周/月/季/年缩放、虚拟行、键盘焦点、刷选、Segment 横移/缩放和节点锚点；同时保留精确表单。资源计划按不超过 180 天的上海时区块自适应加载并缓存，URL 使用 `focus`、`center`、`scale`、`projects`/`tasks`/`people` 和 Task 状态多选 `taskStatuses`；缺失 `taskStatuses` 规范化为默认 `DRAFT,ACTIVE` 并在 URL 中省略，空集合保留为 `taskStatuses=`，非默认集合按固定枚举顺序序列化。`focus` 可定位投入及人员，但不绕过状态筛选增加 Task 计划。`timelineDate`、`timelineFocus`、单值 `personId`/`taskId`、`start`/`end`、`zoom` 以及已退役的 `taskCursor`/`personCursor` 会被忽略并从规范 URL 移除。mutation 后以权威刷新为准。详情 Dialog 只向目标 Segment 注入可编辑 transform；详情与悬浮提示都展示关联 Task 名称，无 Task 时显示“独立投入”，Busy 不泄露 Task。
 
-统一 `TimeCanvas` 通过显式 adapter 消费 S2 安全 DTO，共享时间坐标、半开区间、上海时区 snap/fit、稳定泳道、选择和 mutation 模型。`TASK_COMPOSER` 模式额外支持外部受控选中、锚点选择、空白位置创建请求、锚点拖动/键盘移动回调和带名称/颜色的阶段带；可选的锚点多选交互按可编辑锚点中心点完成矩形命中，并以同一画布时间差预览和移动整组，通用时间数学保证整组仍位于半开区间。Start、Milestone、Terminal 都是可操作锚点，阶段带标注下一节点，业务严格边界、Revision 只读排除和 Milestone 自动重排仍由 Composer 负责。人员投入总览覆盖既有 Segment 的写权限，通过双击、Enter 或显式按钮打开详情；详情 Dialog 才向目标 Segment 注入 transform 回调，同一行其他 Segment 始终只读。所有视口均使用 `@tanstack/react-virtual` 的横向时间画布，窄屏仅在画布容器内滚动。Busy 在 adapter 后仍不恢复源 Segment、Task、Node 或版本标识。受控 fixture 页面继续只对官方随机 `_test` runner 开放。
+统一 `TimeCanvas` 通过显式 adapter 消费 S2 安全 DTO，共享时间坐标、半开区间、上海时区 snap/fit、稳定泳道、选择和 mutation 模型。`TASK_COMPOSER` 模式额外支持外部受控选中、锚点选择、空白位置创建请求、锚点拖动/键盘移动回调和带名称/颜色的阶段带；可选的锚点多选交互按可编辑锚点中心点完成矩形命中，并以同一画布时间差预览和移动整组，通用时间数学保证整组仍位于半开区间。Start 与 Milestone 都是可操作锚点，阶段带标注下一节点，业务严格边界、Revision 只读排除和按排序派生终点仍由 Composer 负责。人员投入总览覆盖既有 Segment 的写权限，通过双击、Enter 或显式按钮打开详情；详情 Dialog 才向目标 Segment 注入 transform 回调，同一行其他 Segment 始终只读。所有视口均使用 `@tanstack/react-virtual` 的横向时间画布，窄屏仅在画布容器内滚动。Busy 在 adapter 后仍不恢复源 Segment、Task、Node 或版本标识。受控 fixture 页面继续只对官方随机 `_test` runner 开放。
 
 我的工作、资源计划、人员时间线、Task 和 Project 详情复用 `ResourcePlannerCanvasClient` 的人员行拖选及 `QuickCreatePanel`，创建范围来自服务端人员行能力。没有 Task 筛选时，全局管理员可为没有有效 Task 的在职人员创建独立投入；有 Task 筛选时仍须满足任务状态及成员关联校验。已保存会议允许普通参会者新增本人投入、全局管理员为展示的在职人员新增投入，使用同一拖选表单；会议预览、历史归档和计划对比保持只读。既有投入编辑权限与创建能力分别判定。 创建草稿跨行移动使用挂载在画布滚动容器中的非交互预览层，原按钮保留指针捕获；预览包含纵向位移和滚动补偿，不受来源行裁剪，也不遮挡目标行命中检测。松手前不改变人员归属，取消、失去指针捕获和卸载时清理预览及高亮；边缘调整继续使用原行内预览。草稿最小显示宽度为 12px，手柄各占至多四分之一，避免短时段草稿的移动区域被两侧手柄覆盖；显示下限不改变实际时间。
 
@@ -547,7 +549,7 @@ npm run cron                   # 启动定时任务（独立进程）
 - 生成用 base 模板：`templates/material-acceptance-list-base.docx`（`npm run prepare:template` 产出）
 - 更新官方模板后运行：`npm run prepare:template`
 - Excel 导入、订单校验和验收清单共用 200 行上限，Word 表格按实际明细自动扩行。
-- 报销实物照片通过“选择对应行号”批量勾选或输入行号范围，按当前保留的明细 ID 复用；选择其他照片组中的行会整组加入，防止引用断开；服务端拒绝不存在或循环的来源，复用行保存同一个 `photoPath`，无需新增数据库字段。Word 按照片路径合并展示，在图片下方标注对应行号；替换或删除明细后，只清理不再被保留明细引用的照片。
+- 报销实物照片通过“选择对应行号”批量勾选或输入行号范围，按当前保留的明细 ID 复用；选择其他照片组中的行会整组加入，防止引用断开；服务端拒绝不存在或循环的来源。每行或共用组支持 1～9 张，`PurchaseItem.photoPaths` 以 JSON 字符串保存完整集合，共用行保存同一集合，旧 `photoPath` 保留首张以兼容既有读取；读取空集合时回退旧单图。迁移 `20261108010000_add_reimbursement_photos` 回填历史单图，部署时先执行迁移再更新应用。重新选择文件会替换整组；所有图片沿用既有类型、大小、附件权限及失败补偿校验。Word 按每张照片路径合并展示，在图片下方标注对应行号；替换或删除明细后，只清理不再被保留明细引用的照片。
 
 ## 定时任务
 
@@ -633,4 +635,10 @@ docker compose up -d --build
 
 完整列表见 [`.env.example`](../.env.example)。局域网调试可设置 `LAN_HOST` 或 `ALLOWED_DEV_ORIGINS`。
 
-`20261201100000_close_reimbursement_spend_choice` 增加 PurchaseOrder.reimbursementClosedCountsAsCompleted。关闭订单仅在该字段为 true 时计入支出汇总和已完成统计；历史关闭订单默认 false。保留关闭状态与原有历史。
+## 独立 Agent
+
+`lib/agent/` 提供独立 runtime、受限业务 gateway、签名消息契约、模型适配器及 PostgreSQL 队列/草稿存储；进程分别由 `scripts/agent-runtime.ts` 和 `scripts/agent-gateway.ts` 启动。内部版本化 POST 接口为 `/internal/agent/v1/events` 和 `/internal/agent/v1/gateway`，后者仅允许 authorize/read/validate/reply，需服务鉴权和原始消息签名。模型只获得查询与本人草稿工具，不获得凭据、授权主体或通用执行能力。
+
+业务 gateway 在导入现有 Prisma 查询模块前配置专用只读连接，并检查数据库角色没有写权限；身份解析只读已有 AccountIdentity，复用项目 readableWhere 和采购可见性/待办权限。runtime 使用现有 `pg` 依赖连接完全独立的 PostgreSQL；Agent SQL 迁移位于 `prisma/agent-migrations/`，按校验和记录，独立命令部署，不加入主 Prisma 迁移链。事件/回复去重、草稿乐观版本、账号串行与全局执行上限在该数据库实现。接收卡片创建和最终更新分别记录为 `agent_reply` 的 `RECEIPT`/`FINAL`；`agent_event.reply_target` 保存 gateway 签名的消息目标，与接收卡片成功状态同事务提交。最终答复仅更新该目标，无目标或更新失败不会创建新消息。完整部署和保留策略见 [AGENT.md](AGENT.md)。
+
+`/admin/agent` 与 `/api/agent/settings` 通过现有超级管理员鉴权连接独立的 `/internal/agent/v1/admin` 管理服务（3013）。主应用仅持有管理服务地址及专用密钥，不持有 Agent 数据库或模型凭据；管理密钥与消息服务密钥分离。`agent_settings` 保存多套助手配置、模型列表、全局选择及乐观版本；API 密钥使用 AES-256-GCM 加密并绑定助手 ID。新增或修改配置会清除连接测试状态，修改当前助手还会暂停聊天；改变 API 地址必须重填密钥，防止旧密钥被带到另一个服务。切换或暂停递增配置 epoch，隔离历史、失效旧队列和待发送回复，草稿完成事务也检查 epoch。

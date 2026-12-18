@@ -9,6 +9,7 @@ export function createFeishuEventDispatcher(options?: {
   verificationToken?: string;
   botKind?: FeishuBotKind;
   handleCardAction?: typeof handleFeishuCardAction;
+  handleMessage?: (data: unknown) => Promise<void>;
 }): Lark.EventDispatcher {
   const dispatcher = new Lark.EventDispatcher({
     encryptKey: options?.encryptKey ?? process.env.FEISHU_EVENT_ENCRYPT_KEY,
@@ -62,6 +63,10 @@ export function createFeishuEventDispatcher(options?: {
         botKind: options?.botKind ?? "notification",
         messageId,
       });
+      if (options?.handleMessage) {
+        try { await options.handleMessage(data); }
+        catch { logger.warn("agent.message.forward_failed", { module: "agent", result: "skipped" }); }
+      }
     },
     "im.chat.access_event.bot_p2p_chat_entered_v1": async (data: {
       operator_id?: { open_id?: string };

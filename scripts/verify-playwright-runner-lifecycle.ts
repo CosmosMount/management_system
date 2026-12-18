@@ -664,6 +664,10 @@ async function testUniquePairsAndHostileEnvironmentNeutralization(): Promise<voi
     DATABASE_URL: "postgresql://hostile.invalid/normal_database",
     NODE_OPTIONS: "--require=/tmp/hostile-preload.cjs --import=/tmp/hostile.mjs",
     NOTIFICATION_DELIVERY_DISABLED: "false",
+    AGENT_ENABLED: "true",
+    AGENT_ADMIN_URL: "http://live-agent.invalid:3013",
+    AGENT_ADMIN_SECRET: "hostile-live-admin-secret",
+    AGENT_SERVICE_SECRET: "hostile-live-service-secret",
     PLAYWRIGHT_BASE_URL: "http://example.com:9999",
     PLAYWRIGHT_CONFIRM_RECREATE_DB: "caller_target_test",
     PLAYWRIGHT_CONFIRM_RECREATE_SHADOW_DB: "caller_shadow_test",
@@ -756,6 +760,10 @@ async function testUniquePairsAndHostileEnvironmentNeutralization(): Promise<voi
     assert.equal(env.PLAYWRIGHT_BASE_URL, "http://127.0.0.1:3003");
     assert.equal(env.PLAYWRIGHT_SERVER_PORT, "3003");
     assert.equal(env.NOTIFICATION_DELIVERY_DISABLED, "true");
+    assert.equal(env.AGENT_ENABLED, "false");
+    assert.equal(env.AGENT_ADMIN_URL, "");
+    assert.equal(env.AGENT_ADMIN_SECRET, "");
+    assert.equal(env.AGENT_SERVICE_SECRET, undefined);
     assert.equal(env.CHECKPOINT_DISABLE, "1");
     assert.equal(env.NODE_OPTIONS, controlledPlaywrightNodeOptions(process.cwd()));
     assert.ok(!env.NODE_OPTIONS.includes("hostile"));

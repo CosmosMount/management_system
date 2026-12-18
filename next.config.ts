@@ -22,6 +22,9 @@ export default function nextConfig(phase: string): NextConfig {
     env: {
       NEXT_PUBLIC_FRONTEND_VERSION: frontendVersion,
     },
+    turbopack: {
+      root: process.cwd(),
+    },
 
     // The controlled Playwright runner may coexist with a developer server in
     // this workspace. A runner-owned build directory prevents Next.js locks and

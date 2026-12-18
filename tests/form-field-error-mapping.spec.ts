@@ -31,13 +31,6 @@ const composerState: TaskComposerSeed = {
       businessDescription: "",
     },
   ],
-  termination: {
-    id: "termination-1",
-    name: "结束",
-    plannedAt: "2026-08-03T09:00",
-    plannedOutcomeCriteria: "测试通过",
-    businessDescription: "",
-  },
   selectedEntityId: null,
 };
 

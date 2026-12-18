@@ -257,7 +257,7 @@ function taskContext(task: {
 }
 
 function terminalName(name: string) {
-  return name === "Terminal" ? "结束节点" : name;
+  return name === "Terminal" ? "终点" : name;
 }
 
 const severityRank: Record<ActionInboxSeverity, number> = {

@@ -1,0 +1,95 @@
+# Explicit opt-in overlay. Existing app/cron services do not depend on Agent.
+services:
+  agent-postgres:
+    profiles: [agent]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: ${AGENT_POSTGRES_PASSWORD:-}
+      POSTGRES_DB: management_agent
+    volumes:
+      - agent-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U agent -d management_agent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+
+  agent-runtime:
+    profiles: [agent]
+    build:
+      context: .
+      dockerfile: docker/agent.Dockerfile
+    command: [npm, run, agent:runtime]
+    environment:
+      AGENT_ENABLED: ${AGENT_ENABLED:-false}
+      AGENT_DATABASE_URL: postgresql://agent:${AGENT_POSTGRES_PASSWORD:-}@agent-postgres:5432/management_agent
+      AGENT_GATEWAY_URL: http://agent-gateway:3012
+      AGENT_SERVICE_SECRET: ${AGENT_SERVICE_SECRET:-}
+      AGENT_ADMIN_SECRET: ${AGENT_ADMIN_SECRET:-}
+      AGENT_CONFIG_ENCRYPTION_KEY: ${AGENT_CONFIG_ENCRYPTION_KEY:-}
+      AGENT_LISTEN_HOST: 0.0.0.0
+    depends_on:
+      agent-postgres:
+        condition: service_healthy
+    restart: on-failure
+    mem_limit: 512m
+    cpus: 0.5
+    stop_grace_period: 30s
+
+  agent-gateway:
+    profiles: [agent]
+    build:
+      context: .
+      dockerfile: docker/agent.Dockerfile
+    command: [npm, run, agent:gateway]
+    environment:
+      AGENT_ENABLED: ${AGENT_ENABLED:-false}
+      AGENT_BUSINESS_READONLY_DATABASE_URL: ${AGENT_BUSINESS_READONLY_DATABASE_URL:-}
+      AGENT_SERVICE_SECRET: ${AGENT_SERVICE_SECRET:-}
+      AGENT_INGRESS_SECRET: ${AGENT_INGRESS_SECRET:-}
+      AGENT_FEISHU_TENANT_KEY: ${AGENT_FEISHU_TENANT_KEY:-}
+      AGENT_LISTEN_HOST: 0.0.0.0
+      FEISHU_APP_ID: ${FEISHU_APP_ID:-}
+      FEISHU_NOTIFICATION_APP_ID: ${FEISHU_NOTIFICATION_APP_ID:-${FEISHU_APP_ID:-}}
+      FEISHU_NOTIFICATION_APP_SECRET: ${FEISHU_NOTIFICATION_APP_SECRET:-${FEISHU_APP_SECRET:-}}
+      NOTIFICATION_DELIVERY_DISABLED: ${NOTIFICATION_DELIVERY_DISABLED:-true}
+      FEISHU_DIRECT_MESSAGE_ALLOWED_NAMES: ${FEISHU_DIRECT_MESSAGE_ALLOWED_NAMES:-}
+      FEISHU_DIRECT_MESSAGE_ALLOWED_OPEN_IDS: ${FEISHU_DIRECT_MESSAGE_ALLOWED_OPEN_IDS:-}
+      FEISHU_DIRECT_MESSAGE_ALLOWED_UNION_IDS: ${FEISHU_DIRECT_MESSAGE_ALLOWED_UNION_IDS:-}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
+    restart: on-failure
+    mem_limit: 384m
+    cpus: 0.5
+
+  app:
+    environment:
+      AGENT_ADMIN_URL: http://agent-runtime:3013
+      AGENT_ADMIN_SECRET: ${AGENT_ADMIN_SECRET:-}
+
+  feishu-approval-ws:
+    environment: &agent-ingress-environment
+      AGENT_ENABLED: ${AGENT_ENABLED:-false}
+      AGENT_SERVICE_URL: http://agent-runtime:3011
+      AGENT_SERVICE_SECRET: ${AGENT_SERVICE_SECRET:-}
+      AGENT_INGRESS_SECRET: ${AGENT_INGRESS_SECRET:-}
+      AGENT_FEISHU_TENANT_KEY: ${AGENT_FEISHU_TENANT_KEY:-}
+
+  feishu-notification-ws:
+    profiles: [agent-notification-ws]
+    extends:
+      file: docker-compose.yml
+      service: feishu-approval-ws
+    environment:
+      <<: *agent-ingress-environment
+      FEISHU_WS_BOT_KIND: notification
+      AGENT_DEDICATED_NOTIFICATION_WS: "true"
+      FEISHU_NOTIFICATION_EVENT_ENCRYPT_KEY: ${FEISHU_NOTIFICATION_EVENT_ENCRYPT_KEY:-}
+      FEISHU_NOTIFICATION_VERIFICATION_TOKEN: ${FEISHU_NOTIFICATION_VERIFICATION_TOKEN:-}
+    restart: on-failure
+
+volumes:
+  agent-postgres:

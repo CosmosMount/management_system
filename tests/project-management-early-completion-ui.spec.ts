@@ -37,7 +37,7 @@ test("early completed B moves on task and project timelines and permits an earli
   await navigator.getByRole("button", { name: /C 后续节点/ }).click();
   await inspector.getByLabel("预期完成时间").fill(isoToShanghaiDateTimeLocal(fixture.revisionInput.replacementMilestones[0]!.expectedCompletedAt));
   await navigator.getByRole("button", { name: /Terminal/ }).click();
-  await inspector.getByLabel("计划结束时间").fill(isoToShanghaiDateTimeLocal(fixture.revisionInput.termination.plannedAt));
+  await inspector.getByLabel("预期完成时间").fill(isoToShanghaiDateTimeLocal(fixture.revisionInput.termination.plannedAt));
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 851 }, { width: 360, height: 851 }]) {
     await page.setViewportSize(viewport);
     await navigator.getByRole("button", { name: /B 提前完成/ }).click();

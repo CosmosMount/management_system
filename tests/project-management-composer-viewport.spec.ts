@@ -9,7 +9,7 @@ import { actor, createAccountPerson, grantRole } from "./helpers/project-managem
 const DAY_MS = 86_400_000;
 const milestoneName = "视图稳定性里程碑";
 const nodeOptions = {
-  TERMINAL: { navigatorName: /Terminal/, markerName: /^终止节点 Terminal/, field: "计划结束时间", direction: -1 },
+  TERMINAL: { navigatorName: /Terminal/, markerName: /^计划节点 Terminal/, field: "预期完成时间", direction: -1 },
   START: { navigatorName: /开始节点/, markerName: /^计划节点 Start/, field: "计划开始时间", direction: 1 },
   MILESTONE: { navigatorName: new RegExp(milestoneName), markerName: new RegExp(`^计划节点 ${milestoneName}`), field: "预期完成时间", direction: 1 },
 } as const;
@@ -94,14 +94,16 @@ for (const mode of ["CREATE", "CREATE_REVISION"] as const) {
         ]);
         await navigator.getByRole("button", { name: /开始节点/ }).click();
         await page.getByLabel("计划开始时间").fill(start);
-        await navigator.getByRole("button", { name: /Terminal/ }).click();
-        await page.getByLabel("计划结束时间").fill(terminal);
+        await navigator.getByRole("button", { name: /临时 Milestone/ }).click();
+        await page.getByLabel("目标").fill("Terminal");
+        await page.getByLabel("完成条件").fill("计划结果");
+        await page.getByLabel("预期完成时间").fill(terminal);
         await page.getByRole("button", { name: "添加 Milestone", exact: true }).first().click();
         const inspector = page.getByTestId("task-composer-inspector");
         await inspector.getByLabel("目标").fill(milestoneName);
         await inspector.getByLabel("完成条件").fill("完成条件");
-        await inspector.getByLabel("验收要求").fill("验收要求");
         await inspector.getByLabel("预期完成时间").fill(middle);
+        await inspector.getByLabel("验收要求").fill("验收要求");
       } else {
         const draft = await createTaskDraft(actor(owner), {
           title: `修订视图回归 ${randomUUID()}`, description: "隔离测试", team: "重装", techGroup: "电控", priority: "MEDIUM",
@@ -181,11 +183,11 @@ for (const mode of ["CREATE", "CREATE_REVISION"] as const) {
         // Explicit navigation still works when a plan exceeds the three-year logical window.
         await navigator.getByRole("button", { name: /Terminal/ }).click();
         const farMs = now + 5 * 365 * DAY_MS;
-        await page.getByLabel("计划结束时间").fill(isoToShanghaiDateTimeLocal(new Date(farMs)));
+        await page.getByLabel("预期完成时间").fill(isoToShanghaiDateTimeLocal(new Date(farMs)));
         await navigator.getByRole("button", { name: /Terminal/ }).click();
         await expect.poll(async () => (await sampleViewport(canvas)).at(-1)!.center).toBeGreaterThan(farMs - 30 * DAY_MS);
         const located = (await sampleViewport(canvas)).at(-1)!;
-        await page.getByLabel("计划结束时间").fill(isoToShanghaiDateTimeLocal(new Date(farMs + DAY_MS)));
+        await page.getByLabel("预期完成时间").fill(isoToShanghaiDateTimeLocal(new Date(farMs + DAY_MS)));
         expectStableViewport(await sampleViewport(canvas), located);
       }
       await canvas.getByRole("button", { name: "今天", exact: true }).click();
@@ -198,8 +200,8 @@ for (const mode of ["CREATE", "CREATE_REVISION"] as const) {
         const recoveredTerminal = isoToShanghaiDateTimeLocal(new Date(now + (5 * 365 + 1) * DAY_MS));
         await expect.poll(() => page.evaluate((expected) => Object.keys(localStorage).some((key) => {
           if (!key.startsWith("task-draft:")) return false;
-          const draft = JSON.parse(localStorage.getItem(key) ?? "null") as { task?: { termination?: { plannedAt?: string } } } | null;
-          return draft?.task?.termination?.plannedAt === expected;
+          const draft = JSON.parse(localStorage.getItem(key) ?? "null") as { task?: { milestones?: Array<{ expectedCompletedAt?: string }> } } | null;
+          return draft?.task?.milestones?.some((milestone) => milestone.expectedCompletedAt === expected) ?? false;
         }), recoveredTerminal)).toBe(true);
         reloadingDraft = true;
         await page.reload();
