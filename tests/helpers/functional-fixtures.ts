@@ -401,7 +401,7 @@ export async function prepareFunctionalFixtures(
         },
       },
     }),
-    createUploadFixture(normalOpenId),
+    createUploadFixture(normalOpenId, reimbursementOrder.id),
   ]);
 
   return {
@@ -568,7 +568,7 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
-async function createUploadFixture(ownerOpenId: string): Promise<string> {
+async function createUploadFixture(ownerOpenId: string, orderId: string): Promise<string> {
   const storagePath = "playwright/owned-note.txt";
   const publicPath = `/uploads/${storagePath}`;
   const filePath = storagePathToAbsolute(storagePath);
@@ -578,10 +578,11 @@ async function createUploadFixture(ownerOpenId: string): Promise<string> {
     data: {
       publicPath,
       storagePath,
-      kind: FileAssetKind.TEMP_UPLOAD,
+      kind: FileAssetKind.ORDER_ATTACHMENT,
       mimeType: "text/plain",
       size: Buffer.byteLength("playwright-owned-file\n"),
       ownerOpenId,
+      orderId,
     },
   });
   return publicPath;

@@ -42,6 +42,12 @@ import {
 } from "@/lib/reimbursement-list-signatures";
 import { revalidateProcurement } from "@/lib/revalidate";
 import {
+  parseStagedPhotoIds,
+  parseStagedUploadIds,
+  promoteStagedUpload,
+  removeStagedUploads,
+} from "@/lib/staged-upload";
+import {
   lockActiveProcurementUserTx,
   requireActiveProcurementUser,
 } from "@/lib/active-account";
@@ -78,6 +84,8 @@ export async function uploadApplicantDocs(formData: FormData) {
 
   const orderId = String(formData.get("orderId") ?? "");
   const confirmedRaw = String(formData.get("confirmedItems") ?? "[]");
+  const stagedInvoiceIds = parseStagedUploadIds(formData.get("stagedInvoiceIds"));
+  const stagedPhotoIds = parseStagedPhotoIds(formData.get("stagedPhotoIds"));
   let removedInvoicePaths: string[];
   try {
     removedInvoicePaths = [...new Set(z.array(z.string().min(1).max(1024))
@@ -176,10 +184,10 @@ export async function uploadApplicantDocs(formData: FormData) {
     }
   }
   const retainedInvoices = existingInvoices.filter((filePath) => !removedInvoicePaths.includes(filePath));
-  if (invoices.length === 0 && retainedInvoices.length === 0) {
+  if (invoices.length === 0 && stagedInvoiceIds.length === 0 && retainedInvoices.length === 0) {
     throw new Error("请至少上传一张发票");
   }
-  if (retainedInvoices.length + invoices.length > MAX_INVOICE_COUNT) {
+  if (retainedInvoices.length + invoices.length + stagedInvoiceIds.length > MAX_INVOICE_COUNT) {
     throw new Error(`发票最多上传 ${MAX_INVOICE_COUNT} 张`);
   }
 
@@ -189,19 +197,33 @@ export async function uploadApplicantDocs(formData: FormData) {
   const photosByClientId = new Map<string, string[]>();
   const invoicePaths: string[] = [];
   const newlyUploadedPaths: string[] = [];
+  const consumedStagedUploadIds = new Set<string>();
   const previousListDocPath = order.listDocPath;
   let listDocPath = "";
   try {
     for (const confirmed of confirmedItems) {
       if (photoSources.get(confirmed.id) !== confirmed.id) continue;
       const dbItem = itemMap.get(confirmed.id);
+      const stagedPhotos = stagedPhotoIds[confirmed.id] ?? [];
       const photos = formData.getAll(`photo-${confirmed.id}`)
         .filter((file): file is File => file instanceof File && file.size > 0);
-      if (photos.length > MAX_REIMBURSEMENT_PHOTO_COUNT) {
+      if (stagedPhotos.length + photos.length > MAX_REIMBURSEMENT_PHOTO_COUNT) {
         throw new Error(`每行或共用组最多上传 ${MAX_REIMBURSEMENT_PHOTO_COUNT} 张实物照片`);
       }
-      if (photos.length > 0) {
+      if (stagedPhotos.length + photos.length > 0) {
         const savedPaths: string[] = [];
+        for (const stagedId of stagedPhotos) {
+          const promoted = await promoteStagedUpload({
+            id: stagedId,
+            ownerOpenId: session.user.openId,
+            orderId,
+            orderNo: order.orderNo,
+            purpose: "item-photo",
+          });
+          savedPaths.push(promoted.publicPath);
+          newlyUploadedPaths.push(promoted.publicPath);
+          consumedStagedUploadIds.add(stagedId);
+        }
         for (const photo of photos) {
           if (photo.size > MAX_FILE_SIZE) {
             throw new Error("单张照片不能超过 20MB");
@@ -228,6 +250,18 @@ export async function uploadApplicantDocs(formData: FormData) {
       photosByClientId.set(confirmed.id, photosByClientId.get(sourceId)!);
     }
 
+    for (const stagedId of stagedInvoiceIds) {
+      const promoted = await promoteStagedUpload({
+        id: stagedId,
+        ownerOpenId: session.user.openId,
+        orderId,
+        orderNo: order.orderNo,
+        purpose: "invoice",
+      });
+      invoicePaths.push(promoted.publicPath);
+      newlyUploadedPaths.push(promoted.publicPath);
+      consumedStagedUploadIds.add(stagedId);
+    }
     for (let i = 0; i < invoices.length; i++) {
       const saved = await saveUpload(
         orderId,
@@ -418,6 +452,7 @@ export async function uploadApplicantDocs(formData: FormData) {
       );
     });
   } catch (err) {
+    await removeStagedUploads([...consumedStagedUploadIds], session.user.openId);
     await cleanupUploadPaths(
       newlyUploadedPaths,
       "applicant_documents_transaction_compensation",
@@ -433,6 +468,18 @@ export async function uploadApplicantDocs(formData: FormData) {
     }
     throw err;
   }
+  await removeStagedUploads(
+    [...new Set([...stagedInvoiceIds, ...Object.values(stagedPhotoIds).flat()])],
+    session.user.openId,
+  ).catch((error) => {
+    logger.warn("procurement.applicant_documents.staged_cleanup_failed", {
+      module: "procurement",
+      action: "uploadApplicantDocs",
+      actorOpenId: session.user.openId,
+      entityId: orderId,
+      error,
+    });
+  });
   // 提交后清理失败不能补偿删除本次已成功保存的文件。
   const retainedPhotoPaths = new Set([...photosByClientId.values()].flat());
   await cleanupUploadPaths(

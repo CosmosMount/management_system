@@ -79,6 +79,19 @@ export async function drainUploadCleanupTasks(limit = 50): Promise<{
   cleaned: number;
   failed: number;
 }> {
+  const now = new Date();
+  await prisma.fileAsset.updateMany({
+    where: {
+      kind: "TEMP_UPLOAD",
+      stagingExpiresAt: { lt: now },
+      cleanupRequestedAt: null,
+    },
+    data: {
+      cleanupRequestedAt: now,
+      cleanupNextRunAt: now,
+      cleanupLastError: "临时上传文件已过期",
+    },
+  });
   const assets = await prisma.fileAsset.findMany({
     where: {
       cleanupRequestedAt: { not: null },

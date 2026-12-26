@@ -60,6 +60,7 @@ type Props = {
   /** 允许增删整行（上传/修改凭证） */
   allowRowEdit?: boolean;
   onChange?: (items: ConfirmedLineItem[]) => void;
+  onPhotoFilesChange?: (itemId: string, files: File[]) => void;
   errors?: Record<string, Partial<Record<"name" | "spec" | "quantity" | "photo", string>>>;
   onFieldChange?: (itemId: string, field: "name" | "spec" | "quantity" | "photo") => void;
 };
@@ -135,6 +136,7 @@ export function PurchaseLineConfirm({
   showPhotoUpload = false,
   allowRowEdit = false,
   onChange,
+  onPhotoFilesChange,
   errors = {},
   onFieldChange,
 }: Props) {
@@ -395,7 +397,10 @@ export function PurchaseLineConfirm({
                             ? `更换「${row.name || "新物品"}」实物照片`
                             : `上传「${row.name || "新物品"}」实物照片`
                         }
-                        onChange={() => onFieldChange?.(row.id, "photo")}
+                        onChange={(event) => {
+                          onFieldChange?.(row.id, "photo");
+                          onPhotoFilesChange?.(row.id, Array.from(event.target.files ?? []));
+                        }}
                       />
                       {!row.photoSourceId && (
                         <div className="max-w-72 space-y-1">

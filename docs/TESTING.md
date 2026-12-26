@@ -420,6 +420,9 @@ NOTIFICATION_DELIVERY_DISABLED=true DATABASE_URL="<isolated-test-url>" npm run p
 6. 超级管理员可以填写原因关闭待发起或进行中的报销，普通用户不能关闭；已关闭后不可继续上传或确认，采购通过历史及附件保留。
 7. `tests/procurement-split-workflow.spec.ts` 覆盖订单列表状态筛选、发起报销、管理员关闭、桌面与 393/360 窄窗口，以及满一个北京时间自然月后的每日 outbox 幂等提醒；真实飞书投递保持禁用。定向执行 `npm run test:e2e -- tests/business-flows.spec.ts tests/procurement-split-workflow.spec.ts`，仍需完成 `npm run check` 与完整 `npm run test:e2e`。新增迁移只在官方 runner 的随机 `_test` 数据库或显式指定的隔离 PostgreSQL 中验证，不能指向日常开发库。
 
+8. 报销文件选择后应立即出现在上传队列，显示单文件百分比、总进度、等待中/已完成/失败状态；默认最多两个文件并发。失败文件可以单独重试，最终提交按钮在文件未完成或失败时不可用。
+9. 临时上传期间订单状态、通知、审计和正式附件引用均不改变；关闭弹窗应取消未完成上传，成功提交后临时 `TEMP_UPLOAD` 资产应清理。使用慢速网络、多个发票和多行照片验证不重复上传已完成文件。
+
 ### 附件权限
 
 1. 未登录访问 `/uploads/...` 应返回登录页或 401。

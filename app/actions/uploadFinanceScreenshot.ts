@@ -25,6 +25,11 @@ import {
   lockActiveProcurementUserTx,
   requireActiveProcurementUser,
 } from "@/lib/active-account";
+import {
+  parseStagedUploadIds,
+  promoteStagedUpload,
+  removeStagedUploads,
+} from "@/lib/staged-upload";
 
 export async function uploadFinanceScreenshot(formData: FormData) {
   const session = await auth();
@@ -54,17 +59,36 @@ export async function uploadFinanceScreenshot(formData: FormData) {
   }
 
   const screenshot = formData.get("screenshot");
-  if (!(screenshot instanceof File) || screenshot.size === 0) {
+  const stagedScreenshotIds = parseStagedUploadIds(formData.get("stagedScreenshotIds"));
+  const hasDirectScreenshot = screenshot instanceof File && screenshot.size > 0;
+  if (
+    stagedScreenshotIds.length > 1 ||
+    (hasDirectScreenshot && stagedScreenshotIds.length > 0) ||
+    (!hasDirectScreenshot && stagedScreenshotIds.length !== 1)
+  ) {
     throw new Error("请上传报销截图或文件");
   }
 
-  const screenshotPath = await saveUpload(
-    orderId,
-    order.orderNo,
-    screenshot,
-    "screenshot",
-    uploadTypeSets.screenshot,
-  );
+  const stagedUploadIds = new Set(stagedScreenshotIds);
+  let screenshotPath: string;
+  if (stagedScreenshotIds.length === 1) {
+    const promoted = await promoteStagedUpload({
+      id: stagedScreenshotIds[0],
+      ownerOpenId: session.user.openId,
+      orderId,
+      orderNo: order.orderNo,
+      purpose: "screenshot",
+    });
+    screenshotPath = promoted.publicPath;
+  } else {
+    screenshotPath = await saveUpload(
+      orderId,
+      order.orderNo,
+      screenshot as File,
+      "screenshot",
+      uploadTypeSets.screenshot,
+    );
+  }
 
   const context = await getNotificationContext();
   let updated;
@@ -107,9 +131,11 @@ export async function uploadFinanceScreenshot(formData: FormData) {
       return record;
     });
   } catch (err) {
+    await removeStagedUploads([...stagedUploadIds], session.user.openId);
     await removeUploadByPublicPath(screenshotPath);
     throw err;
   }
+  await removeStagedUploads([...stagedUploadIds], session.user.openId).catch(() => undefined);
   drainNotificationOutboxSoon();
 
   revalidatePath(routes.procurement.list);

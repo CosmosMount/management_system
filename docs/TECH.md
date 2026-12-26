@@ -531,8 +531,12 @@ npm run cron                   # 启动定时任务（独立进程）
 
 - 实现：`lib/file-upload.ts`，采购附件元数据：`lib/order-attachments.ts`
 - 存储：`storage/uploads/<订单ID>/`
-- 单文件 20MB；反馈图片单次合计 50MB；Server Actions 总上限 100MB（`next.config.ts` 中 `serverActions.bodySizeLimit`）
+- 单文件 20MB；反馈图片单次合计 50MB；仍使用 Server Actions 的入口总上限 100MB（`next.config.ts` 中 `serverActions.bodySizeLimit`）
 - 访问：浏览器 URL 保持 `/uploads/...`，由 `app/uploads/[...path]/route.ts` 校验登录和 FileAsset 权限后读取
+
+报销发票、实物照片和报销截图使用 `app/api/uploads/staging/route.ts` 的单文件原始流上传。前端用 `XMLHttpRequest.upload.onprogress` 显示单文件和总进度，默认最多两个文件并发；临时文件写入 `storage/uploads/.staging/`，对应 `FileAsset.kind=TEMP_UPLOAD`，拥有者、订单、用途、客户端上传 ID 和 24 小时过期时间写入元数据。临时资产禁止通过附件读取路由访问，最终报销提交重新校验权限、订单归属、用途、MIME 和过期状态，再复制到正式订单附件并在原业务事务中推进状态；事务失败清理已转正文件，临时资产由 cron 兜底清理。
+
+公网反向代理需要对 `/api/uploads/staging` 设置 `proxy_request_buffering off`，并将 `proxy_read_timeout` / `proxy_send_timeout` 设置为至少 900 秒；配置示例见 `service/reverse-proxy.conf.example`。
 
 报销凭证保存通过 `removedInvoicePaths` 接收待删除发票路径数组（FormData JSON 字符串，省略视为空数组），服务端只允许在职申请人在 `PENDING_APPLICANT_DOCS` / `PENDING_FINANCE_REVIEW` 删除本订单有效发票。最终列表按旧发票减去删除项、再追加新上传计算，同时写入 `invoicePaths` 与兼容字段 `invoicePath`。所有凭证保存先以读取时的状态和 `updatedAt` 条件更新订单，再写明细，冲突整体回滚。
 

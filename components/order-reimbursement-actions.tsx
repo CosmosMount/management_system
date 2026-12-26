@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StagedUploadProgress, useStagedUploadQueue } from "@/components/staged-upload-queue";
 import type { OrderStatus } from "@prisma/client";
 import type { OrderAttachmentGroups } from "@/lib/order-attachments";
 import {
@@ -231,6 +232,9 @@ function ApplicantDocsDialog({
   rejectedAt?: Date | null;
 }) {
   const [open, setOpen] = useState(false);
+  const uploadQueue = useStagedUploadQueue(orderId);
+  const [invoiceUploadIds, setInvoiceUploadIds] = useState<string[]>([]);
+  const [photoUploadIds, setPhotoUploadIds] = useState<Record<string, string[]>>({});
   const [confirmedItems, setConfirmedItems] = useState<ConfirmedLineItem[]>(
     [],
   );
@@ -266,12 +270,20 @@ function ApplicantDocsDialog({
 
   function handleOpenChange(nextOpen: boolean) {
     if (loading) return;
-    setOpen(nextOpen);
-    if (!nextOpen) return;
+    if (!nextOpen) {
+      uploadQueue.discardAll();
+      setInvoiceUploadIds([]);
+      setPhotoUploadIds({});
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
     setRemovedInvoicePaths([]);
     setLineErrors({});
     setInvoiceError("");
     setListError("");
+    setInvoiceUploadIds([]);
+    setPhotoUploadIds({});
     setConfirmedItems(
       items.map((item) => ({
         id: item.id,
@@ -358,13 +370,33 @@ function ApplicantDocsDialog({
       return;
     }
 
+    if (!uploadQueue.summary.complete) {
+      toast.error(uploadQueue.summary.failed ? "请重试失败的文件后再提交" : "文件仍在上传，请稍候");
+      return;
+    }
+
     setLoading(true);
     try {
       const formData = new FormData(form);
+      for (const [key, value] of Array.from(formData.entries())) {
+        if (value instanceof File) formData.delete(key);
+      }
       formData.set("orderId", orderId);
       formData.set("confirmedItems", JSON.stringify(confirmedItems));
       formData.set("removedInvoicePaths", JSON.stringify(removedInvoicePaths));
+      formData.set(
+        "stagedInvoiceIds",
+        JSON.stringify(invoiceUploadIds.map((localId) => uploadQueue.getStagedId(localId)).filter((id): id is string => Boolean(id))),
+      );
+      const stagedPhotoIds = Object.fromEntries(
+        Object.entries(photoUploadIds).map(([itemId, localIds]) => [
+          itemId,
+          localIds.map((localId) => uploadQueue.getStagedId(localId)).filter((id): id is string => Boolean(id)),
+        ]),
+      );
+      formData.set("stagedPhotoIds", JSON.stringify(stagedPhotoIds));
       await uploadApplicantDocs(formData);
+      uploadQueue.forgetAll();
       toast.success(successMessage);
       setOpen(false);
       onDone();
@@ -457,6 +489,10 @@ function ApplicantDocsDialog({
                 setConfirmedItems(nextItems);
                 if (nextItems.length) setListError("");
               }}
+              onPhotoFilesChange={(itemId, files) => {
+                const localIds = uploadQueue.replace(`photo-${itemId}`, files, "item-photo");
+                setPhotoUploadIds((current) => ({ ...current, [itemId]: localIds }));
+              }}
             />
             <FieldError id={`purchase-lines-${orderId}-error`} messages={listError} className="mt-2" />
           </div>
@@ -514,15 +550,23 @@ function ApplicantDocsDialog({
               disabled={loading}
               aria-invalid={Boolean(invoiceError)}
               aria-describedby={invoiceError ? `invoices-${orderId}-error` : undefined}
-              onChange={() => setInvoiceError("")}
+              onChange={(event) => {
+                setInvoiceError("");
+                setInvoiceUploadIds(uploadQueue.replace("invoices", Array.from(event.target.files ?? []), "invoice"));
+              }}
             />
             <FieldError id={`invoices-${orderId}-error`} messages={invoiceError} />
           </div>
+          <StagedUploadProgress
+            entries={uploadQueue.entries}
+            summary={uploadQueue.summary}
+            onRetry={uploadQueue.retry}
+          />
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={loading} onClick={handlePreview}>
               预览清单（不含新照片）
             </Button>
-            <Button type="button" disabled={loading} onClick={handleSubmit}>
+            <Button type="button" disabled={loading || !uploadQueue.summary.complete} onClick={handleSubmit}>
               {submitLabel}
             </Button>
           </div>
@@ -609,6 +653,8 @@ function FinanceScreenshotDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [fileError, setFileError] = useState("");
+  const uploadQueue = useStagedUploadQueue(orderId);
+  const [screenshotUploadIds, setScreenshotUploadIds] = useState<string[]>([]);
 
   async function handleSubmit() {
     const form = document.getElementById(
@@ -622,11 +668,24 @@ function FinanceScreenshotDialog({
       return;
     }
 
+    if (!uploadQueue.summary.complete) {
+      setFileError(uploadQueue.summary.failed ? "请重试失败的文件" : "文件仍在上传，请稍候");
+      return;
+    }
+
     setLoading(true);
     try {
       const formData = new FormData(form);
+      for (const [key, value] of Array.from(formData.entries())) {
+        if (value instanceof File) formData.delete(key);
+      }
       formData.set("orderId", orderId);
+      formData.set(
+        "stagedScreenshotIds",
+        JSON.stringify(screenshotUploadIds.map((localId) => uploadQueue.getStagedId(localId)).filter((id): id is string => Boolean(id))),
+      );
       await uploadFinanceScreenshot(formData);
+      uploadQueue.forgetAll();
       toast.success("截图已上传，等待采购人确认收款");
       setOpen(false);
       onDone();
@@ -638,7 +697,15 @@ function FinanceScreenshotDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => { setOpen(nextOpen); if (nextOpen) setFileError(""); }}>
+      <Dialog open={open} onOpenChange={(nextOpen) => {
+        if (loading) return;
+        if (!nextOpen) {
+          uploadQueue.discardAll();
+          setScreenshotUploadIds([]);
+        }
+        setOpen(nextOpen);
+        if (nextOpen) setFileError("");
+      }}>
       <DialogTrigger
         render={
           <Button size="sm" variant="secondary">
@@ -669,11 +736,19 @@ function FinanceScreenshotDialog({
               required
               aria-invalid={Boolean(fileError)}
               aria-describedby={fileError ? `screenshot-${orderId}-error` : undefined}
-              onChange={() => setFileError("")}
+              onChange={(event) => {
+                setFileError("");
+                setScreenshotUploadIds(uploadQueue.replace("screenshot", Array.from(event.target.files ?? []), "screenshot"));
+              }}
             />
             <FieldError id={`screenshot-${orderId}-error`} messages={fileError} />
           </div>
-          <Button type="button" disabled={loading} onClick={handleSubmit}>
+          <StagedUploadProgress
+            entries={uploadQueue.entries}
+            summary={uploadQueue.summary}
+            onRetry={uploadQueue.retry}
+          />
+          <Button type="button" disabled={loading || !uploadQueue.summary.complete} onClick={handleSubmit}>
             提交
           </Button>
         </form>

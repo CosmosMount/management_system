@@ -717,6 +717,9 @@ model FileAsset {
   feedbackId           String?
   signatureOwnerOpenId String?
   ownerOpenId          String?
+  stagingPurpose       String?
+  stagingClientId      String?
+  stagingExpiresAt     DateTime?
   projectId            String?          @unique
   project              Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
   writeGeneration      String?
@@ -732,6 +735,8 @@ model FileAsset {
   @@index([feedbackId])
   @@index([signatureOwnerOpenId])
   @@index([ownerOpenId])
+  @@index([kind, stagingExpiresAt])
+  @@unique([ownerOpenId, orderId, stagingClientId], map: "FileAsset_staging_owner_order_client_key")
   @@index([projectId])
   @@index([cleanupRequestedAt, cleanupNextRunAt])
 }

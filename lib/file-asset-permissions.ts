@@ -79,6 +79,7 @@ export async function canViewFileAsset({
   userOpenId: string;
   roles: UserRoleRecord[];
 }): Promise<boolean> {
+  if (asset.kind === "TEMP_UPLOAD") return false;
   if (asset.kind === "ORDER_ATTACHMENT" && asset.cleanupRequestedAt) return false;
   if (asset.kind === "MATERIAL_RETURN_PHOTO") {
     if (asset.cleanupRequestedAt) return false;
@@ -121,8 +122,6 @@ export async function canViewFileAsset({
       return canViewFeedbackAsset(asset, userOpenId, roles);
     case "USER_SIGNATURE":
       return asset.signatureOwnerOpenId === userOpenId;
-    case "TEMP_UPLOAD":
-      return asset.ownerOpenId === userOpenId;
     default: {
       const _exhaustive: never = asset.kind;
       void _exhaustive;

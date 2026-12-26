@@ -71,6 +71,8 @@ test("单行和共用组可保存多张照片，替换和删行保留其他组�
     await expect(inputs.nth(0)).toHaveAttribute("multiple", "");
     await inputs.nth(0).setInputFiles([pngUpload(), { ...pngUpload(), name: "second.png" }]);
     await inputs.nth(1).setInputFiles([pngUpload(), { ...pngUpload(), name: "single-row-second.png" }, { ...pngUpload(), name: "third.png" }]);
+    await expect(dialog.getByText("文件上传进度", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("已完成", { exact: true }).first()).toBeVisible();
     await dialog.getByRole("button", { name: "选择第 1 行照片的对应行号", exact: true }).click();
     const selection = page.getByRole("dialog", { name: "选择照片对应行号", exact: true });
     await expect(selection.getByRole("img", { name: /^将共用的实物照片/ })).toHaveCount(2);
@@ -81,6 +83,7 @@ test("单行和共用组可保存多张照片，替换和删行保留其他组�
     }
     await selection.getByRole("button", { name: "应用到 2 行", exact: true }).click();
     await dialog.locator('input[name="invoices"]').setInputFiles({ name: "invoice.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
+    await expect(dialog.getByText("文件上传进度", { exact: true })).toBeVisible();
     await saveEditor(page, "提交给报销员");
     let saved = await currentOrder(fixture.order.id);
     const groupPaths = JSON.parse(saved.items.find((item) => item.id === ids[0])!.photoPaths) as string[];
@@ -114,11 +117,11 @@ test("单行和共用组可保存多张照片，替换和删行保留其他组�
     await sourceInput.setInputFiles(Array.from({ length: 10 }, (_, index) => ({ ...pngUpload(), name: `${index}.png` })));
     await editor.getByRole("button", { name: "保存修改", exact: true }).click();
     await expect(sourceRow.getByRole("alert")).toContainText("最多上传 9 张");
-    const beforeAssets = await prisma.fileAsset.count({ where: { orderId: fixture.order.id } });
+    const beforeAssets = await prisma.fileAsset.count({ where: { orderId: fixture.order.id, kind: "ORDER_ATTACHMENT" } });
     await sourceInput.setInputFiles([pngUpload(), { name: "bad.txt", mimeType: "text/plain", buffer: Buffer.from("not a photo") }]);
-    await editor.getByRole("button", { name: "保存修改", exact: true }).click();
     await expect(page.getByText("不支持的文件类型: text/plain", { exact: true })).toBeVisible();
-    expect(await prisma.fileAsset.count({ where: { orderId: fixture.order.id } })).toBe(beforeAssets);
+    await expect(editor.getByRole("button", { name: "保存修改", exact: true })).toBeDisabled();
+    expect(await prisma.fileAsset.count({ where: { orderId: fixture.order.id, kind: "ORDER_ATTACHMENT" } })).toBe(beforeAssets);
     expect((await currentOrder(fixture.order.id)).items.find((item) => item.id === ids[0])!.photoPaths).toBe(JSON.stringify(groupPaths));
 
     // 替换整个共用组，单独一行的三张图片不受影响。

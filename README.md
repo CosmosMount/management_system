@@ -476,7 +476,9 @@ storage/uploads/<订单ID>/<文件名>
 | 报销截图 | 1 份 |
 | 反馈图片 | 单张 20MB，单次合计 50MB |
 
-Server Actions 总上传上限 100MB（采购附件或反馈图片合计）。
+报销凭证、实物照片和报销截图在选择文件后通过 `/api/uploads/staging` 单文件上传，页面显示单文件和总进度；点击提交时只提交临时文件引用，订单状态仍在服务端最终事务中推进。临时上传保留 24 小时，取消或提交成功后立即清理，定时任务负责兜底清理。
+
+反馈图片和未迁移的其他上传仍受 Server Actions 总上传上限 100MB（`next.config.ts`）约束。
 
 ### 谁能查看附件
 
@@ -491,7 +493,7 @@ Server Actions 总上传上限 100MB（采购附件或反馈图片合计）。
 
 在「待申请人上传凭证」（含退回重传）或「待报销员处理」阶段，在职采购申请人可在「修改凭证」弹窗中逐张标记删除已上传发票，保存前可撤销，关闭弹窗不生效。保存时统一删除并追加新发票，最终须保留 1～20 张；可用新发票替换最后一张旧发票。报销员上传截图、进入「待采购人确认收款」后不能删除发票，仍可按原流程补充上传。已保存的删除没有恢复入口，旧下载链接不再提供文件。
 
-修改 `next.config.ts` 中 `serverActions.bodySizeLimit` 可调整总上传上限（需重启 dev server）。
+公网部署时应在反向代理中对 `/api/uploads/staging` 关闭请求体缓冲，并将读写超时设置为不低于 15 分钟；示例见 `service/reverse-proxy.conf.example`。修改 `next.config.ts` 中 `serverActions.bodySizeLimit` 只影响仍使用 Server Actions 传输文件的旧入口（需重启 dev server）。
 
 ## 局域网调试
 
